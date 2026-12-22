@@ -140,7 +140,8 @@ We use an array of steps instead of its `commands` helper. Every step is valid i
 helper's precondition checks are not needed, and `commands` requires a separate
 [replay path](https://fast-check.dev/docs/guides/model-based-testing/#replay-model-based-tests).
 
-fast-check is MIT licensed, and its repository had commits two days before this record. We pinned 4.11.1.
+fast-check is MIT licensed, and its repository had commits two days before this record. We use 4.11.1:
+`~4.11.1` in `package.json`, fixed by the lockfile.
 Version 5.0.1 was five days old and [drops CommonJS](https://github.com/dubzzz/fast-check/pull/7325).
 We tried it, and this repository's Jest setup could not load it.
 

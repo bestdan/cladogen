@@ -18,7 +18,7 @@ Search with a new seed and more worlds before merging a change to `src/session.t
 each state was reached.
 
 ```sh
-PROPERTY_SEED=$RANDOM PROPERTY_RUNS=10000 pnpm test reuse
+PROPERTY_SEED=$(date +%s) PROPERTY_RUNS=10000 pnpm test reuse
 ```
 
 ## Replay a failure
