@@ -48,6 +48,9 @@ The stages are those `session.read` reports. A host that calls `propose` directl
 - **Force rediscovery after any failure between discovery and dispatch**, unexpected faults
   included. Such a read cannot learn that the contract changed, so a malformed publication would
   otherwise be reused indefinitely. The cost is one extra discovery for each repeated attempt.
+- **Evict a cached binding only for a `ReadError`.** If revalidating one after a refresh throws
+  anything else, keep the entry for the next refresh. That exception does not count as an eviction
+  and does not fail the refresh.
 - **Put only fixed text and names chosen by the caller in public fields.** A provider's error can
   contain a URL, an input or a response, so it is available only through `cause`, which is not
   enumerable. Loggers that follow `cause` still print it.

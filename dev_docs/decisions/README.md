@@ -16,7 +16,8 @@ The format is an architecture decision record (ADR) in the sense
 [Nygard](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions)
 gave it, with the consequences and confirmation sections
 [MADR](https://adr.github.io/madr/) adds. The evidence behind the choices in
-this file is in `dev_docs/research/2026-09-13-adr-and-design-templates.md`.
+this file is in `dev_docs/research/2026-09-13-adr-and-design-templates.md` in
+`bestdan/agent-guidance`.
 
 ## When to write one
 

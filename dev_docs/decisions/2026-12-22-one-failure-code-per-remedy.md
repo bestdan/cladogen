@@ -8,7 +8,7 @@ convention: ../read-failures.md
 
 ## Context
 
-A host has to choose what to do when a read fails, and before this change it had only error text.
+A host has to choose what to do when a read fails, and before `ReadError` it had only error text.
 `unauthorized operation` covered a stale binding, a duplicated operation ID and a missing operation,
 which three different parties must fix. Many refusal conditions share a remedy, and the same remedy
 can arise at several stages.
