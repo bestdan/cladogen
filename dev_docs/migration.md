@@ -1,6 +1,6 @@
 # Migration inventory
 
-Source attribution belongs to the contributors of bestdan/finplan-native at
+Credit for the original binding experiments belongs to the contributors of the predecessor client at
 `3bc39d6b628c43eb94169ca826b286146c96b6d2`. The external proof of concept remains independent.
 The paths below identify source history only. No source checkout is needed.
 
@@ -12,6 +12,21 @@ The paths below identify source history only. No source checkout is needed.
 | Weather gauge alias from `experiments/bindings/definitions.ts`                                                        | New catalog and portability controls in `tests/catalog.test.ts`.                                                |
 | `experiments/adaptive/README.md`, binding README and `evaluation/RESULTS.md`                                          | [Historical findings](research/2026-12-22-binding-evidence.md).                                                 |
 | Frozen intake, grading, private cases, execution tooling, archives and domain-specific comparisons                    | Remain at source. The single attempt is consumed. Never execute it again.                                       |
+
+## Design and research coverage
+
+The [project direction](direction.md) describes the reusable goal. The
+[transfer audit](research/2026-12-22-transfer-audit.md) supplements the original score summary.
+The source studies explored a wider system than this library implements.
+
+| Source material                                                    | What carries forward                                                                                                            | What stays outside the library                                          |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Adaptive client overview, API proposal and reviews                 | Separate caller intent, revision-bound mappings and justification. Compare discovery with repair.                               | Host UI, rollout policy and device budgets                              |
+| Contract evolution and publisher surveys                           | Resolve the current snapshot directly. Distinguish wire names, stable meanings and scoped occurrences.                          | Generator-specific integrations and migration services                  |
+| Semantic types, views, customization, sync and presentation survey | Preserve qualifiers across a read and a saved choice. Treat access, layout changes and semantic validity as separate decisions. | Rendering, persistence, personalization and account state               |
+| Binding-cache model and mutation study                             | Reject unknown revisions, discard stale replies and revalidate before reuse.                                                    | Model files, mutation harness and claims of implementation verification |
+| Projection and observation transfer reports                        | Separate verifier failure from search failure. Check the independence of reference observations.                                | Provider captures, refresh commands and domain-specific scoring         |
+| Repeated measures, strategy controls, catalog and pilot protocols  | Compare metadata levels on identical inputs. Separate diagnostic runs, primary outcomes and costs.                              | Consumed cases, private grading material and execution scripts          |
 
 ## Current regression coverage
 

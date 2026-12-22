@@ -13,6 +13,9 @@ The private workspace package exposes TypeScript source from [src](src/index.ts)
 dependencies. The optional [Expo example](example/index.tsx) consumes it via a workspace link.
 Only the example depends on React Native and Expo. There is no network client, write API or AI step.
 
+See [project direction](dev_docs/direction.md) for the target behavior, the role of publisher
+metadata and how to tell whether adaptation saves work.
+
 ## Try it
 
 Use Node 24, pnpm 11, just and dprint as listed in [mise.toml](mise.toml).
