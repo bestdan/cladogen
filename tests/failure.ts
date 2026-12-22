@@ -7,5 +7,6 @@ export function refusal(code: FailureCode, fragment = '') {
     name: 'ReadError',
     code,
     message: expect.stringContaining(fragment),
+    action: expect.stringMatching(/\S/),
   });
 }
