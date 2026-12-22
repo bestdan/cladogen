@@ -397,6 +397,17 @@ it.each<Kind>(['operation', 'output'])(
   },
 );
 
+it('lets the one known ID settle an input tie, then refuses the unknown input it cannot fill', () => {
+  const { publish, read } = rivals('input');
+  publish('old');
+  read();
+  publish('new', 'old');
+  expect(read).toThrow(refusal('stale_reply'));
+  const unfilled = refusal('incompatible_definition', 'operation requires another input');
+  expect(() => read('S17')).toThrow(unfilled);
+  expect(() => read('S18')).toThrow(unfilled);
+});
+
 it('keeps an inherited result and prototype segments out of decoding', () => {
   const { read, execute, observed, rain, doc, client } = fixture();
   execute.mockReturnValueOnce({ observed: Object.create({ rain: 8 }) });
