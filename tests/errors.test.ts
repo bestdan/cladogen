@@ -67,6 +67,9 @@ const preflight: [string, FailureCode, (f: Fixture) => void][] = [
   ['an empty publication', 'invalid_publication', ({ source }) => {
     source.discover.mockReturnValue(null as never);
   }],
+  ['an absent publication', 'invalid_publication', ({ source }) => {
+    source.discover.mockReturnValue(undefined as never);
+  }],
   ['no revision', 'invalid_publication', ({ doc }) => {
     doc.info.version = '';
   }],

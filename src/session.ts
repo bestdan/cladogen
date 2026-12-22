@@ -74,7 +74,7 @@ export function session(proposer = propose) {
   function discover(name: string, source: Provider, stage: 'discover' | 'refresh') {
     let doc: Publication;
     try {
-      doc = copyJson(source.discover());
+      doc = copyJson(source.discover() ?? null);
     } catch (cause) {
       throw new ReadError('provider_failed', stage, 'discovery failed', { cause });
     }
@@ -109,8 +109,9 @@ export function session(proposer = propose) {
       } catch (error) {
         if (error instanceof ReadError) counts.evictions++;
         // An unexpected fault says nothing about this entry's meaning, and must
-        // not block unrelated reads. The old revision keeps the entry out of use
-        // until a later refresh, and a read that needs it meets the fault itself.
+        // not block unrelated reads. If the revision changed, the entry's old one
+        // forces a new proposal. If not, validation before dispatch still applies.
+        // Either way a read that needs the faulty part meets the fault itself.
         else state.entries.set(key, entry);
       }
     }

@@ -41,7 +41,7 @@ rediscovery after a drifted reply looks the same as a failed first discovery. Wh
 | Request changed during the read                                                  | `validate`                          | `invalid_request`         | Correct the caller                                  |
 | No outputs, repeated output names, unsafe path input, unsupported representation | `propose` or `validate`             | `invalid_request`         | Correct the caller                                  |
 | One measurement, parameter or label claimed under two roles                      | `propose` or `validate`             | `invalid_request`         | Correct the caller                                  |
-| Publication for another provider, or without a revision                          | `discover`, `refresh` or `validate` | `invalid_publication`     | Publisher fixes the contract                        |
+| Publication absent, for another provider, or without a revision                  | `discover`, `refresh` or `validate` | `invalid_publication`     | Publisher fixes the contract                        |
 | Duplicate operation ID, repeated or contradictory identity, inconsistent route   | `propose` or `validate`             | `invalid_publication`     | Publisher fixes the contract                        |
 | Nothing matches                                                                  | `propose` or `validate`             | `no_match`                | Ask for missing evidence                            |
 | Several eligible matches                                                         | `validate`                          | `ambiguous_match`         | Ask for disambiguation                              |
@@ -54,6 +54,9 @@ rediscovery after a drifted reply looks the same as a failed first discovery. Wh
 | Provider throws, or its publication is not JSON                                  | `discover`, `refresh` or `dispatch` | `provider_failed`         | Host owns transport retry policy                    |
 | Optional catalog has no usable evidence                                          | Not a read stage                    | None. Returns null        | Authorize nothing on that basis                     |
 | Unexpected exception                                                             | Unknown                             | None. Same object thrown  | Debug it. Never treat it as a missing match         |
+
+The stages are those `session.read` reports. A host that calls `propose` directly gets
+`permission_denied` at stage `propose`.
 
 Zero and null are valid results. Nothing in the library retries.
 
@@ -88,10 +91,11 @@ structure, so a malformed one usually surfaces this way.
 ### A fault while revalidating one entry does not fail the refresh
 
 Letting it escape would block every read from that provider until the faulty part was fixed,
-including reads that work today. The entry is kept but unusable, it is not counted as an eviction,
-and the next refresh tries it again. A read that needs the entry proposes a binding from the same
-publication and meets the fault directly. The cost is that the read which triggered the refresh
-does not report the fault.
+including reads that work today. The entry is kept without being counted as an eviction, and the
+next refresh tries it again. If the revision changed, a read that needs the entry proposes a new
+binding from the same publication. If it did not, the read reuses the entry and validates it before
+dispatch. Either way a read that needs the faulty part meets the fault directly. The cost is that
+the read which triggered the refresh does not report the fault.
 
 ### An unexpected fault also forces rediscovery on the next attempt
 
