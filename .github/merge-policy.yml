@@ -1,0 +1,43 @@
+# Which PRs an agent may land without the owner (graduated merge autonomy).
+# workflow-skills' lander (scripts/land-pr.py) reads this file from the PR's
+# base branch, never its head, and hands it to scripts/merge-tier.py, which
+# fails closed to `human` on anything outside the YAML subset it parses: flat
+# `key: value`, `key: [a, b]`, and `key:` followed by `  - item` lines. A path
+# matching no `auto` glob is human, and `always_human` wins over `auto`.
+# Design: bestdan/workflow-skills
+# dev_docs/designs/2026-10-03-graduated-merge-autonomy.md.
+#
+# Deliberately strict while the repo is new: only ordinary test files and the
+# root README are auto. The runtime in src/, the example, dependencies and
+# build config match no `auto` glob, so they wait for the owner.
+
+auto:
+  - tests/*.test.ts
+  - README.md
+
+always_human:
+  # The contract for how a session caches, refreshes and learns. Weakening it
+  # to fit a change is a decision about safety (dev_docs/verification.md).
+  - tests/reuse.test.ts
+  # Expected answers, written independently of the runtime. Changing one
+  # accepts changed behaviour.
+  - tests/keys.ts
+  - tests/independent-set.ts
+  - tests/independent.test.ts
+  # The policy that grants autonomy, CI, and the local check suite.
+  - .github/**
+  - justfile
+  - package.json
+  - scripts/**
+  # Agent instructions and harness config.
+  - AGENTS.md
+  - CLAUDE.md
+  - .claude/**
+  # Decision records, research evidence and frozen experiments.
+  - dev_docs/**
+
+size_cap: 300
+
+# No `feat`, `fix` or `perf`: a title announcing a behaviour change disagrees
+# with an `auto` path, and the disagreement holds the PR.
+allowed_types: [test, chore, ci, docs, refactor, style, build]
