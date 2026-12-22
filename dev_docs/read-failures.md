@@ -1,0 +1,60 @@
+# Read failures
+
+Every refusal on the read path is a `ReadError`, defined in [`src/errors.ts`](../src/errors.ts).
+Its `code` answers one question for the host: what should happen next? The
+[project README](../README.md#when-a-read-fails) lists the codes for hosts. This page maps each
+condition to its code and gives the rules to follow when changing the read path.
+
+## Conditions, stages and codes
+
+| Condition                                                                        | Stage                               | Code                      | Remedy                                              |
+| -------------------------------------------------------------------------------- | ----------------------------------- | ------------------------- | --------------------------------------------------- |
+| Permission denied                                                                | `request`, before discovery         | `permission_denied`       | Require explicit authorization                      |
+| Permission revoked during the read                                               | `validate`                          | `permission_denied`       | Require explicit authorization                      |
+| Request changed during the read                                                  | `validate`                          | `invalid_request`         | Correct the caller                                  |
+| No outputs, repeated output names, unsafe path input, unsupported representation | `propose` or `validate`             | `invalid_request`         | Correct the caller                                  |
+| One measurement, parameter or label claimed under two roles                      | `propose` or `validate`             | `invalid_request`         | Correct the caller                                  |
+| Publication absent, for another provider, or without a revision                  | `discover`, `refresh` or `validate` | `invalid_publication`     | Publisher fixes the contract                        |
+| Duplicate operation ID, repeated or contradictory identity, inconsistent route   | `propose` or `validate`             | `invalid_publication`     | Publisher fixes the contract                        |
+| Nothing matches                                                                  | `propose` or `validate`             | `no_match`                | Ask for missing evidence                            |
+| Several eligible matches                                                         | `validate`                          | `ambiguous_match`         | Ask for disambiguation                              |
+| Scope, unit, format or meaning version differs, or another input is required     | `propose` or `validate`             | `incompatible_definition` | Require a compatible definition                     |
+| Malformed proposal, or one that selects an ineligible element                    | `validate`                          | `invalid_proposal`        | Reject the proposal                                 |
+| Binding or catalog facts for another revision                                    | `validate`                          | `stale_binding`           | Rebuild against the current revision                |
+| Reply without the expected revision, refresh succeeded                           | `dispatch`, body never read         | `stale_reply`             | Withhold data. A separate read may proceed          |
+| Reply without the expected revision, refresh failed                              | `refresh`                           | The refresh failure's own | Follow that code. The next read must discover again |
+| Missing field or invalid scalar                                                  | `decode`                            | `invalid_reply`           | Withhold the result and investigate the response    |
+| Provider throws, or its publication is not JSON                                  | `discover`, `refresh` or `dispatch` | `provider_failed`         | Host owns transport retry policy                    |
+| Optional catalog has no usable evidence                                          | Not a read stage                    | None. Returns null        | Authorize nothing on that basis                     |
+| Unexpected exception                                                             | Unknown                             | None. Same object thrown  | Debug it. Never treat it as a missing match         |
+
+The stages are those `session.read` reports. A host that calls `propose` directly gets
+`permission_denied` at stage `propose`. `dispatched` is true exactly at `dispatch`, `refresh` and
+`decode`.
+
+## Rules
+
+- **Add a code only for a new remedy.** A condition whose remedy already has a code reuses it and
+  differs in the message.
+- **Name the party that can act.** If the caller has claimed the same wording for two roles, an
+  identity conflict is `invalid_request`. If a known identity appears beside other wording, it is
+  `invalid_publication`. Report a repeated identity before ambiguity, because no caller evidence
+  can repair it.
+- **Leave unexpected exceptions unwrapped.** Wrap only an exception thrown by the provider, or
+  by copying a publication that is not JSON. The library does not validate a publication's
+  structure, so a malformed one usually surfaces as an unexpected exception.
+- **Keep the refresh failure's own code.** `stale_reply` always means that rediscovery completed. If
+  rediscovery failed, report that failure at stage `refresh`.
+- **Force rediscovery after any failure between discovery and dispatch**, unexpected faults
+  included. Such a read cannot learn that the contract changed, so a malformed publication would
+  otherwise be reused indefinitely. The cost is one extra discovery for each repeated attempt.
+- **Evict a cached binding only for a `ReadError`.** If revalidating one after a refresh throws
+  anything else, keep the entry for the next refresh. That exception does not count as an eviction
+  and does not fail the refresh.
+- **Put only fixed text and names chosen by the caller in public fields.** A provider's error can
+  contain a URL, an input or a response, so it is available only through `cause`, which is not
+  enumerable. Loggers that follow `cause` still print it.
+- **Let `catalog` return null only for a refusal or when no facts match.** Any other exception
+  propagates.
+- **Never retry, and never treat zero or null as a failure.** Hosts own retries, and both are valid
+  results.

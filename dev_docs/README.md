@@ -3,8 +3,11 @@
 Follow the agent-guidance layout in `dev_docs_layout.md`. Start with [project direction](direction.md) for the target behavior and open questions. The [migration inventory](migration.md)
 maps the reusable code to its sources and describes current regression coverage.
 
-| Directory                                     | Contents                                                      |
+| Location                                      | Contents                                                      |
 | --------------------------------------------- | ------------------------------------------------------------- |
+| [read failures](read-failures.md)             | Which code each refusal gets, and the rules for changing them |
+| [decisions](decisions/README.md)              | Why a choice was made and what would reopen it                |
+| [designs](designs/README.md)                  | Proposed changes, deleted once they land                      |
 | [research](research/README.md)                | Dated evidence and the [research index](research/INDEX.md)    |
 | [research/experiments](research/experiments/) | Synthetic inputs shared by the tests and the optional example |
 
