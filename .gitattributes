@@ -1,2 +1,6 @@
-# Raw output kept as evidence. Collapsed in diffs.
+# Raw data kept as evidence. Collapsed in diffs.
 dev_docs/research/*/references/run-* linguist-generated
+dev_docs/research/*/references/*.inputs.json linguist-generated
+dev_docs/research/*/references/*.keys.json linguist-generated
+dev_docs/research/*/references/*.second.json linguist-generated
+dev_docs/research/*/references/*.result.json linguist-generated
