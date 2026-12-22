@@ -52,6 +52,6 @@ keeping by adding it to `examples` in the test.
   five times. When a change adds a state that matters, add it to `states` and generate it.
 - **State expectations as requests, values and refusals.** `counts` and cache keys describe one
   implementation.
-- **Check a new part of the property against a mistake it should catch.** The record's
-  [seeded faults](research/2026-12-22-read-path-verification/references/seeded-faults.mjs) show how
+- **Check a new part of the property against a mistake it should catch.** These
+  [seeded faults](research/2026-12-22-value-free-binding-reuse/references/seeded-faults.mjs) show how
   to do that without editing `src`.
