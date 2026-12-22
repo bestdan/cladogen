@@ -316,6 +316,98 @@ it('rejects a plausible first proposal when another compatible label exists', ()
   expect(client.counts).toMatchObject({ proposals: 1, dispatches: 0 });
 });
 
+// Publishes one kind of element once per ID, in the given order. Only the IDs and wire names
+// differ. A reading is 2 if the request or the field used the element called new, otherwise 1.
+type Kind = 'operation' | 'input' | 'output';
+function rivals(kind: Kind) {
+  const { doc, get, observed, rain, caller, execute, source, client } = fixture();
+  const [station, start, end] = get.parameters;
+  execute.mockImplementation(request => ({
+    observed: { rain: JSON.stringify(request).includes('new') ? 2 : 1, old: 1, new: 2 },
+  }));
+  function publish(...ids: string[]) {
+    doc.info.version += '+';
+    const named = ids.map(id => ({ id, 'x-identity': { id, version: '1' } }));
+    if (kind === 'operation') {
+      doc.paths = Object.fromEntries(
+        named.map(({ id, ...n }) => [`/${id}/{code}`, { get: { ...get, ...n, operationId: id } }]),
+      );
+    } else if (kind === 'input') {
+      get.parameters = [
+        station,
+        end,
+        ...named.map(({ id, ...n }) => ({ ...start, ...n, name: id })),
+      ];
+    } else {
+      observed.properties = Object.fromEntries(
+        named.map(({ id, ...n }) => [id, { ...rain, ...n }]),
+      );
+    }
+  }
+  const read = (value = 'S17') => {
+    caller.inputs.station.value = value;
+    return client.read('A', source, caller);
+  };
+  return { publish, read, observed, caller, client };
+}
+
+it.each<Kind>(['operation', 'input', 'output'])(
+  'refuses a tie between an old and a new %s ID once both are known',
+  kind => {
+    const { publish, read, client } = rivals(kind);
+    publish('old');
+    expect(read()).toEqual({ amount: 1 });
+    publish('new');
+    expect(read).toThrow(refusal('stale_reply'));
+    expect(read()).toEqual({ amount: 2 });
+    publish('old', 'new');
+    expect(read).toThrow(refusal('stale_reply'));
+    // S17 had a cached binding. S18 never did.
+    expect(() => read('S17')).toThrow(refusal('ambiguous_match', 'ambiguous ' + kind));
+    expect(() => read('S18')).toThrow(refusal('ambiguous_match', 'ambiguous ' + kind));
+    expect(client.counts.dispatches).toBe(4);
+  },
+);
+
+it('refuses a tie after a known ID moves into the scope of another', () => {
+  const { publish, read, observed, caller, client } = rivals('output');
+  publish('new', 'old');
+  Object.assign(observed.properties.new, { 'x-scope': 'Forecast' });
+  const [amount] = caller.outputs;
+  caller.outputs = [amount, { ...amount, name: 'next', scope: 'Forecast' }];
+  expect(read()).toEqual({ amount: 1, next: 2 });
+  caller.outputs = [amount];
+  publish('new', 'old');
+  expect(read).toThrow(refusal('stale_reply'));
+  expect(() => read('S17')).toThrow(refusal('ambiguous_match', 'ambiguous output'));
+  expect(() => read('S18')).toThrow(refusal('ambiguous_match', 'ambiguous output'));
+  expect(client.counts.dispatches).toBe(2);
+});
+
+it.each<Kind>(['operation', 'output'])(
+  'lets the one known ID settle a tie with an unknown %s',
+  kind => {
+    const { publish, read } = rivals(kind);
+    publish('old');
+    read();
+    publish('new', 'old');
+    expect(read).toThrow(refusal('stale_reply'));
+    expect(read('S17')).toEqual({ amount: 1 });
+    expect(read('S18')).toEqual({ amount: 1 });
+  },
+);
+
+it('lets the one known ID settle an input tie, then refuses the unknown input it cannot fill', () => {
+  const { publish, read } = rivals('input');
+  publish('old');
+  read();
+  publish('new', 'old');
+  expect(read).toThrow(refusal('stale_reply'));
+  const unfilled = refusal('incompatible_definition', 'operation requires another input');
+  expect(() => read('S17')).toThrow(unfilled);
+  expect(() => read('S18')).toThrow(unfilled);
+});
+
 it('keeps an inherited result and prototype segments out of decoding', () => {
   const { read, execute, observed, rain, doc, client } = fixture();
   execute.mockReturnValueOnce({ observed: Object.create({ rain: 8 }) });

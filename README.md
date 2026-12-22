@@ -50,6 +50,7 @@ const { amount } = client.read('A', source, requirement);
   For example, one read can match observed rainfall by ID and a forecast by label.
 - A successful decode teaches provider-local identities, meaning versions, scopes and approved
   labels. Revoking an alias removes its authority. An incompatible version can block a label match.
+  One known ID settles a tie with unknown candidates. If several known IDs fit, the read is refused.
 - Each read validates the assembled binding and requests fresh values. Revision drift discards
   the reply, rediscovers and revalidates entries. The caller decides whether to try another read.
   Failed discovery leaves old entries unavailable. There is no automatic retry.
