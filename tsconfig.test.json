@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "module": "Node16", "rootDir": ".", "outDir": "dist", "types": ["node"] },
-  "include": ["src", "experiments", "tests"]
+  "include": ["src", "dev_docs/research/experiments", "tests"]
 }

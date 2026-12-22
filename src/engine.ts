@@ -138,7 +138,11 @@ export function validate(
     identities,
     usedCatalog: op.basis === 'catalog' || proofs.some(([, basis]) => basis === 'catalog')
       || selections.some(s => s.basis === 'catalog'),
-    proof: { operation: op.basis, inputs: Object.fromEntries(proofs), output: selections[0].basis },
+    proof: {
+      operation: op.basis,
+      inputs: Object.fromEntries(proofs),
+      outputs: Object.fromEntries(selections.map(({ name, basis }) => [name, basis])),
+    },
     decode(body: unknown): Record<string, number | null> {
       return Object.fromEntries(selections.map(({ name, path }) => {
         let value = body;

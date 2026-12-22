@@ -1,6 +1,6 @@
 import { expect, it } from '@jest/globals';
-import { requirement } from '../experiments/weather/client/requirement';
-import { interpretive } from '../experiments/weather/publications';
+import { requirement } from '../dev_docs/research/experiments/weather/client/requirement';
+import { interpretive } from '../dev_docs/research/experiments/weather/publications';
 import { type Alias, catalog, offline, propose, session, symbolic, validate } from '../src';
 import { interpretiveKey, responses } from './keys';
 
@@ -66,4 +66,27 @@ it('counts UTF-8 bytes and reuses only the binding for repeated reads', () => {
     dispatches: 2,
     discoveryBytes: Buffer.byteLength(JSON.stringify(doc)),
   });
+});
+
+it('resolves renamed operations and inputs only with matching catalog facts', () => {
+  const doc = structuredClone(interpretive);
+  const get = doc.paths['/totals/{sensor}'].get;
+  get.summary = 'Water data';
+  get.parameters[0].description = 'Instrument';
+  const shared = { provider: 'B', revision: 'r2', operationId: 'readTotals', version: '1' };
+  const facts: Alias[] = [
+    gauge,
+    { ...shared, kind: 'operation', id: 'b01', alias: 'Hourly precipitation' },
+    { ...shared, kind: 'input', id: 'b02', alias: 'Station' },
+  ];
+  const answer = catalog(doc, facts)(query)!;
+  const checked = validate(requirement, doc, new Map(), answer.binding, answer.facts);
+  expect(checked.request).toEqual(interpretiveKey.request);
+  expect(checked.proof.operation).toBe('catalog');
+  expect(checked.proof.inputs.station).toBe('catalog');
+  get.parameters[0].description = 'Interval end';
+  expect(catalog(doc, facts)(query)).toBeNull();
+  expect(() => validate(requirement, doc, new Map(), answer.binding, answer.facts)).toThrow(
+    'invalid inputs',
+  );
 });

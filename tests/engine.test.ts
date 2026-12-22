@@ -1,14 +1,14 @@
 import { expect, it, jest } from '@jest/globals';
-import { binding, original } from '../experiments/weather/client/installed';
-import { requirement } from '../experiments/weather/client/requirement';
-import { install } from '../experiments/weather/install';
+import { binding, original } from '../dev_docs/research/experiments/weather/client/installed';
+import { requirement } from '../dev_docs/research/experiments/weather/client/requirement';
+import { install } from '../dev_docs/research/experiments/weather/install';
 import {
   forecast,
   incompatible,
   interpretive,
   ordinary,
   revised,
-} from '../experiments/weather/publications';
+} from '../dev_docs/research/experiments/weather/publications';
 import type { Publication } from '../src/contract';
 import { ordinaryKey, originalKey, responses, revisedKey } from './keys';
 
@@ -38,7 +38,7 @@ function check(
   expect(result.proof).toStrictEqual({
     operation: basis,
     inputs: { station: basis, start: basis, end: basis },
-    output: basis,
+    outputs: { amount: basis },
   });
   expect(result.binding.outputs).toStrictEqual([{
     name: 'amount',

@@ -1,15 +1,15 @@
 import { expect, it } from '@jest/globals';
-import { binding, original } from '../experiments/weather/client/installed';
-import { requirement } from '../experiments/weather/client/requirement';
+import { binding, original } from '../dev_docs/research/experiments/weather/client/installed';
+import { requirement } from '../dev_docs/research/experiments/weather/client/requirement';
 import {
   forecast,
   incompatible,
   interpretive,
   ordinary,
   revised,
-} from '../experiments/weather/publications';
-import type { Binding, Publication } from '../src/contract';
-import { interpretiveKey, ordinaryKey, originalKey, refusals, responses, revisedKey } from './keys';
+} from '../dev_docs/research/experiments/weather/publications';
+import type { Publication } from '../src/contract';
+import { interpretiveKey, ordinaryKey, originalKey, responses, revisedKey } from './keys';
 
 // Inspect the single fixed shape used by these fixtures. Never search for a binding.
 function inspect(doc: Publication) {
@@ -147,7 +147,6 @@ it('distinguishes changed meaning from a new publication', () => {
   expect(after['x-identity']!.version).not.toBe(before['x-identity']!.version);
   expect(after['x-scope']).toBe('Forecast');
   expect(responses.incompatible).toStrictEqual({ [parent]: { [field]: expect.any(Number) } });
-  expect(refusals.incompatible).toBe('incompatible meaning version');
 });
 
 it('keeps B independent even when its end role collides with A station', () => {
@@ -188,19 +187,6 @@ it('keeps B independent even when its end role collides with A station', () => {
   expect(negative.leaf['x-scope']).toBe('Forecast');
   const [parent, field] = negative.path;
   expect(responses.forecast).toStrictEqual({ [parent]: { [field]: expect.any(Number) } });
-  expect(refusals.forecast).toBe('forecast only');
-});
-
-it('represents two named, scoped outputs in the binding type', () => {
-  const pair: Binding = {
-    ...binding,
-    outputs: [binding.outputs[0], {
-      name: 'prediction',
-      scope: 'Forecast',
-      path: ['forecast', 'rain'],
-    }],
-  };
-  expect(pair.outputs.map(o => o.name)).toEqual(['amount', 'prediction']);
 });
 
 it('ships only the fixed requirement and the original mapping and declaration', () => {

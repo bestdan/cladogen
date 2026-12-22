@@ -1,8 +1,8 @@
 import { expect, it, jest } from '@jest/globals';
-import { amount } from '../experiments/weather/builders';
-import { binding, original } from '../experiments/weather/client/installed';
-import { requirement } from '../experiments/weather/client/requirement';
-import { interpretive, ordinary } from '../experiments/weather/publications';
+import { amount } from '../dev_docs/research/experiments/weather/builders';
+import { binding, original } from '../dev_docs/research/experiments/weather/client/installed';
+import { requirement } from '../dev_docs/research/experiments/weather/client/requirement';
+import { interpretive, ordinary } from '../dev_docs/research/experiments/weather/publications';
 import type { Binding } from '../src/contract';
 import { validate } from '../src/engine';
 import type { Requirement } from '../src/evidence';
@@ -575,4 +575,37 @@ it('blocks label fallback after a learned ID moves and changes version', () => {
   expect(source.executions).toBe(2);
   expect(readSibling()).toEqual({ other: 42 });
   expect(source.executions).toBe(3);
+});
+
+it.each(['parent', 'description'])('infers scope from the %s in caller vocabulary', basis => {
+  const { caller, get, rain, read } = fixture();
+  delete rain['x-scope'];
+  caller.outputs[0].scope = 'Measured';
+  caller.contexts = { Measured: basis === 'parent' ? ['observed'] : ['Measurements'] };
+  if (basis === 'description') get.description = 'Measurements';
+  expect(read()).toEqual({ amount: 13 });
+});
+
+it('refuses a forecast description that contradicts the observed scope', () => {
+  const { caller, get, read, source } = fixture();
+  caller.contexts = { Forecast: ['Outlook'] };
+  get.description = 'Outlook';
+  expect(read).toThrow('incompatible scope');
+  expect(source.executions).toBe(0);
+});
+
+it('reports each output’s evidence by name even when the proposed order differs', () => {
+  const { doc, schema, caller } = fixture();
+  const prior = validate(caller, doc, new Map(), binding).identities;
+  Object.assign(
+    schema.properties,
+    amount('tomorrow', 'rain', 'Precipitation amount', 'Forecast', { id: 'f', version: '1' })
+      .properties,
+  );
+  caller.outputs.push({ ...caller.outputs[0], name: 'next', scope: 'Forecast' });
+  const proposal = propose(caller, doc, prior);
+  proposal.outputs.reverse();
+  expect(validate(caller, doc, prior, proposal).proof).toMatchObject({
+    outputs: { amount: 'id', next: 'label' },
+  });
 });

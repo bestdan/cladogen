@@ -1,8 +1,13 @@
 # Cladogen
 
-Cladogen resolves read-only requests against versioned contracts. A caller specifies permitted
-providers, an operation, inputs and scoped numeric outputs. A deterministic proposer selects
-references. The validator checks each reference before constructing a GET and decoding the result.
+Cladogen is an experimental framework for client-side adaptation to API changes.
+Can a client still find the same observation after a field moves or a provider renames it?
+For example, a weather app should keep showing observed rainfall when its location in the
+response changes, and refuse a forecast even if the field name and units match.
+
+A caller specifies permitted providers, an operation, inputs and scoped numeric outputs.
+A deterministic proposer selects references. The validator checks each reference before
+constructing a GET and decoding the result.
 
 The private workspace package exposes TypeScript source from [src](src/index.ts) with zero runtime
 dependencies. The optional [Expo example](example/index.tsx) consumes it via a workspace link.
@@ -26,8 +31,8 @@ Neither command is part of library validation.
 
 ```ts
 import { offline, session } from 'cladogen';
-import { original } from './experiments/weather/client/installed';
-import { requirement } from './experiments/weather/client/requirement';
+import { original } from './dev_docs/research/experiments/weather/client/installed';
+import { requirement } from './dev_docs/research/experiments/weather/client/requirement';
 
 const source = offline(() => original, () => ({ observed: { rain: 13 } }));
 const client = session();
@@ -38,6 +43,8 @@ const { amount } = client.read('A', source, requirement);
   advance the revision on every contract change and honor the expected revision before execution.
 - Each selection has its own cache entry. The key includes the full caller context including input
   values and permissions. Keep sessions short-lived. There is no persistence or size bound.
+- `validate()` reports how each output matched in `proof.outputs`, keyed by the caller’s output name.
+  For example, one read can match observed rainfall by ID and a forecast by label.
 - A successful decode teaches provider-local identities, meaning versions, scopes and approved
   labels. Revoking an alias removes its authority. An incompatible version can block a label match.
 - Each read validates the assembled binding and requests fresh values. Revision drift discards
@@ -51,4 +58,4 @@ const { amount } = client.read('A', source, requirement);
 The synchronous API accepts typed plain JSON in a narrow OpenAPI subset. It supports required string
 path and query parameters, JSON object paths and finite numbers or null. Callers supply trusted
 contracts and adapters. Cladogen does not authenticate publishers or parse arbitrary OpenAPI.
-See the [migration inventory](docs/migration.md) for evidence and limits.
+See the [migration inventory](dev_docs/migration.md) for evidence and limits.

@@ -2,8 +2,8 @@ import { offline, session } from 'cladogen';
 import { registerRootComponent } from 'expo';
 import { useState } from 'react';
 import { Button, Text, View } from 'react-native';
-import { original } from '../experiments/weather/client/installed';
-import { requirement } from '../experiments/weather/client/requirement';
+import { original } from '../dev_docs/research/experiments/weather/client/installed';
+import { requirement } from '../dev_docs/research/experiments/weather/client/requirement';
 
 function Weather() {
   const [client] = useState(() => session());

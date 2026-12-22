@@ -1,4 +1,4 @@
-import type { Identity, ObjectSchema, Parameter, Publication } from '../../src/contract';
+import type { Identity, ObjectSchema, Parameter, Publication } from '../../../../src/contract';
 // Publisher shorthand. Each call produces a complete OpenAPI document.
 export function publish(
   provider: string,

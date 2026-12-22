@@ -1,4 +1,4 @@
-import type { Binding } from '../../../src/contract';
+import type { Binding } from '../../../../../src/contract';
 import { amount, input, publish } from '../builders';
 
 export const original = publish(

@@ -16,9 +16,10 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.runtime.json && tsc --noEmit",
     "test": "tsc -p tsconfig.test.json && jest --runInBand",
-    "lint": "eslint src experiments tests example/index.tsx",
+    "lint": "eslint scripts src dev_docs/research/experiments tests example/index.tsx",
     "format": "dprint fmt",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && dprint check",
+    "research-index": "node scripts/research-index.mjs",
+    "check": "pnpm research-index --check && pnpm typecheck && pnpm lint && pnpm test && dprint check",
     "bundle": "pnpm --dir example exec expo export --platform android --platform ios",
     "start": "pnpm --dir example exec expo start"
   },

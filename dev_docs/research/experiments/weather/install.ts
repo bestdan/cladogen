@@ -1,4 +1,10 @@
-import { type Binding, propose, type Publication, type Requirement, validate } from '../../src';
+import {
+  type Binding,
+  propose,
+  type Publication,
+  type Requirement,
+  validate,
+} from '../../../../src';
 type Transport = (request: ReturnType<typeof validate>['request']) => unknown;
 // Independent, single-result trials always start with the shipped prior.
 export function install(c: Requirement, original: Publication, shipped: Binding, send: Transport) {

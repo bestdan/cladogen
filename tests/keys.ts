@@ -24,7 +24,6 @@ const bRequest = {
 };
 export const ordinaryKey = { request: bRequest, path: ['observed', 'total'], value: 38 };
 export const interpretiveKey = { request: bRequest, path: ['observed', 'total'], value: 49 };
-export const refusals = { incompatible: 'incompatible meaning version', forecast: 'forecast only' };
 
 export const responses = {
   original: { observed: { rain: 13 } },

@@ -8,5 +8,5 @@
     "types": ["node"],
     "lib": ["ES2022"]
   },
-  "include": ["src", "tests", "experiments", "example/index.tsx"]
+  "include": ["src", "tests", "dev_docs/research/experiments", "example/index.tsx"]
 }
