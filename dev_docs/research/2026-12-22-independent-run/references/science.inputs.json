@@ -1,0 +1,3169 @@
+{
+  "domain": "ecology",
+  "cases": [
+    {
+      "id": "science-01",
+      "shows": "Dissolved oxygen monitoring across two providers with an intermediate revision skipped between reads",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "LimnoNet", "version": "v1" },
+            "paths": {
+              "/reaches/{reach}/dissolved-oxygen": {
+                "get": {
+                  "operationId": "getStreamDO",
+                  "summary": "Stream dissolved oxygen",
+                  "x-identity": { "id": "ln-op-do", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "reach",
+                      "in": "path",
+                      "description": "Stream reach",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "ln-in-reach", "version": "1" }
+                    },
+                    {
+                      "name": "sampledAt",
+                      "in": "query",
+                      "description": "Sampling timestamp",
+                      "required": true,
+                      "schema": { "type": "string", "format": "date-time" },
+                      "x-identity": { "id": "ln-in-time", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Stream oxygen measurement",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "measured": {
+                                "type": "object",
+                                "properties": {
+                                  "do": {
+                                    "type": "number",
+                                    "title": "Dissolved oxygen",
+                                    "description": "Unit: mg/L",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ln-m-do", "version": "1" }
+                                  },
+                                  "sat_pct": {
+                                    "type": "number",
+                                    "title": "Oxygen saturation percent",
+                                    "description": "Unit: %",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ln-m-sat", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "measured": { "do": 8.4, "sat_pct": 92 } }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "LimnoNet", "version": "v2" },
+            "paths": {
+              "/reaches/{reach}/dissolved-oxygen": {
+                "get": {
+                  "operationId": "getStreamDO",
+                  "summary": "Stream dissolved oxygen",
+                  "x-identity": { "id": "ln-op-do", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "reach",
+                      "in": "path",
+                      "description": "Stream reach",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "ln-in-reach", "version": "1" }
+                    },
+                    {
+                      "name": "sampledAt",
+                      "in": "query",
+                      "description": "Sampling timestamp",
+                      "required": true,
+                      "schema": { "type": "string", "format": "date-time" },
+                      "x-identity": { "id": "ln-in-time", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Stream oxygen measurement",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "measured": {
+                                "type": "object",
+                                "properties": {
+                                  "do": {
+                                    "type": "number",
+                                    "title": "Dissolved oxygen",
+                                    "description": "Unit: mg/L",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ln-m-do", "version": "2" }
+                                  },
+                                  "sat_pct": {
+                                    "type": "number",
+                                    "title": "Oxygen saturation percent",
+                                    "description": "Unit: %",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ln-m-sat", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "measured": { "do": 8.9, "sat_pct": 95 } }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "LimnoNet", "version": "v3" },
+            "paths": {
+              "/observations/oxygen": {
+                "get": {
+                  "operationId": "readOxygenSeries",
+                  "summary": "Stream dissolved oxygen",
+                  "x-identity": { "id": "ln-op-do", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "when",
+                      "in": "query",
+                      "description": "Sampling timestamp",
+                      "required": true,
+                      "schema": { "type": "string", "format": "date-time" },
+                      "x-identity": { "id": "ln-in-time", "version": "1" }
+                    },
+                    {
+                      "name": "segment",
+                      "in": "query",
+                      "description": "Stream reach",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "ln-in-reach", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Stream oxygen measurement",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "object",
+                                "properties": {
+                                  "o2": {
+                                    "type": "number",
+                                    "title": "Benthic oxygen concentration",
+                                    "description": "Unit: mg/L",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ln-m-do", "version": "1" }
+                                  },
+                                  "temp_c": {
+                                    "type": "number",
+                                    "title": "Water temperature",
+                                    "description": "Unit: degC",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ln-m-temp", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "field": { "o2": 7.6, "temp_c": 14.2 } }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "HydroObs", "version": "v1" },
+            "paths": {
+              "/sites/{site}/oxygen": {
+                "get": {
+                  "operationId": "readHydroDO",
+                  "summary": "Stream dissolved oxygen",
+                  "x-identity": { "id": "ho-op-do", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "site",
+                      "in": "path",
+                      "description": "Stream reach",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "ho-in-reach", "version": "1" }
+                    },
+                    {
+                      "name": "ts",
+                      "in": "query",
+                      "description": "Sampling timestamp",
+                      "required": true,
+                      "schema": { "type": "string", "format": "date-time" },
+                      "x-identity": { "id": "ho-in-time", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "HydroObs oxygen reading",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "obs": {
+                                "type": "object",
+                                "properties": {
+                                  "oxygen": {
+                                    "type": "number",
+                                    "title": "Dissolved oxygen",
+                                    "description": "Unit: mg/L",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ho-m-do", "version": "1" }
+                                  },
+                                  "conductance": {
+                                    "type": "number",
+                                    "title": "Specific conductance",
+                                    "description": "Unit: uS/cm",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ho-m-cond", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "obs": { "oxygen": 9.1, "conductance": 310 } }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "HydroObs", "version": "v2" },
+            "paths": {
+              "/hydro/do": {
+                "get": {
+                  "operationId": "getHydroDO",
+                  "summary": "Stream dissolved oxygen",
+                  "x-identity": { "id": "ho-op-do", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "site",
+                      "in": "query",
+                      "description": "Stream reach",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "ho-in-reach", "version": "1" }
+                    },
+                    {
+                      "name": "ts",
+                      "in": "query",
+                      "description": "Sampling timestamp",
+                      "required": true,
+                      "schema": { "type": "string", "format": "date-time" },
+                      "x-identity": { "id": "ho-in-time", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "HydroObs oxygen reading",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "obs": {
+                                "type": "object",
+                                "properties": {
+                                  "do_conc": {
+                                    "type": "number",
+                                    "title": "Channel O2",
+                                    "description": "Unit: mg/L",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ho-m-do", "version": "1" }
+                                  },
+                                  "conductance": {
+                                    "type": "number",
+                                    "title": "Specific conductance",
+                                    "description": "Unit: uS/cm",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ho-m-cond", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "obs": { "do_conc": 6.8, "conductance": 285 } }
+        }
+      ],
+      "requirements": {
+        "streamDO": {
+          "operation": "Stream dissolved oxygen",
+          "inputs": {
+            "reach": { "label": "Stream reach", "type": "string" },
+            "sampledAt": { "label": "Sampling timestamp", "type": "string", "format": "date-time" }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "oxygen",
+              "label": "Dissolved oxygen",
+              "scope": "Measured",
+              "type": "number",
+              "unit": "mg/L"
+            }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "new",
+          "steps": [
+            { "act": "publish", "provider": "LimnoNet", "revision": "v3" }
+          ]
+        },
+        {
+          "name": "skip_and_return",
+          "steps": [
+            { "act": "publish", "provider": "LimnoNet", "revision": "v1" },
+            {
+              "act": "read",
+              "id": "r_ln1",
+              "provider": "LimnoNet",
+              "requirement": "streamDO",
+              "allowedProviders": ["LimnoNet", "HydroObs"],
+              "inputs": { "reach": "R14", "sampledAt": "2030-05-12T09:00:00Z" }
+            },
+            { "act": "publish", "provider": "HydroObs", "revision": "v1" },
+            {
+              "act": "read",
+              "id": "r_ho1",
+              "provider": "HydroObs",
+              "requirement": "streamDO",
+              "allowedProviders": ["LimnoNet", "HydroObs"],
+              "inputs": { "reach": "R14", "sampledAt": "2030-05-12T09:00:00Z" }
+            },
+            { "act": "publish", "provider": "LimnoNet", "revision": "v2" },
+            { "act": "publish", "provider": "LimnoNet", "revision": "v3" },
+            {
+              "act": "read",
+              "id": "r_ln_drift",
+              "provider": "LimnoNet",
+              "requirement": "streamDO",
+              "allowedProviders": ["LimnoNet", "HydroObs"],
+              "inputs": { "reach": "R14", "sampledAt": "2030-05-12T09:00:00Z" }
+            },
+            { "act": "publish", "provider": "HydroObs", "revision": "v2" },
+            {
+              "act": "read",
+              "id": "r_ho_drift",
+              "provider": "HydroObs",
+              "requirement": "streamDO",
+              "allowedProviders": ["LimnoNet", "HydroObs"],
+              "inputs": { "reach": "R14", "sampledAt": "2030-05-12T09:00:00Z" }
+            },
+            {
+              "act": "read",
+              "id": "r_ho2",
+              "provider": "HydroObs",
+              "requirement": "streamDO",
+              "allowedProviders": ["LimnoNet", "HydroObs"],
+              "inputs": { "reach": "R14", "sampledAt": "2030-05-12T10:00:00Z" },
+              "reply": { "body": { "obs": { "do_conc": 6.5, "conductance": 288 } } }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "after_ln",
+          "provider": "LimnoNet",
+          "requirement": "streamDO",
+          "allowedProviders": ["LimnoNet", "HydroObs"],
+          "inputs": { "reach": "R14", "sampledAt": "2030-05-12T11:00:00Z" },
+          "reply": { "body": { "field": { "o2": 7.9, "temp_c": 14.8 } } }
+        }
+      ]
+    },
+    {
+      "id": "science-02",
+      "variantOf": "science-01",
+      "mechanism": "moved-field",
+      "varies": "The stable ID of the moved oxygen measure in LimnoNet v3",
+      "tests": { "start": "skip_and_return", "read": "after_ln" },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications", 2, "document", "paths", "/observations/oxygen", "get",
+          "responses", "200", "content", "application/json", "schema",
+          "properties", "field", "properties", "o2", "x-identity", "id"
+        ],
+        "value": "ln-m-do-v3"
+      }
+    },
+    {
+      "id": "science-03",
+      "variantOf": "science-01",
+      "mechanism": "meaning-version",
+      "varies": "The meaning version of the oxygen measure in LimnoNet v3",
+      "tests": { "start": "skip_and_return", "read": "after_ln" },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications", 2, "document", "paths", "/observations/oxygen", "get",
+          "responses", "200", "content", "application/json", "schema",
+          "properties", "field", "properties", "o2", "x-identity", "version"
+        ],
+        "value": "2"
+      }
+    },
+    {
+      "id": "science-04",
+      "variantOf": "science-01",
+      "mechanism": "revision-skip",
+      "varies": "The revision published before the LimnoNet drift check",
+      "tests": { "start": "skip_and_return", "read": "after_ln" },
+      "change": {
+        "op": "set",
+        "at": ["starts", 1, "steps", 5, "revision"],
+        "value": "v2"
+      }
+    },
+    {
+      "id": "science-05",
+      "variantOf": "science-01",
+      "mechanism": "return-to-provider",
+      "varies": "The LimnoNet v3 oxygen measure ID, set to the ID learned from HydroObs",
+      "tests": { "start": "skip_and_return", "read": "after_ln" },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications", 2, "document", "paths", "/observations/oxygen", "get",
+          "responses", "200", "content", "application/json", "schema",
+          "properties", "field", "properties", "o2", "x-identity", "id"
+        ],
+        "value": "ho-m-do"
+      }
+    },
+    {
+      "id": "science-06",
+      "variantOf": "science-01",
+      "mechanism": "changed-second-provider",
+      "varies": "The stable ID of the renamed oxygen measure in HydroObs v2",
+      "tests": { "start": "skip_and_return", "read": "r_ho2" },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications", 4, "document", "paths", "/hydro/do", "get",
+          "responses", "200", "content", "application/json", "schema",
+          "properties", "obs", "properties", "do_conc", "x-identity", "id"
+        ],
+        "value": "ho-m-other"
+      }
+    },
+    {
+      "id": "science-07",
+      "shows": "Sequential reads of chlorophyll a across two providers sharing an ID, with unit, scope and format checks",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "CanopyLab", "version": "v1" },
+            "paths": {
+              "/watersheds/{watershed}/chlorophyll": {
+                "get": {
+                  "operationId": "getCanopyChl",
+                  "summary": "Watershed chlorophyll",
+                  "x-identity": { "id": "cl-op-chl", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "watershed",
+                      "in": "path",
+                      "description": "Watershed code",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "cl-in-ws", "version": "1" }
+                    },
+                    {
+                      "name": "sampledAt",
+                      "in": "query",
+                      "description": "Collection time",
+                      "required": true,
+                      "schema": { "type": "string", "format": "date-time" },
+                      "x-identity": { "id": "cl-in-time", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Chlorophyll assay",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "measured": {
+                                "type": "object",
+                                "properties": {
+                                  "chl_a": {
+                                    "type": "number",
+                                    "title": "Chlorophyll a",
+                                    "description": "Unit: ug/L",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "chl-shared", "version": "1" }
+                                  },
+                                  "pheophytin": {
+                                    "type": "number",
+                                    "title": "Pheophytin a",
+                                    "description": "Unit: ug/L",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "cl-pheo", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "measured": { "chl_a": 12.4, "pheophytin": 3.1 } }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "BasinGrid", "version": "v1" },
+            "paths": {
+              "/sites/{site}/chlorophyll": {
+                "get": {
+                  "operationId": "getBasinChl",
+                  "summary": "Watershed chlorophyll",
+                  "x-identity": { "id": "bg-op-chl", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "site",
+                      "in": "path",
+                      "description": "Watershed code",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "bg-in-ws", "version": "1" }
+                    },
+                    {
+                      "name": "sampledAt",
+                      "in": "query",
+                      "description": "Collection time",
+                      "required": true,
+                      "schema": { "type": "string", "format": "date-time" },
+                      "x-identity": { "id": "bg-in-time", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Basin pigment assay",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "obs": {
+                                "type": "object",
+                                "properties": {
+                                  "chl": {
+                                    "type": "number",
+                                    "title": "Algal pigment chl-a",
+                                    "description": "Unit: ug/L",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "chl-shared", "version": "1" }
+                                  },
+                                  "turbidity": {
+                                    "type": "number",
+                                    "title": "Nephelometric turbidity",
+                                    "description": "Unit: NTU",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "bg-turb", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "obs": { "chl": 18.7, "turbidity": 4.5 } }
+        }
+      ],
+      "requirements": {
+        "chlorophyll": {
+          "operation": "Watershed chlorophyll",
+          "inputs": {
+            "watershed": { "label": "Watershed code", "type": "string" },
+            "sampledAt": { "label": "Collection time", "type": "string", "format": "date-time" }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "chl",
+              "label": "Chlorophyll a",
+              "scope": "Measured",
+              "type": "number",
+              "unit": "ug/L"
+            }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "cross",
+          "steps": [
+            { "act": "publish", "provider": "CanopyLab", "revision": "v1" },
+            {
+              "act": "read",
+              "id": "r_canopy",
+              "provider": "CanopyLab",
+              "requirement": "chlorophyll",
+              "allowedProviders": ["CanopyLab", "BasinGrid"],
+              "inputs": { "watershed": "W07", "sampledAt": "2030-06-15T10:00:00Z" }
+            },
+            { "act": "publish", "provider": "BasinGrid", "revision": "v1" }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "r_basin",
+          "provider": "BasinGrid",
+          "requirement": "chlorophyll",
+          "allowedProviders": ["CanopyLab", "BasinGrid"],
+          "inputs": { "watershed": "W07", "sampledAt": "2030-06-15T10:00:00Z" }
+        }
+      ]
+    },
+    {
+      "id": "science-08",
+      "variantOf": "science-07",
+      "mechanism": "second-provider",
+      "varies": "The title of the chlorophyll measure in BasinGrid v1",
+      "tests": { "start": "cross", "read": "r_basin" },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications", 1, "document", "paths", "/sites/{site}/chlorophyll", "get",
+          "responses", "200", "content", "application/json", "schema",
+          "properties", "obs", "properties", "chl", "title"
+        ],
+        "value": "Chlorophyll a"
+      }
+    },
+    {
+      "id": "science-09",
+      "variantOf": "science-07",
+      "mechanism": "scope-conflict",
+      "varies": "The x-scope of the chlorophyll measure in CanopyLab v1",
+      "tests": { "start": "cross", "read": "r_canopy" },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications", 0, "document", "paths", "/watersheds/{watershed}/chlorophyll", "get",
+          "responses", "200", "content", "application/json", "schema",
+          "properties", "measured", "properties", "chl_a", "x-scope"
+        ],
+        "value": "Modeled"
+      }
+    },
+    {
+      "id": "science-10",
+      "variantOf": "science-07",
+      "mechanism": "unit-conflict",
+      "varies": "The unit description of the chlorophyll measure in CanopyLab v1",
+      "tests": { "start": "cross", "read": "r_canopy" },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications", 0, "document", "paths", "/watersheds/{watershed}/chlorophyll", "get",
+          "responses", "200", "content", "application/json", "schema",
+          "properties", "measured", "properties", "chl_a", "description"
+        ],
+        "value": "Unit: mg/L"
+      }
+    },
+    {
+      "id": "science-11",
+      "variantOf": "science-07",
+      "mechanism": "format-conflict",
+      "varies": "The date-time format of the collection time parameter in CanopyLab v1",
+      "tests": { "start": "cross", "read": "r_canopy" },
+      "change": {
+        "op": "remove",
+        "at": [
+          "publications", 0, "document", "paths", "/watersheds/{watershed}/chlorophyll", "get",
+          "parameters", 1, "schema", "format"
+        ]
+      }
+    },
+    {
+      "id": "science-12",
+      "shows": "Wetland water transparency read on v1 using a caller output alias",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "WetlandMon", "version": "v1" },
+            "paths": {
+              "/marshes/{marsh}/clarity": {
+                "get": {
+                  "operationId": "getClarity",
+                  "summary": "Wetland water clarity",
+                  "x-identity": { "id": "wm-op", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "marsh",
+                      "in": "path",
+                      "description": "Marsh unit",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "wm-in-marsh", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Clarity reading",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "object",
+                                "properties": {
+                                  "secchi": {
+                                    "type": "number",
+                                    "title": "Secchi depth",
+                                    "description": "Unit: m",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "wm-secchi", "version": "1" }
+                                  },
+                                  "color": {
+                                    "type": "number",
+                                    "title": "Water color",
+                                    "description": "Unit: PCU",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "wm-color", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "field": { "secchi": 1.35, "color": 22 } }
+        }
+      ],
+      "requirements": {
+        "clarityForNew": {
+          "operation": "Wetland water clarity",
+          "inputs": {
+            "marsh": { "label": "Marsh unit", "type": "string" }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "depth",
+              "label": "Water transparency",
+              "aliases": ["Secchi depth"],
+              "scope": "Measured",
+              "type": "number",
+              "unit": "m"
+            }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "new_v1",
+          "steps": [
+            { "act": "publish", "provider": "WetlandMon", "revision": "v1" }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "r_new",
+          "provider": "WetlandMon",
+          "requirement": "clarityForNew",
+          "allowedProviders": ["WetlandMon"],
+          "inputs": { "marsh": "M03" }
+        }
+      ]
+    },
+    {
+      "id": "science-13",
+      "variantOf": "science-12",
+      "mechanism": "caller-alias",
+      "varies": "The aliases list on the clarityForNew output requirement",
+      "tests": { "start": "new_v1", "read": "r_new" },
+      "change": {
+        "op": "remove",
+        "at": ["requirements", "clarityForNew", "outputs", 0, "aliases"]
+      }
+    },
+    {
+      "id": "science-14",
+      "shows": "Wetland water transparency read after learning an ID through an alias that is later withdrawn",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "WetlandMon", "version": "v1" },
+            "paths": {
+              "/marshes/{marsh}/clarity": {
+                "get": {
+                  "operationId": "getClarity",
+                  "summary": "Wetland water clarity",
+                  "x-identity": { "id": "wm-op", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "marsh",
+                      "in": "path",
+                      "description": "Marsh unit",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "wm-in-marsh", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Clarity reading",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "object",
+                                "properties": {
+                                  "secchi": {
+                                    "type": "number",
+                                    "title": "Secchi depth",
+                                    "description": "Unit: m",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "wm-secchi", "version": "1" }
+                                  },
+                                  "color": {
+                                    "type": "number",
+                                    "title": "Water color",
+                                    "description": "Unit: PCU",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "wm-color", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "field": { "secchi": 1.42, "color": 23 } }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "WetlandMon", "version": "v2" },
+            "paths": {
+              "/marshes/{marsh}/clarity": {
+                "get": {
+                  "operationId": "getClarity",
+                  "summary": "Wetland water clarity",
+                  "x-identity": { "id": "wm-op", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "marsh",
+                      "in": "path",
+                      "description": "Marsh unit",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "wm-in-marsh", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Clarity reading",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "object",
+                                "properties": {
+                                  "visibility": {
+                                    "type": "number",
+                                    "title": "Visibility depth",
+                                    "description": "Unit: m",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "wm-secchi", "version": "1" }
+                                  },
+                                  "color": {
+                                    "type": "number",
+                                    "title": "Water color",
+                                    "description": "Unit: PCU",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "wm-color", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "field": { "visibility": 1.55, "color": 24 } }
+        }
+      ],
+      "requirements": {
+        "clarityWithAlias": {
+          "operation": "Wetland water clarity",
+          "inputs": {
+            "marsh": { "label": "Marsh unit", "type": "string" }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "depth",
+              "label": "Water transparency",
+              "aliases": ["Secchi depth"],
+              "scope": "Measured",
+              "type": "number",
+              "unit": "m"
+            }
+          ]
+        },
+        "clarityNoAlias": {
+          "operation": "Wetland water clarity",
+          "inputs": {
+            "marsh": { "label": "Marsh unit", "type": "string" }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "depth",
+              "label": "Water transparency",
+              "scope": "Measured",
+              "type": "number",
+              "unit": "m"
+            }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "withdraw",
+          "steps": [
+            { "act": "publish", "provider": "WetlandMon", "revision": "v1" },
+            {
+              "act": "read",
+              "id": "r_learn",
+              "provider": "WetlandMon",
+              "requirement": "clarityWithAlias",
+              "allowedProviders": ["WetlandMon"],
+              "inputs": { "marsh": "M03" }
+            },
+            { "act": "publish", "provider": "WetlandMon", "revision": "v2" },
+            {
+              "act": "read",
+              "id": "r_drift",
+              "provider": "WetlandMon",
+              "requirement": "clarityWithAlias",
+              "allowedProviders": ["WetlandMon"],
+              "inputs": { "marsh": "M03" }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "r_after",
+          "provider": "WetlandMon",
+          "requirement": "clarityNoAlias",
+          "allowedProviders": ["WetlandMon"],
+          "inputs": { "marsh": "M03" },
+          "reply": { "body": { "field": { "visibility": 1.65, "color": 26 } } }
+        }
+      ]
+    },
+    {
+      "id": "science-15",
+      "variantOf": "science-14",
+      "mechanism": "alias-withdrawal",
+      "varies": "The requirement used by the post-rename read",
+      "tests": { "start": "withdraw", "read": "r_after" },
+      "change": {
+        "op": "set",
+        "at": ["steps", 0, "requirement"],
+        "value": "clarityWithAlias"
+      }
+    },
+    {
+      "id": "science-16",
+      "shows": "Reading dissolved oxygen then nitrate nitrogen from NutrientNet, followed by a nitrate update in v2",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "NutrientNet", "version": "v1" },
+            "paths": {
+              "/reaches/{reach}/oxygen": {
+                "get": {
+                  "operationId": "getOx",
+                  "summary": "Stream oxygen",
+                  "x-identity": { "id": "nn-op-ox", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "reach",
+                      "in": "path",
+                      "description": "Stream reach",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "nn-in-reach", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Oxygen result",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "measured": {
+                                "type": "object",
+                                "properties": {
+                                  "ox": {
+                                    "type": "number",
+                                    "title": "Dissolved oxygen",
+                                    "description": "Unit: mg/L",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "nn-m-ox", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "/reaches/{reach}/nitrate": {
+                "get": {
+                  "operationId": "getNo3",
+                  "summary": "Stream nitrate",
+                  "x-identity": { "id": "nn-op-no3", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "reach",
+                      "in": "path",
+                      "description": "Stream reach",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "nn-in-reach2", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Nitrate result",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "measured": {
+                                "type": "object",
+                                "properties": {
+                                  "no3": {
+                                    "type": "number",
+                                    "title": "Nitrate nitrogen",
+                                    "description": "Unit: mg/L",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "nn-m-no3", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "measured": { "ox": 8.2, "no3": 1.4 } }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "NutrientNet", "version": "v2" },
+            "paths": {
+              "/reaches/{reach}/nitrate": {
+                "get": {
+                  "operationId": "getNo3",
+                  "summary": "Stream nitrate",
+                  "x-identity": { "id": "nn-op-no3", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "reach",
+                      "in": "path",
+                      "description": "Stream reach",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "nn-in-reach2", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Nitrate result",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "measured": {
+                                "type": "object",
+                                "properties": {
+                                  "no3": {
+                                    "type": "number",
+                                    "title": "Nitrate nitrogen",
+                                    "description": "Unit: mg/L",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "nn-m-no3", "version": "1" }
+                                  },
+                                  "temp": {
+                                    "type": "number",
+                                    "title": "Water temperature",
+                                    "description": "Unit: degC",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "nn-m-temp", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "measured": { "no3": 1.9, "temp": 13.5 } }
+        }
+      ],
+      "requirements": {
+        "oxygen": {
+          "operation": "Stream oxygen",
+          "inputs": {
+            "reach": { "label": "Stream reach", "type": "string" }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "ox",
+              "label": "Dissolved oxygen",
+              "scope": "Measured",
+              "type": "number",
+              "unit": "mg/L"
+            }
+          ]
+        },
+        "nitrate": {
+          "operation": "Stream nitrate",
+          "inputs": {
+            "reach": { "label": "Stream reach", "type": "string" }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "no3",
+              "label": "Nitrate nitrogen",
+              "scope": "Measured",
+              "type": "number",
+              "unit": "mg/L"
+            }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "used",
+          "steps": [
+            { "act": "publish", "provider": "NutrientNet", "revision": "v1" },
+            {
+              "act": "read",
+              "id": "r_ox",
+              "provider": "NutrientNet",
+              "requirement": "oxygen",
+              "allowedProviders": ["NutrientNet"],
+              "inputs": { "reach": "R09" }
+            },
+            {
+              "act": "read",
+              "id": "r_no3",
+              "provider": "NutrientNet",
+              "requirement": "nitrate",
+              "allowedProviders": ["NutrientNet"],
+              "inputs": { "reach": "R09" },
+              "reply": { "body": { "measured": { "ox": 8.1, "no3": 1.6 } } }
+            },
+            { "act": "publish", "provider": "NutrientNet", "revision": "v2" },
+            {
+              "act": "read",
+              "id": "r_drift",
+              "provider": "NutrientNet",
+              "requirement": "nitrate",
+              "allowedProviders": ["NutrientNet"],
+              "inputs": { "reach": "R09" }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "r_after",
+          "provider": "NutrientNet",
+          "requirement": "nitrate",
+          "allowedProviders": ["NutrientNet"],
+          "inputs": { "reach": "R09" },
+          "reply": { "body": { "measured": { "no3": 2.3, "temp": 13.8 } } }
+        }
+      ]
+    },
+    {
+      "id": "science-17",
+      "variantOf": "science-16",
+      "mechanism": "reused-id",
+      "varies": "The stable ID of the nitrate measure in NutrientNet v2",
+      "tests": { "start": "used", "read": "r_after" },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications", 1, "document", "paths", "/reaches/{reach}/nitrate", "get",
+          "responses", "200", "content", "application/json", "schema",
+          "properties", "measured", "properties", "no3", "x-identity", "id"
+        ],
+        "value": "nn-m-ox"
+      }
+    },
+    {
+      "id": "science-18",
+      "shows": "Combined conductance endpoint with two identically titled measures under different session histories",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "BioSurvey", "version": "v1" },
+            "paths": {
+              "/ep1/{plot}": {
+                "get": {
+                  "operationId": "getEp1",
+                  "summary": "Plot conductance",
+                  "x-identity": { "id": "bs-op1", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "plot",
+                      "in": "path",
+                      "description": "Plot code",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "bs-in1", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Plot conductance result",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "data": {
+                                "type": "object",
+                                "properties": {
+                                  "cond_a": {
+                                    "type": "number",
+                                    "title": "Specific conductance",
+                                    "description": "Unit: uS/cm",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "bs-c1", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "/ep2/{plot}": {
+                "get": {
+                  "operationId": "getEp2",
+                  "summary": "Well conductance",
+                  "x-identity": { "id": "bs-op2", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "plot",
+                      "in": "path",
+                      "description": "Plot code",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "bs-in2", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Well conductance result",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "data": {
+                                "type": "object",
+                                "properties": {
+                                  "cond_b": {
+                                    "type": "number",
+                                    "title": "Specific conductance",
+                                    "description": "Unit: uS/cm",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "bs-c2", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "data": { "cond_a": 210, "cond_b": 340 } }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "BioSurvey", "version": "v2" },
+            "paths": {
+              "/combined/{plot}": {
+                "get": {
+                  "operationId": "getCombined",
+                  "summary": "Site conductance",
+                  "x-identity": { "id": "bs-op1", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "plot",
+                      "in": "path",
+                      "description": "Plot code",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "bs-in1", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Combined conductance result",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "data": {
+                                "type": "object",
+                                "properties": {
+                                  "primary": {
+                                    "type": "number",
+                                    "title": "Specific conductance",
+                                    "description": "Unit: uS/cm",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "bs-c1", "version": "1" }
+                                  },
+                                  "secondary": {
+                                    "type": "number",
+                                    "title": "Specific conductance",
+                                    "description": "Unit: uS/cm",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "bs-c2", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "data": { "primary": 225, "secondary": 365 } }
+        }
+      ],
+      "requirements": {
+        "plotCond": {
+          "operation": "Plot conductance",
+          "inputs": { "plot": { "label": "Plot code", "type": "string" } },
+          "mediaType": "application/json",
+          "outputs": [
+            { "name": "cond", "label": "Specific conductance", "scope": "Measured", "type": "number", "unit": "uS/cm" }
+          ]
+        },
+        "wellCond": {
+          "operation": "Well conductance",
+          "inputs": { "plot": { "label": "Plot code", "type": "string" } },
+          "mediaType": "application/json",
+          "outputs": [
+            { "name": "cond", "label": "Specific conductance", "scope": "Measured", "type": "number", "unit": "uS/cm" }
+          ]
+        },
+        "siteCond": {
+          "operation": "Site conductance",
+          "inputs": { "plot": { "label": "Plot code", "type": "string" } },
+          "mediaType": "application/json",
+          "outputs": [
+            { "name": "cond", "label": "Specific conductance", "scope": "Measured", "type": "number", "unit": "uS/cm" }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "new",
+          "steps": [
+            { "act": "publish", "provider": "BioSurvey", "revision": "v2" }
+          ]
+        },
+        {
+          "name": "one_known",
+          "steps": [
+            { "act": "publish", "provider": "BioSurvey", "revision": "v1" },
+            {
+              "act": "read",
+              "id": "r_ok_ep1",
+              "provider": "BioSurvey",
+              "requirement": "plotCond",
+              "allowedProviders": ["BioSurvey"],
+              "inputs": { "plot": "P04" }
+            },
+            { "act": "publish", "provider": "BioSurvey", "revision": "v2" },
+            {
+              "act": "read",
+              "id": "r_ok_drift",
+              "provider": "BioSurvey",
+              "requirement": "plotCond",
+              "allowedProviders": ["BioSurvey"],
+              "inputs": { "plot": "P04" }
+            }
+          ]
+        },
+        {
+          "name": "both_known",
+          "steps": [
+            { "act": "publish", "provider": "BioSurvey", "revision": "v1" },
+            {
+              "act": "read",
+              "id": "r_bk_ep1",
+              "provider": "BioSurvey",
+              "requirement": "plotCond",
+              "allowedProviders": ["BioSurvey"],
+              "inputs": { "plot": "P04" }
+            },
+            {
+              "act": "read",
+              "id": "r_bk_ep2",
+              "provider": "BioSurvey",
+              "requirement": "wellCond",
+              "allowedProviders": ["BioSurvey"],
+              "inputs": { "plot": "P04" },
+              "reply": { "body": { "data": { "cond_a": 212, "cond_b": 344 } } }
+            },
+            { "act": "publish", "provider": "BioSurvey", "revision": "v2" },
+            {
+              "act": "read",
+              "id": "r_bk_drift",
+              "provider": "BioSurvey",
+              "requirement": "plotCond",
+              "allowedProviders": ["BioSurvey"],
+              "inputs": { "plot": "P04" }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "r_after",
+          "provider": "BioSurvey",
+          "requirement": "siteCond",
+          "allowedProviders": ["BioSurvey"],
+          "inputs": { "plot": "P04" },
+          "reply": { "body": { "data": { "primary": 229, "secondary": 369 } } }
+        }
+      ]
+    },
+    {
+      "id": "science-19",
+      "variantOf": "science-18",
+      "mechanism": "label-tie",
+      "varies": "The title of the secondary output in BioSurvey v2",
+      "tests": { "start": "new", "read": "r_after" },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications", 1, "document", "paths", "/combined/{plot}", "get",
+          "responses", "200", "content", "application/json", "schema",
+          "properties", "data", "properties", "secondary", "title"
+        ],
+        "value": "Backup conductance"
+      }
+    },
+    {
+      "id": "science-20",
+      "variantOf": "science-18",
+      "mechanism": "known-id-tie",
+      "varies": "The stable ID of the secondary output in BioSurvey v2",
+      "tests": { "start": "both_known", "read": "r_after" },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications", 1, "document", "paths", "/combined/{plot}", "get",
+          "responses", "200", "content", "application/json", "schema",
+          "properties", "data", "properties", "secondary", "x-identity", "id"
+        ],
+        "value": "bs-c3"
+      }
+    },
+    {
+      "id": "science-21",
+      "variantOf": "science-18",
+      "mechanism": "new-sibling",
+      "varies": "The stable ID of the primary output in BioSurvey v2",
+      "tests": { "start": "one_known", "read": "r_after" },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications", 1, "document", "paths", "/combined/{plot}", "get",
+          "responses", "200", "content", "application/json", "schema",
+          "properties", "data", "properties", "primary", "x-identity", "id"
+        ],
+        "value": "bs-c3"
+      }
+    },
+    {
+      "id": "science-22",
+      "shows": "Soil organic carbon reads on publications that omit all x-identity metadata",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "SoilCore", "version": "v1" },
+            "paths": {
+              "/cores/{coreId}/carbon": {
+                "get": {
+                  "operationId": "getSoilCarbon",
+                  "summary": "Core organic carbon",
+                  "parameters": [
+                    {
+                      "name": "coreId",
+                      "in": "path",
+                      "description": "Core identifier",
+                      "required": true,
+                      "schema": { "type": "string" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Soil core chemistry",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "lab": {
+                                "type": "object",
+                                "properties": {
+                                  "soc": {
+                                    "type": "number",
+                                    "title": "Soil organic carbon",
+                                    "description": "Unit: g/kg",
+                                    "x-scope": "Measured"
+                                  },
+                                  "bulk_density": {
+                                    "type": "number",
+                                    "title": "Bulk density",
+                                    "description": "Unit: g/cm3",
+                                    "x-scope": "Measured"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "lab": { "soc": 38.4, "bulk_density": 1.18 } }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "SoilCore", "version": "v2" },
+            "paths": {
+              "/cores/{coreId}/carbon": {
+                "get": {
+                  "operationId": "getSoilCarbon",
+                  "summary": "Core organic carbon",
+                  "parameters": [
+                    {
+                      "name": "coreId",
+                      "in": "path",
+                      "description": "Core identifier",
+                      "required": true,
+                      "schema": { "type": "string" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Soil core chemistry",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "lab": {
+                                "type": "object",
+                                "properties": {
+                                  "soc": {
+                                    "type": "number",
+                                    "title": "Organic carbon content",
+                                    "description": "Unit: g/kg",
+                                    "x-scope": "Measured"
+                                  },
+                                  "bulk_density": {
+                                    "type": "number",
+                                    "title": "Bulk density",
+                                    "description": "Unit: g/cm3",
+                                    "x-scope": "Measured"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "lab": { "soc": 41.2, "bulk_density": 1.24 } }
+        }
+      ],
+      "requirements": {
+        "soilCarbon": {
+          "operation": "Core organic carbon",
+          "inputs": { "core": { "label": "Core identifier", "type": "string" } },
+          "mediaType": "application/json",
+          "outputs": [
+            { "name": "soc", "label": "Soil organic carbon", "scope": "Measured", "type": "number", "unit": "g/kg" }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "used",
+          "steps": [
+            { "act": "publish", "provider": "SoilCore", "revision": "v1" },
+            {
+              "act": "read",
+              "id": "r1",
+              "provider": "SoilCore",
+              "requirement": "soilCarbon",
+              "allowedProviders": ["SoilCore"],
+              "inputs": { "core": "C11" }
+            },
+            { "act": "publish", "provider": "SoilCore", "revision": "v2" },
+            {
+              "act": "read",
+              "id": "r_drift",
+              "provider": "SoilCore",
+              "requirement": "soilCarbon",
+              "allowedProviders": ["SoilCore"],
+              "inputs": { "core": "C11" }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "r2",
+          "provider": "SoilCore",
+          "requirement": "soilCarbon",
+          "allowedProviders": ["SoilCore"],
+          "inputs": { "core": "C11" },
+          "reply": { "body": { "lab": { "soc": 42.6, "bulk_density": 1.27 } } }
+        }
+      ]
+    },
+    {
+      "id": "science-23",
+      "variantOf": "science-22",
+      "mechanism": "missing-ids",
+      "varies": "The title of the soil organic carbon output in SoilCore v2",
+      "tests": { "start": "used", "read": "r2" },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications", 1, "document", "paths", "/cores/{coreId}/carbon", "get",
+          "responses", "200", "content", "application/json", "schema",
+          "properties", "lab", "properties", "soc", "title"
+        ],
+        "value": "Soil organic carbon"
+      }
+    },
+    {
+      "id": "science-24",
+      "shows": "Estuary salinity read resolved through catalog facts for operation, input and output",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "EcoCatalog", "version": "v1" },
+            "paths": {
+              "/stations/{stationId}/assay": {
+                "get": {
+                  "operationId": "getAssay",
+                  "summary": "Estuary salinity assay",
+                  "x-identity": { "id": "ec-op", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "stationId",
+                      "in": "path",
+                      "description": "Estuary station",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "ec-in", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Estuary lab assay",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "lab": {
+                                "type": "object",
+                                "properties": {
+                                  "sal": {
+                                    "type": "number",
+                                    "title": "Practical salinity",
+                                    "description": "Unit: PSU",
+                                    "x-scope": "Lab",
+                                    "x-identity": { "id": "ec-out", "version": "1" }
+                                  },
+                                  "ph": {
+                                    "type": "number",
+                                    "title": "Lab pH",
+                                    "description": "Unit: pH",
+                                    "x-scope": "Lab",
+                                    "x-identity": { "id": "ec-ph", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "lab": { "sal": 28.4, "ph": 7.8 } }
+        }
+      ],
+      "requirements": {
+        "salinityByCatalog": {
+          "operation": "Salinity measurement",
+          "inputs": { "station": { "label": "Monitoring buoy", "type": "string" } },
+          "mediaType": "application/json",
+          "outputs": [
+            { "name": "sal", "label": "Salinity", "scope": "Lab", "type": "number", "unit": "PSU" }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "cat",
+          "steps": [
+            { "act": "publish", "provider": "EcoCatalog", "revision": "v1" }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "r_cat",
+          "provider": "EcoCatalog",
+          "requirement": "salinityByCatalog",
+          "allowedProviders": ["EcoCatalog"],
+          "inputs": { "station": "E05" },
+          "catalog": [
+            {
+              "provider": "EcoCatalog",
+              "revision": "v1",
+              "operationId": "getAssay",
+              "kind": "operation",
+              "id": "ec-op",
+              "version": "1",
+              "alias": "Salinity measurement"
+            },
+            {
+              "provider": "EcoCatalog",
+              "revision": "v1",
+              "operationId": "getAssay",
+              "kind": "input",
+              "id": "ec-in",
+              "version": "1",
+              "alias": "Monitoring buoy"
+            },
+            {
+              "provider": "EcoCatalog",
+              "revision": "v1",
+              "operationId": "getAssay",
+              "kind": "output",
+              "id": "ec-out",
+              "version": "1",
+              "scope": "Lab",
+              "alias": "Salinity"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "science-25",
+      "variantOf": "science-24",
+      "mechanism": "catalog",
+      "varies": "The alias of the output catalog fact",
+      "tests": { "start": "cat", "read": "r_cat" },
+      "change": {
+        "op": "set",
+        "at": ["steps", 0, "catalog", 2, "alias"],
+        "value": "Dissolved solids"
+      }
+    },
+    {
+      "id": "science-26",
+      "shows": "Estuary salinity read using an installed mapping",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "EcoInstalled", "version": "v1" },
+            "paths": {
+              "/stations/{stationId}/assay": {
+                "get": {
+                  "operationId": "getAssay",
+                  "summary": "Estuary salinity assay",
+                  "x-identity": { "id": "ei-op", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "stationId",
+                      "in": "path",
+                      "description": "Estuary station",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "ei-in", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Estuary lab assay",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "lab": {
+                                "type": "object",
+                                "properties": {
+                                  "sal": {
+                                    "type": "number",
+                                    "title": "Practical salinity",
+                                    "description": "Unit: PSU",
+                                    "x-scope": "Lab",
+                                    "x-identity": { "id": "ei-out", "version": "1" }
+                                  },
+                                  "ph": {
+                                    "type": "number",
+                                    "title": "Lab pH",
+                                    "description": "Unit: pH",
+                                    "x-scope": "Lab",
+                                    "x-identity": { "id": "ei-ph", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "lab": { "sal": 29.1, "ph": 8.0 } }
+        }
+      ],
+      "requirements": {
+        "salinityByLabel": {
+          "operation": "Estuary salinity assay",
+          "inputs": { "station": { "label": "Estuary station", "type": "string" } },
+          "mediaType": "application/json",
+          "outputs": [
+            { "name": "sal", "label": "Practical salinity", "scope": "Lab", "type": "number", "unit": "PSU" }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "inst",
+          "installed": {
+            "provider": "EcoInstalled",
+            "revision": "v1",
+            "operationId": "getAssay",
+            "inputs": { "station": { "name": "stationId", "in": "path" } },
+            "outputs": [{ "name": "sal", "scope": "Lab", "path": ["lab", "sal"] }]
+          },
+          "steps": [
+            { "act": "publish", "provider": "EcoInstalled", "revision": "v1" }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "r_inst",
+          "provider": "EcoInstalled",
+          "requirement": "salinityByLabel",
+          "allowedProviders": ["EcoInstalled"],
+          "inputs": { "station": "E05" }
+        }
+      ]
+    },
+    {
+      "id": "science-27",
+      "variantOf": "science-26",
+      "mechanism": "installed-mapping",
+      "varies": "The output path in the installed mapping",
+      "tests": { "start": "inst", "read": "r_inst" },
+      "change": {
+        "op": "set",
+        "at": ["starts", 0, "installed", "outputs", 0, "path", 1],
+        "value": "ph"
+      }
+    },
+    {
+      "id": "science-28",
+      "shows": "Sequential forest carbon flux reads where the second read changes allowedProviders",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "AeroPerm", "version": "v1" },
+            "paths": {
+              "/plots/{plot}/flux": {
+                "get": {
+                  "operationId": "getFlux",
+                  "summary": "Forest carbon flux",
+                  "x-identity": { "id": "ap-op", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "plot",
+                      "in": "path",
+                      "description": "Forest plot",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "ap-in-plot", "version": "1" }
+                    },
+                    {
+                      "name": "windowStart",
+                      "in": "query",
+                      "description": "Measurement start",
+                      "required": true,
+                      "schema": { "type": "string", "format": "date-time" },
+                      "x-identity": { "id": "ap-in-start", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Eddy covariance flux",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "flux": {
+                                "type": "object",
+                                "properties": {
+                                  "co2": {
+                                    "type": "number",
+                                    "title": "Net ecosystem exchange",
+                                    "description": "Unit: umol/m2/s",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ap-m-co2", "version": "1" }
+                                  },
+                                  "ch4": {
+                                    "type": "number",
+                                    "title": "Methane flux",
+                                    "description": "Unit: nmol/m2/s",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ap-m-ch4", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "flux": { "co2": -4.2, "ch4": 18.5 } }
+        }
+      ],
+      "requirements": {
+        "fluxReq": {
+          "operation": "Forest carbon flux",
+          "inputs": {
+            "plot": { "label": "Forest plot", "type": "string" },
+            "start": { "label": "Measurement start", "type": "string", "format": "date-time" }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            { "name": "nee", "label": "Net ecosystem exchange", "scope": "Measured", "type": "number", "unit": "umol/m2/s" }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "perm",
+          "steps": [
+            { "act": "publish", "provider": "AeroPerm", "revision": "v1" },
+            {
+              "act": "read",
+              "id": "r_allow",
+              "provider": "AeroPerm",
+              "requirement": "fluxReq",
+              "allowedProviders": ["AeroPerm"],
+              "inputs": { "plot": "P01", "start": "2030-08-01T06:00:00Z" }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "r_deny",
+          "provider": "AeroPerm",
+          "requirement": "fluxReq",
+          "allowedProviders": ["OtherLab"],
+          "inputs": { "plot": "P01", "start": "2030-08-01T07:00:00Z" },
+          "reply": { "body": { "flux": { "co2": -3.9, "ch4": 15.2 } } }
+        }
+      ]
+    },
+    {
+      "id": "science-29",
+      "variantOf": "science-28",
+      "mechanism": "permission-withdrawal",
+      "varies": "allowedProviders on the second read",
+      "tests": { "start": "perm", "read": "r_deny" },
+      "change": {
+        "op": "set",
+        "at": ["steps", 0, "allowedProviders", 0],
+        "value": "AeroPerm"
+      }
+    },
+    {
+      "id": "science-30",
+      "shows": "Forest carbon flux reads checking revision drift and input validation on a used session",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "AeroEco", "version": "v1" },
+            "paths": {
+              "/plots/{plot}/flux": {
+                "get": {
+                  "operationId": "getFlux",
+                  "summary": "Forest carbon flux",
+                  "x-identity": { "id": "ae-op", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "plot",
+                      "in": "path",
+                      "description": "Forest plot",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "ae-in-plot", "version": "1" }
+                    },
+                    {
+                      "name": "windowStart",
+                      "in": "query",
+                      "description": "Measurement start",
+                      "required": true,
+                      "schema": { "type": "string", "format": "date-time" },
+                      "x-identity": { "id": "ae-in-start", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Eddy covariance flux",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "flux": {
+                                "type": "object",
+                                "properties": {
+                                  "co2": {
+                                    "type": "number",
+                                    "title": "Net ecosystem exchange",
+                                    "description": "Unit: umol/m2/s",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ae-m-co2", "version": "1" }
+                                  },
+                                  "ch4": {
+                                    "type": "number",
+                                    "title": "Methane flux",
+                                    "description": "Unit: nmol/m2/s",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ae-m-ch4", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "flux": { "co2": -4.2, "ch4": 18.5 } }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "AeroEco", "version": "v2" },
+            "paths": {
+              "/v2/plots/{plot}/flux": {
+                "get": {
+                  "operationId": "getFluxV2",
+                  "summary": "Forest carbon flux",
+                  "x-identity": { "id": "ae-op", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "plot",
+                      "in": "path",
+                      "description": "Forest plot",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "ae-in-plot", "version": "1" }
+                    },
+                    {
+                      "name": "windowStart",
+                      "in": "query",
+                      "description": "Measurement start",
+                      "required": true,
+                      "schema": { "type": "string", "format": "date-time" },
+                      "x-identity": { "id": "ae-in-start", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Eddy covariance flux",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "flux": {
+                                "type": "object",
+                                "properties": {
+                                  "co2": {
+                                    "type": "number",
+                                    "title": "Net ecosystem exchange",
+                                    "description": "Unit: umol/m2/s",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ae-m-co2", "version": "1" }
+                                  },
+                                  "ch4": {
+                                    "type": "number",
+                                    "title": "Methane flux",
+                                    "description": "Unit: nmol/m2/s",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ae-m-ch4", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "flux": { "co2": -5.1, "ch4": 21.0 } }
+        }
+      ],
+      "requirements": {
+        "fluxReq1": {
+          "operation": "Forest carbon flux",
+          "inputs": {
+            "plot": { "label": "Forest plot", "type": "string" },
+            "start": { "label": "Measurement start", "type": "string", "format": "date-time" }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            { "name": "nee", "label": "Net ecosystem exchange", "scope": "Measured", "type": "number", "unit": "umol/m2/s" }
+          ]
+        },
+        "fluxReq2": {
+          "operation": "Forest carbon flux",
+          "inputs": {
+            "plot": { "label": "Forest plot", "type": "string" },
+            "start": { "label": "Measurement start", "type": "string", "format": "date-time" }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            { "name": "nee", "label": "Net ecosystem exchange", "scope": "Measured", "type": "number", "unit": "umol/m2/s" }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "session_reuse",
+          "steps": [
+            { "act": "publish", "provider": "AeroEco", "revision": "v1" },
+            {
+              "act": "read",
+              "id": "r_warm",
+              "provider": "AeroEco",
+              "requirement": "fluxReq1",
+              "allowedProviders": ["AeroEco"],
+              "inputs": { "plot": "P01", "start": "2030-08-01T06:00:00Z" }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "r_next",
+          "provider": "AeroEco",
+          "requirement": "fluxReq2",
+          "allowedProviders": ["AeroEco"],
+          "inputs": { "plot": "P08", "start": "2030-08-02T12:00:00Z" },
+          "reply": { "body": { "flux": { "co2": -6.3, "ch4": 24.4 } } }
+        }
+      ]
+    },
+    {
+      "id": "science-31",
+      "variantOf": "science-30",
+      "mechanism": "stale-reply",
+      "varies": "A publish step inserted before the second read in session_reuse",
+      "tests": { "start": "session_reuse", "read": "r_next" },
+      "change": {
+        "op": "insert",
+        "at": ["starts", 0, "steps", 2],
+        "value": { "act": "publish", "provider": "AeroEco", "revision": "v2" }
+      }
+    },
+    {
+      "id": "science-32",
+      "variantOf": "science-30",
+      "mechanism": "changed-input",
+      "varies": "The format of the start input in fluxReq2",
+      "tests": { "start": "session_reuse", "read": "r_next" },
+      "change": {
+        "op": "remove",
+        "at": ["requirements", "fluxReq2", "inputs", "start", "format"]
+      }
+    },
+    {
+      "id": "science-33",
+      "shows": "Transect biomass read followed by a rename across v1 and v2",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "BiomassLab", "version": "v1" },
+            "paths": {
+              "/transects/{transect}/biomass": {
+                "get": {
+                  "operationId": "getBiomass",
+                  "summary": "Plot biomass",
+                  "x-identity": { "id": "bl-op", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "transect",
+                      "in": "path",
+                      "description": "Transect ID",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "bl-in", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Biomass sample",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "measured": {
+                                "type": "object",
+                                "properties": {
+                                  "biomass": {
+                                    "type": "number",
+                                    "title": "Aboveground biomass",
+                                    "description": "Unit: g/m2",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "bl-bio", "version": "1" }
+                                  },
+                                  "litter": {
+                                    "type": "number",
+                                    "title": "Leaf litter",
+                                    "description": "Unit: g/m2",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "bl-lit", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "measured": { "biomass": 505, "litter": 82 } }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "BiomassLab", "version": "v2" },
+            "paths": {
+              "/transects/{transect}/standing-stock": {
+                "get": {
+                  "operationId": "getStock",
+                  "summary": "Plot biomass",
+                  "x-identity": { "id": "bl-op", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "transect",
+                      "in": "path",
+                      "description": "Transect ID",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "bl-in", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Standing biomass sample",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "measured": {
+                                "type": "object",
+                                "properties": {
+                                  "carbon": {
+                                    "type": "number",
+                                    "title": "Dry standing biomass",
+                                    "description": "Unit: g/m2",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "bl-bio", "version": "1" }
+                                  },
+                                  "litter": {
+                                    "type": "number",
+                                    "title": "Leaf litter",
+                                    "description": "Unit: g/m2",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "bl-lit", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "measured": { "carbon": 530, "litter": 89 } }
+        }
+      ],
+      "requirements": {
+        "biomass": {
+          "operation": "Plot biomass",
+          "inputs": { "transect": { "label": "Transect ID", "type": "string" } },
+          "mediaType": "application/json",
+          "outputs": [
+            { "name": "biomass", "label": "Aboveground biomass", "scope": "Measured", "type": "number", "unit": "g/m2" }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "used",
+          "steps": [
+            { "act": "publish", "provider": "BiomassLab", "revision": "v1" },
+            {
+              "act": "read",
+              "id": "r1",
+              "provider": "BiomassLab",
+              "requirement": "biomass",
+              "allowedProviders": ["BiomassLab"],
+              "inputs": { "transect": "T03" },
+              "reply": { "body": { "measured": { "biomass": 510, "litter": 85 } } }
+            },
+            { "act": "publish", "provider": "BiomassLab", "revision": "v2" },
+            {
+              "act": "read",
+              "id": "r_probe",
+              "provider": "BiomassLab",
+              "requirement": "biomass",
+              "allowedProviders": ["BiomassLab"],
+              "inputs": { "transect": "T03" },
+              "reply": { "body": { "measured": { "carbon": 540, "litter": 91 } } }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "r_after",
+          "provider": "BiomassLab",
+          "requirement": "biomass",
+          "allowedProviders": ["BiomassLab"],
+          "inputs": { "transect": "T03" },
+          "reply": { "body": { "measured": { "carbon": 575, "litter": 97 } } }
+        }
+      ]
+    },
+    {
+      "id": "science-34",
+      "variantOf": "science-33",
+      "mechanism": "failed-decode",
+      "varies": "The biomass value in the reply of the first read",
+      "tests": { "start": "used", "read": "r_after" },
+      "change": {
+        "op": "set",
+        "at": ["starts", 0, "steps", 1, "reply", "body", "measured", "biomass"],
+        "value": "sensor_error"
+      }
+    },
+    {
+      "id": "science-35",
+      "shows": "Sequential soil water reads where discovery faults are attached to later reads",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "SoilWater", "version": "v1" },
+            "paths": {
+              "/plots/{plot}/moisture": {
+                "get": {
+                  "operationId": "getMoisture",
+                  "summary": "Soil water reading",
+                  "x-identity": { "id": "sw-op", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "plot",
+                      "in": "path",
+                      "description": "Soil plot",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "sw-in", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Soil water assay",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "soil": {
+                                "type": "object",
+                                "properties": {
+                                  "moisture": {
+                                    "type": "number",
+                                    "title": "Volumetric moisture",
+                                    "description": "Unit: %",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "sw-m", "version": "1" }
+                                  },
+                                  "salinity": {
+                                    "type": "number",
+                                    "title": "Pore salinity",
+                                    "description": "Unit: dS/m",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "sw-s", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "soil": { "moisture": 27.5, "salinity": 0.9 } }
+        }
+      ],
+      "requirements": {
+        "moisture": {
+          "operation": "Soil water reading",
+          "inputs": { "plot": { "label": "Soil plot", "type": "string" } },
+          "mediaType": "application/json",
+          "outputs": [
+            { "name": "moisture", "label": "Volumetric moisture", "scope": "Measured", "type": "number", "unit": "%" }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "used",
+          "steps": [
+            { "act": "publish", "provider": "SoilWater", "revision": "v1" },
+            {
+              "act": "read",
+              "id": "r1",
+              "provider": "SoilWater",
+              "requirement": "moisture",
+              "allowedProviders": ["SoilWater"],
+              "inputs": { "plot": "S02" }
+            },
+            {
+              "act": "read",
+              "id": "r2",
+              "provider": "SoilWater",
+              "requirement": "moisture",
+              "allowedProviders": ["SoilWater"],
+              "inputs": { "plot": "S02" },
+              "reply": {
+                "body": { "soil": { "moisture": 29.4, "salinity": 1.1 } },
+                "revision": "v1",
+                "fault": "discover"
+              }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "r3",
+          "provider": "SoilWater",
+          "requirement": "moisture",
+          "allowedProviders": ["SoilWater"],
+          "inputs": { "plot": "S02" },
+          "reply": {
+            "body": { "soil": { "moisture": 31.8, "salinity": 1.3 } },
+            "fault": "discover"
+          }
+        }
+      ]
+    },
+    {
+      "id": "science-36",
+      "variantOf": "science-35",
+      "mechanism": "failed-rediscovery",
+      "varies": "The revision carried by the second read's reply",
+      "tests": { "start": "used", "read": "r3" },
+      "change": {
+        "op": "set",
+        "at": ["starts", 0, "steps", 2, "reply", "revision"],
+        "value": "v2"
+      }
+    },
+    {
+      "id": "science-37",
+      "shows": "Merged stream turbidity endpoint using fresh operation and parameter IDs while combining two previously read turbidity outputs",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "StreamSurvey", "version": "v1" },
+            "paths": {
+              "/ep1/{reach}": {
+                "get": {
+                  "operationId": "getUpper",
+                  "summary": "Upper reach turbidity",
+                  "x-identity": { "id": "ss-op1", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "reach",
+                      "in": "path",
+                      "description": "Reach code",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "ss-in1", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Upper reach turbidity result",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "data": {
+                                "type": "object",
+                                "properties": {
+                                  "turb_a": {
+                                    "type": "number",
+                                    "title": "Stream turbidity",
+                                    "description": "Unit: NTU",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ss-t1", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "/ep2/{reach}": {
+                "get": {
+                  "operationId": "getLower",
+                  "summary": "Lower reach turbidity",
+                  "x-identity": { "id": "ss-op2", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "reach",
+                      "in": "path",
+                      "description": "Reach code",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "ss-in2", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Lower reach turbidity result",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "data": {
+                                "type": "object",
+                                "properties": {
+                                  "turb_b": {
+                                    "type": "number",
+                                    "title": "Stream turbidity",
+                                    "description": "Unit: NTU",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ss-t2", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "data": { "turb_a": 14.2, "turb_b": 26.8 } }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "StreamSurvey", "version": "v2" },
+            "paths": {
+              "/merged/{reach}": {
+                "get": {
+                  "operationId": "getMerged",
+                  "summary": "Basin turbidity",
+                  "x-identity": { "id": "ss-op-merged", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "reach",
+                      "in": "path",
+                      "description": "Reach code",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "ss-in-merged", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Merged turbidity result",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "data": {
+                                "type": "object",
+                                "properties": {
+                                  "primary": {
+                                    "type": "number",
+                                    "title": "Stream turbidity",
+                                    "description": "Unit: NTU",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ss-t1", "version": "1" }
+                                  },
+                                  "secondary": {
+                                    "type": "number",
+                                    "title": "Stream turbidity",
+                                    "description": "Unit: NTU",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "ss-t2", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "data": { "primary": 16.4, "secondary": 29.1 } }
+        }
+      ],
+      "requirements": {
+        "upperTurb": {
+          "operation": "Upper reach turbidity",
+          "inputs": { "reach": { "label": "Reach code", "type": "string" } },
+          "mediaType": "application/json",
+          "outputs": [
+            { "name": "turbidity", "label": "Stream turbidity", "scope": "Measured", "type": "number", "unit": "NTU" }
+          ]
+        },
+        "lowerTurb": {
+          "operation": "Lower reach turbidity",
+          "inputs": { "reach": { "label": "Reach code", "type": "string" } },
+          "mediaType": "application/json",
+          "outputs": [
+            { "name": "turbidity", "label": "Stream turbidity", "scope": "Measured", "type": "number", "unit": "NTU" }
+          ]
+        },
+        "basinTurb": {
+          "operation": "Basin turbidity",
+          "inputs": { "reach": { "label": "Reach code", "type": "string" } },
+          "mediaType": "application/json",
+          "outputs": [
+            { "name": "turbidity", "label": "Stream turbidity", "scope": "Measured", "type": "number", "unit": "NTU" }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "one_known",
+          "steps": [
+            { "act": "publish", "provider": "StreamSurvey", "revision": "v1" },
+            {
+              "act": "read",
+              "id": "r_ok1",
+              "provider": "StreamSurvey",
+              "requirement": "upperTurb",
+              "allowedProviders": ["StreamSurvey"],
+              "inputs": { "reach": "T05" }
+            },
+            { "act": "publish", "provider": "StreamSurvey", "revision": "v2" },
+            {
+              "act": "read",
+              "id": "r_ok_drift",
+              "provider": "StreamSurvey",
+              "requirement": "upperTurb",
+              "allowedProviders": ["StreamSurvey"],
+              "inputs": { "reach": "T05" }
+            }
+          ]
+        },
+        {
+          "name": "both_known",
+          "steps": [
+            { "act": "publish", "provider": "StreamSurvey", "revision": "v1" },
+            {
+              "act": "read",
+              "id": "r_bk1",
+              "provider": "StreamSurvey",
+              "requirement": "upperTurb",
+              "allowedProviders": ["StreamSurvey"],
+              "inputs": { "reach": "T05" }
+            },
+            {
+              "act": "read",
+              "id": "r_bk2",
+              "provider": "StreamSurvey",
+              "requirement": "lowerTurb",
+              "allowedProviders": ["StreamSurvey"],
+              "inputs": { "reach": "T05" },
+              "reply": { "body": { "data": { "turb_a": 14.9, "turb_b": 27.3 } } }
+            },
+            { "act": "publish", "provider": "StreamSurvey", "revision": "v2" },
+            {
+              "act": "read",
+              "id": "r_bk_drift",
+              "provider": "StreamSurvey",
+              "requirement": "upperTurb",
+              "allowedProviders": ["StreamSurvey"],
+              "inputs": { "reach": "T05" }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "r_after",
+          "provider": "StreamSurvey",
+          "requirement": "basinTurb",
+          "allowedProviders": ["StreamSurvey"],
+          "inputs": { "reach": "T05" },
+          "reply": { "body": { "data": { "primary": 17.5, "secondary": 31.2 } } }
+        }
+      ]
+    },
+    {
+      "id": "science-38",
+      "variantOf": "science-37",
+      "mechanism": "known-id-tie",
+      "varies": "The stable ID of the secondary turbidity output in StreamSurvey v2",
+      "tests": { "start": "both_known", "read": "r_after" },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications", 1, "document", "paths", "/merged/{reach}", "get",
+          "responses", "200", "content", "application/json", "schema",
+          "properties", "data", "properties", "secondary", "x-identity", "id"
+        ],
+        "value": "ss-t3"
+      }
+    },
+    {
+      "id": "science-39",
+      "shows": "Algal cell density endpoint that adds a second identically titled sibling output in v2 without changing operation or parameter identity",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "PlanktonLab", "version": "v1" },
+            "paths": {
+              "/samples/{site}/density": {
+                "get": {
+                  "operationId": "getDensity",
+                  "summary": "Algal cell density",
+                  "x-identity": { "id": "pl-op", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "site",
+                      "in": "path",
+                      "description": "Sampling site",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "pl-in", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Cell density count",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "counts": {
+                                "type": "object",
+                                "properties": {
+                                  "cells": {
+                                    "type": "number",
+                                    "title": "Cell density",
+                                    "description": "Unit: cells/mL",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "pl-cells", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "counts": { "cells": 4200 } }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": { "title": "PlanktonLab", "version": "v2" },
+            "paths": {
+              "/samples/{site}/density": {
+                "get": {
+                  "operationId": "getDensity",
+                  "summary": "Algal cell density",
+                  "x-identity": { "id": "pl-op", "version": "1" },
+                  "parameters": [
+                    {
+                      "name": "site",
+                      "in": "path",
+                      "description": "Sampling site",
+                      "required": true,
+                      "schema": { "type": "string" },
+                      "x-identity": { "id": "pl-in", "version": "1" }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Cell density count",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "counts": {
+                                "type": "object",
+                                "properties": {
+                                  "cells": {
+                                    "type": "number",
+                                    "title": "Cell density",
+                                    "description": "Unit: cells/mL",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "pl-cells", "version": "1" }
+                                  },
+                                  "estimated_cells": {
+                                    "type": "number",
+                                    "title": "Cell density",
+                                    "description": "Unit: cells/mL",
+                                    "x-scope": "Measured",
+                                    "x-identity": { "id": "pl-cells-new", "version": "1" }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": { "counts": { "cells": 4500, "estimated_cells": 4850 } }
+        }
+      ],
+      "requirements": {
+        "algalDensity": {
+          "operation": "Algal cell density",
+          "inputs": { "site": { "label": "Sampling site", "type": "string" } },
+          "mediaType": "application/json",
+          "outputs": [
+            { "name": "density", "label": "Cell density", "scope": "Measured", "type": "number", "unit": "cells/mL" }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "used",
+          "steps": [
+            { "act": "publish", "provider": "PlanktonLab", "revision": "v1" },
+            {
+              "act": "read",
+              "id": "r1",
+              "provider": "PlanktonLab",
+              "requirement": "algalDensity",
+              "allowedProviders": ["PlanktonLab"],
+              "inputs": { "site": "S12" }
+            },
+            { "act": "publish", "provider": "PlanktonLab", "revision": "v2" },
+            {
+              "act": "read",
+              "id": "r_drift",
+              "provider": "PlanktonLab",
+              "requirement": "algalDensity",
+              "allowedProviders": ["PlanktonLab"],
+              "inputs": { "site": "S12" }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "r_after",
+          "provider": "PlanktonLab",
+          "requirement": "algalDensity",
+          "allowedProviders": ["PlanktonLab"],
+          "inputs": { "site": "S12" },
+          "reply": { "body": { "counts": { "cells": 4620, "estimated_cells": 4990 } } }
+        }
+      ]
+    },
+    {
+      "id": "science-40",
+      "variantOf": "science-39",
+      "mechanism": "new-sibling",
+      "varies": "The stable ID of the original cell density output in PlanktonLab v2",
+      "tests": { "start": "used", "read": "r_after" },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications", 1, "document", "paths", "/samples/{site}/density", "get",
+          "responses", "200", "content", "application/json", "schema",
+          "properties", "counts", "properties", "cells", "x-identity", "id"
+        ],
+        "value": "pl-cells-alt"
+      }
+    }
+  ]
+}

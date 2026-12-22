@@ -1,0 +1,2838 @@
+{
+  "expectations": [
+    {
+      "case": "infra-01",
+      "start": "both",
+      "read": "west",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/yards/JCT/stock",
+        "query": {},
+        "provider": "Juniper Freight",
+        "expectedRevision": "r1"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "total"
+          ],
+          "value": 9
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. All labels and the yard wagon unit agree. Juniper teaches w6 for held wagons."
+    },
+    {
+      "case": "infra-01",
+      "start": "both",
+      "read": "east",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/yards/WHF/stock",
+        "query": {},
+        "provider": "Canal Belt Rail",
+        "expectedRevision": "r1"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "total"
+          ],
+          "value": 52
+        }
+      },
+      "evidence": "Rules 1, 4 and 10. Canal has its own w6 for the requested loading stock and all labels match."
+    },
+    {
+      "case": "infra-01",
+      "start": "both",
+      "read": "westChange",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rules 10 and 12. Juniper still has r1 cached. The reply carries r3 and rediscovery succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-01",
+      "start": "both",
+      "read": "westCurrent",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/inventory/byDepot",
+        "query": {
+          "depot": "PK"
+        },
+        "provider": "Juniper Freight",
+        "expectedRevision": "r3"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "detail",
+            "blocked"
+          ],
+          "value": 0
+        }
+      },
+      "evidence": "Rules 2, 10, 11 and 16. Juniper retained inventory, location and w6 through unseen r2. The new query carries PK and zero is valid."
+    },
+    {
+      "case": "infra-01",
+      "start": "both",
+      "read": "eastChange",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rules 10 and 12. Canal still has r1 cached when r2 replies. Rediscovery succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-01",
+      "start": "both",
+      "read": "eastCurrent",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/load/WHF",
+        "query": {},
+        "provider": "Canal Belt Rail",
+        "expectedRevision": "r2"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "loading",
+            "available"
+          ],
+          "value": 36
+        }
+      },
+      "evidence": "Rules 2, 5 and 10. Canal learned w6 for loading stock. The scope and unit still agree despite the new wording."
+    },
+    {
+      "case": "infra-02",
+      "start": "both",
+      "read": "west",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/yards/JCT/stock",
+        "query": {},
+        "provider": "Juniper Freight",
+        "expectedRevision": "r1"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "total"
+          ],
+          "value": 9
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. All labels and the yard wagon unit agree. Juniper teaches w6 for held wagons."
+    },
+    {
+      "case": "infra-02",
+      "start": "both",
+      "read": "east",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/yards/WHF/stock",
+        "query": {},
+        "provider": "Canal Belt Rail",
+        "expectedRevision": "r1"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "total"
+          ],
+          "value": 52
+        }
+      },
+      "evidence": "Rules 1, 4 and 10. Canal has its own w6 for the requested loading stock and all labels match."
+    },
+    {
+      "case": "infra-02",
+      "start": "both",
+      "read": "westChange",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rules 10 and 12. Juniper still has r1 cached. The reply carries r3 and rediscovery succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-02",
+      "start": "both",
+      "read": "westCurrent",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "operation"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 2, 4 and 11. Neither the new census label nor audit is authorized by the r1 read. The intermediate contract was never read.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-02",
+      "start": "both",
+      "read": "eastChange",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rules 10 and 12. Canal still has r1 cached when r2 replies. Rediscovery succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-02",
+      "start": "both",
+      "read": "eastCurrent",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/load/WHF",
+        "query": {},
+        "provider": "Canal Belt Rail",
+        "expectedRevision": "r2"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "loading",
+            "available"
+          ],
+          "value": 36
+        }
+      },
+      "evidence": "Rules 2, 5 and 10. Canal learned w6 for loading stock. The scope and unit still agree despite the new wording."
+    },
+    {
+      "case": "infra-03",
+      "start": "both",
+      "read": "west",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/yards/JCT/stock",
+        "query": {},
+        "provider": "Juniper Freight",
+        "expectedRevision": "r1"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "total"
+          ],
+          "value": 9
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. All labels and the yard wagon unit agree. Juniper teaches w6 for held wagons."
+    },
+    {
+      "case": "infra-03",
+      "start": "both",
+      "read": "east",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/yards/WHF/stock",
+        "query": {},
+        "provider": "Canal Belt Rail",
+        "expectedRevision": "r1"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "total"
+          ],
+          "value": 52
+        }
+      },
+      "evidence": "Rules 1, 4 and 10. Canal has its own w6 for the requested loading stock and all labels match."
+    },
+    {
+      "case": "infra-03",
+      "start": "both",
+      "read": "westChange",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rules 10 and 12. Juniper still has r1 cached. The reply carries r3 and rediscovery succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-03",
+      "start": "both",
+      "read": "westCurrent",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "input",
+        "name": "yard"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 10. Juniper learned location, not district. Handling point is outside the accepted labels.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-03",
+      "start": "both",
+      "read": "eastChange",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rules 10 and 12. Canal still has r1 cached when r2 replies. Rediscovery succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-03",
+      "start": "both",
+      "read": "eastCurrent",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/load/WHF",
+        "query": {},
+        "provider": "Canal Belt Rail",
+        "expectedRevision": "r2"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "loading",
+            "available"
+          ],
+          "value": 36
+        }
+      },
+      "evidence": "Rules 2, 5 and 10. Canal learned w6 for loading stock. The scope and unit still agree despite the new wording."
+    },
+    {
+      "case": "infra-04",
+      "start": "both",
+      "read": "west",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/yards/JCT/stock",
+        "query": {},
+        "provider": "Juniper Freight",
+        "expectedRevision": "r1"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "total"
+          ],
+          "value": 9
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. All labels and the yard wagon unit agree. Juniper teaches w6 for held wagons."
+    },
+    {
+      "case": "infra-04",
+      "start": "both",
+      "read": "east",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/yards/WHF/stock",
+        "query": {},
+        "provider": "Canal Belt Rail",
+        "expectedRevision": "r1"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "total"
+          ],
+          "value": 52
+        }
+      },
+      "evidence": "Rules 1, 4 and 10. Canal has its own w6 for the requested loading stock and all labels match."
+    },
+    {
+      "case": "infra-04",
+      "start": "both",
+      "read": "westChange",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rules 10 and 12. Juniper still has r1 cached. The reply carries r3 and rediscovery succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-04",
+      "start": "both",
+      "read": "westCurrent",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "count"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 4. Neither w9 nor w0 is known and neither label names the requested held wagons. The old total path has no authority.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-04",
+      "start": "both",
+      "read": "eastChange",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rules 10 and 12. Canal still has r1 cached when r2 replies. Rediscovery succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-04",
+      "start": "both",
+      "read": "eastCurrent",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/load/WHF",
+        "query": {},
+        "provider": "Canal Belt Rail",
+        "expectedRevision": "r2"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "loading",
+            "available"
+          ],
+          "value": 36
+        }
+      },
+      "evidence": "Rules 2, 5 and 10. Canal learned w6 for loading stock. The scope and unit still agree despite the new wording."
+    },
+    {
+      "case": "infra-05",
+      "start": "both",
+      "read": "west",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/yards/JCT/stock",
+        "query": {},
+        "provider": "Juniper Freight",
+        "expectedRevision": "r1"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "total"
+          ],
+          "value": 9
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. All labels and the yard wagon unit agree. Juniper teaches w6 for held wagons."
+    },
+    {
+      "case": "infra-05",
+      "start": "both",
+      "read": "east",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/yards/WHF/stock",
+        "query": {},
+        "provider": "Canal Belt Rail",
+        "expectedRevision": "r1"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "total"
+          ],
+          "value": 52
+        }
+      },
+      "evidence": "Rules 1, 4 and 10. Canal has its own w6 for the requested loading stock and all labels match."
+    },
+    {
+      "case": "infra-05",
+      "start": "both",
+      "read": "westChange",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rules 10 and 12. Juniper still has r1 cached. The reply carries r3 and rediscovery succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-05",
+      "start": "both",
+      "read": "westCurrent",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": {
+        "kind": "operation"
+      },
+      "dispatched": false,
+      "evidence": "Rules 2, 5 and 11. Juniper taught inventory version 1 and now declares version 2.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-05",
+      "start": "both",
+      "read": "eastChange",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rules 10 and 12. Canal still has r1 cached when r2 replies. Rediscovery succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-05",
+      "start": "both",
+      "read": "eastCurrent",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/load/WHF",
+        "query": {},
+        "provider": "Canal Belt Rail",
+        "expectedRevision": "r2"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "loading",
+            "available"
+          ],
+          "value": 36
+        }
+      },
+      "evidence": "Rules 2, 5 and 10. Canal learned w6 for loading stock. The scope and unit still agree despite the new wording."
+    },
+    {
+      "case": "infra-06",
+      "start": "both",
+      "read": "west",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/yards/JCT/stock",
+        "query": {},
+        "provider": "Juniper Freight",
+        "expectedRevision": "r1"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "total"
+          ],
+          "value": 9
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. All labels and the yard wagon unit agree. Juniper teaches w6 for held wagons."
+    },
+    {
+      "case": "infra-06",
+      "start": "both",
+      "read": "east",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/yards/WHF/stock",
+        "query": {},
+        "provider": "Canal Belt Rail",
+        "expectedRevision": "r1"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "total"
+          ],
+          "value": 52
+        }
+      },
+      "evidence": "Rules 1, 4 and 10. Canal has its own w6 for the requested loading stock and all labels match."
+    },
+    {
+      "case": "infra-06",
+      "start": "both",
+      "read": "westChange",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rules 10 and 12. Juniper still has r1 cached. The reply carries r3 and rediscovery succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-06",
+      "start": "both",
+      "read": "westCurrent",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/inventory/byDepot",
+        "query": {
+          "depot": "PK"
+        },
+        "provider": "Juniper Freight",
+        "expectedRevision": "r3"
+      },
+      "outputs": {
+        "count": {
+          "path": [
+            "detail",
+            "blocked"
+          ],
+          "value": 0
+        }
+      },
+      "evidence": "Rules 2, 10, 11 and 16. Juniper retained inventory, location and w6 through unseen r2. The new query carries PK and zero is valid."
+    },
+    {
+      "case": "infra-06",
+      "start": "both",
+      "read": "eastChange",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rules 10 and 12. Canal still has r1 cached when r2 replies. Rediscovery succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-06",
+      "start": "both",
+      "read": "eastCurrent",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "count"
+      },
+      "dispatched": false,
+      "evidence": "Rules 5 and 10. Canal taught w6 at version 1 for loading stock. Its updated version 2 differs.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-07",
+      "start": "route",
+      "read": "initial",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/runs/K72/stops",
+        "query": {
+          "asOf": "2031-06-03T12:00:00Z"
+        },
+        "provider": "Granite Line",
+        "expectedRevision": "1"
+      },
+      "outputs": {
+        "delay": {
+          "path": [
+            "timing",
+            "delta"
+          ],
+          "value": -12
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. Arrival variance is an alias, with seconds at the terminus and a date-time query. It teaches lag through that alias."
+    },
+    {
+      "case": "infra-07",
+      "start": "route",
+      "read": "neighbor",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/runs/K72/stops",
+        "query": {
+          "asOf": "2031-06-03T12:00:00Z"
+        },
+        "provider": "Delta Interurban",
+        "expectedRevision": "1"
+      },
+      "outputs": {
+        "delay": {
+          "path": [
+            "timing",
+            "delta"
+          ],
+          "value": 16
+        }
+      },
+      "evidence": "Rules 1, 5 and 10. Delta independently publishes the accepted alias and compatible scope, seconds and time format."
+    },
+    {
+      "case": "infra-07",
+      "start": "route",
+      "read": "transition",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Granite replies with revision 2 to a revision 1 request and refresh succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-07",
+      "start": "route",
+      "read": "updated",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/runs/K72/stops",
+        "query": {
+          "asOf": "2031-06-03T12:00:00Z"
+        },
+        "provider": "Granite Line",
+        "expectedRevision": "2"
+      },
+      "outputs": {
+        "delay": {
+          "path": [
+            "timing",
+            "delta"
+          ],
+          "value": 31
+        }
+      },
+      "evidence": "Rules 2, 9 and 17. The alias used to learn lag remains authorized and its scope and unit persist."
+    },
+    {
+      "case": "infra-08",
+      "start": "route",
+      "read": "initial",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/runs/K72/stops",
+        "query": {
+          "asOf": "2031-06-03T12:00:00Z"
+        },
+        "provider": "Granite Line",
+        "expectedRevision": "1"
+      },
+      "outputs": {
+        "delay": {
+          "path": [
+            "timing",
+            "delta"
+          ],
+          "value": -12
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. Arrival variance is an alias, with seconds at the terminus and a date-time query. It teaches lag through that alias."
+    },
+    {
+      "case": "infra-08",
+      "start": "route",
+      "read": "neighbor",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "delay"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 4 and 10. The second operator has no history for lag and Inbound offset is outside the caller vocabulary.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-08",
+      "start": "route",
+      "read": "transition",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Granite replies with revision 2 to a revision 1 request and refresh succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-08",
+      "start": "route",
+      "read": "updated",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/runs/K72/stops",
+        "query": {
+          "asOf": "2031-06-03T12:00:00Z"
+        },
+        "provider": "Granite Line",
+        "expectedRevision": "2"
+      },
+      "outputs": {
+        "delay": {
+          "path": [
+            "timing",
+            "delta"
+          ],
+          "value": 31
+        }
+      },
+      "evidence": "Rules 2, 9 and 17. The alias used to learn lag remains authorized and its scope and unit persist."
+    },
+    {
+      "case": "infra-09",
+      "start": "route",
+      "read": "initial",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/runs/K72/stops",
+        "query": {
+          "asOf": "2031-06-03T12:00:00Z"
+        },
+        "provider": "Granite Line",
+        "expectedRevision": "1"
+      },
+      "outputs": {
+        "delay": {
+          "path": [
+            "timing",
+            "delta"
+          ],
+          "value": -12
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. Arrival variance is an alias, with seconds at the terminus and a date-time query. It teaches lag through that alias."
+    },
+    {
+      "case": "infra-09",
+      "start": "route",
+      "read": "neighbor",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": {
+        "kind": "input",
+        "name": "at"
+      },
+      "dispatched": false,
+      "evidence": "Rule 5. Operating instant is a plain string while the caller requires date-time.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-09",
+      "start": "route",
+      "read": "transition",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Granite replies with revision 2 to a revision 1 request and refresh succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-09",
+      "start": "route",
+      "read": "updated",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/runs/K72/stops",
+        "query": {
+          "asOf": "2031-06-03T12:00:00Z"
+        },
+        "provider": "Granite Line",
+        "expectedRevision": "2"
+      },
+      "outputs": {
+        "delay": {
+          "path": [
+            "timing",
+            "delta"
+          ],
+          "value": 31
+        }
+      },
+      "evidence": "Rules 2, 9 and 17. The alias used to learn lag remains authorized and its scope and unit persist."
+    },
+    {
+      "case": "infra-10",
+      "start": "route",
+      "read": "initial",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/runs/K72/stops",
+        "query": {
+          "asOf": "2031-06-03T12:00:00Z"
+        },
+        "provider": "Granite Line",
+        "expectedRevision": "1"
+      },
+      "outputs": {
+        "delay": {
+          "path": [
+            "timing",
+            "delta"
+          ],
+          "value": -12
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. Arrival variance is an alias, with seconds at the terminus and a date-time query. It teaches lag through that alias."
+    },
+    {
+      "case": "infra-10",
+      "start": "route",
+      "read": "neighbor",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "delay"
+      },
+      "dispatched": false,
+      "evidence": "Rule 5. Arrival variance refers to the origin instead of the requested terminus.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-10",
+      "start": "route",
+      "read": "transition",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Granite replies with revision 2 to a revision 1 request and refresh succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-10",
+      "start": "route",
+      "read": "updated",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/runs/K72/stops",
+        "query": {
+          "asOf": "2031-06-03T12:00:00Z"
+        },
+        "provider": "Granite Line",
+        "expectedRevision": "2"
+      },
+      "outputs": {
+        "delay": {
+          "path": [
+            "timing",
+            "delta"
+          ],
+          "value": 31
+        }
+      },
+      "evidence": "Rules 2, 9 and 17. The alias used to learn lag remains authorized and its scope and unit persist."
+    },
+    {
+      "case": "infra-11",
+      "start": "route",
+      "read": "initial",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/runs/K72/stops",
+        "query": {
+          "asOf": "2031-06-03T12:00:00Z"
+        },
+        "provider": "Granite Line",
+        "expectedRevision": "1"
+      },
+      "outputs": {
+        "delay": {
+          "path": [
+            "timing",
+            "delta"
+          ],
+          "value": -12
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. Arrival variance is an alias, with seconds at the terminus and a date-time query. It teaches lag through that alias."
+    },
+    {
+      "case": "infra-11",
+      "start": "route",
+      "read": "neighbor",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "delay"
+      },
+      "dispatched": false,
+      "evidence": "Rule 5. Delta publishes minutes and the caller requires seconds.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-11",
+      "start": "route",
+      "read": "transition",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Granite replies with revision 2 to a revision 1 request and refresh succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-11",
+      "start": "route",
+      "read": "updated",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/runs/K72/stops",
+        "query": {
+          "asOf": "2031-06-03T12:00:00Z"
+        },
+        "provider": "Granite Line",
+        "expectedRevision": "2"
+      },
+      "outputs": {
+        "delay": {
+          "path": [
+            "timing",
+            "delta"
+          ],
+          "value": 31
+        }
+      },
+      "evidence": "Rules 2, 9 and 17. The alias used to learn lag remains authorized and its scope and unit persist."
+    },
+    {
+      "case": "infra-12",
+      "start": "route",
+      "read": "initial",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/runs/K72/stops",
+        "query": {
+          "asOf": "2031-06-03T12:00:00Z"
+        },
+        "provider": "Granite Line",
+        "expectedRevision": "1"
+      },
+      "outputs": {
+        "delay": {
+          "path": [
+            "timing",
+            "delta"
+          ],
+          "value": -12
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. Arrival variance is an alias, with seconds at the terminus and a date-time query. It teaches lag through that alias."
+    },
+    {
+      "case": "infra-12",
+      "start": "route",
+      "read": "neighbor",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/runs/K72/stops",
+        "query": {
+          "asOf": "2031-06-03T12:00:00Z"
+        },
+        "provider": "Delta Interurban",
+        "expectedRevision": "1"
+      },
+      "outputs": {
+        "delay": {
+          "path": [
+            "timing",
+            "delta"
+          ],
+          "value": 16
+        }
+      },
+      "evidence": "Rules 1, 5 and 10. Delta independently publishes the accepted alias and compatible scope, seconds and time format."
+    },
+    {
+      "case": "infra-12",
+      "start": "route",
+      "read": "transition",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Granite replies with revision 2 to a revision 1 request and refresh succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-12",
+      "start": "route",
+      "read": "updated",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "delay"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 17. Granite taught lag only via Arrival variance. That alias is withdrawn and Inbound offset does not match Arrival delay.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-13",
+      "start": "regular",
+      "read": "baseline",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/tram/T4/loads",
+        "query": {},
+        "provider": "Harbour Tramway",
+        "expectedRevision": "spring"
+      },
+      "outputs": {
+        "peak": {
+          "path": [
+            "peak"
+          ],
+          "value": 112
+        }
+      },
+      "evidence": "Rules 1 and 5. The load label, line and on-board passenger unit match directly."
+    },
+    {
+      "case": "infra-13",
+      "start": "regular",
+      "read": "notice",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Summer replaces spring while spring is held. The summer publication is discoverable.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-13",
+      "start": "regular",
+      "read": "summerLoad",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/tram/T4/loads",
+        "query": {},
+        "provider": "Harbour Tramway",
+        "expectedRevision": "summer"
+      },
+      "outputs": {
+        "peak": {
+          "path": [
+            "peak"
+          ],
+          "value": 98
+        }
+      },
+      "evidence": "Rules 1 and 4. Peak occupancy is an accepted alias. No IDs are needed."
+    },
+    {
+      "case": "infra-14",
+      "start": "regular",
+      "read": "baseline",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/tram/T4/loads",
+        "query": {},
+        "provider": "Harbour Tramway",
+        "expectedRevision": "spring"
+      },
+      "outputs": {
+        "peak": {
+          "path": [
+            "peak"
+          ],
+          "value": 112
+        }
+      },
+      "evidence": "Rules 1 and 5. The load label, line and on-board passenger unit match directly."
+    },
+    {
+      "case": "infra-14",
+      "start": "regular",
+      "read": "notice",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Summer replaces spring while spring is held. The summer publication is discoverable.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-14",
+      "start": "regular",
+      "read": "summerLoad",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "peak"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1 and 4. Peak occupancy is no longer among the labels and no ID was learned.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-15",
+      "start": "regular",
+      "read": "baseline",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/tram/T4/loads",
+        "query": {},
+        "provider": "Harbour Tramway",
+        "expectedRevision": "spring"
+      },
+      "outputs": {
+        "peak": {
+          "path": [
+            "peak"
+          ],
+          "value": 112
+        }
+      },
+      "evidence": "Rules 1 and 5. The load label, line and on-board passenger unit match directly."
+    },
+    {
+      "case": "infra-15",
+      "start": "regular",
+      "read": "notice",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Summer replaces spring while spring is held. The summer publication is discoverable.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-15",
+      "start": "regular",
+      "read": "summerLoad",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "peak"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1 and 4. Typical occupancy is outside the vocabulary and an unchanged path and unit without an ID supply no evidence.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-16",
+      "start": "observer",
+      "read": "first",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/platforms/W1/queues",
+        "query": {},
+        "provider": "Ridge Metro",
+        "expectedRevision": "a"
+      },
+      "outputs": {
+        "waiting": {
+          "path": [
+            "camera"
+          ],
+          "value": 18
+        }
+      },
+      "evidence": "Rules 1 and 9. Boarding queue at the concourse teaches optical."
+    },
+    {
+      "case": "infra-16",
+      "start": "observer",
+      "read": "swap",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The cached revision is a and the reply and refreshed publication are b.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-16",
+      "start": "observer",
+      "read": "second",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/platforms/W1/queues",
+        "query": {},
+        "provider": "Ridge Metro",
+        "expectedRevision": "b"
+      },
+      "outputs": {
+        "waiting": {
+          "path": [
+            "gate"
+          ],
+          "value": 29
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. Optical is absent. The sole matching label and compatible definition teach turnstile."
+    },
+    {
+      "case": "infra-16",
+      "start": "observer",
+      "read": "combined",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session sends against b, receives c and refreshes.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-16",
+      "start": "observer",
+      "read": "compare",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/platforms/W1/queues",
+        "query": {},
+        "provider": "Ridge Metro",
+        "expectedRevision": "c"
+      },
+      "outputs": {
+        "waiting": {
+          "path": [
+            "counts",
+            "manual"
+          ],
+          "value": 28
+        }
+      },
+      "evidence": "Rules 2 and 6. Only turnstile is known among the two published counters. Fusion occupies the old path."
+    },
+    {
+      "case": "infra-16",
+      "start": "visitor",
+      "read": "compare",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": {
+        "kind": "output",
+        "name": "waiting"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1 and 6. Both counters have the requested label, scope and unit. The new session knows neither."
+    },
+    {
+      "case": "infra-17",
+      "start": "observer",
+      "read": "first",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/platforms/W1/queues",
+        "query": {},
+        "provider": "Ridge Metro",
+        "expectedRevision": "a"
+      },
+      "outputs": {
+        "waiting": {
+          "path": [
+            "camera"
+          ],
+          "value": 18
+        }
+      },
+      "evidence": "Rules 1 and 9. Boarding queue at the concourse teaches optical."
+    },
+    {
+      "case": "infra-17",
+      "start": "observer",
+      "read": "swap",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The cached revision is a and the reply and refreshed publication are b.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-17",
+      "start": "observer",
+      "read": "second",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/platforms/W1/queues",
+        "query": {},
+        "provider": "Ridge Metro",
+        "expectedRevision": "b"
+      },
+      "outputs": {
+        "waiting": {
+          "path": [
+            "gate"
+          ],
+          "value": 29
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. Optical is absent. The sole matching label and compatible definition teach turnstile."
+    },
+    {
+      "case": "infra-17",
+      "start": "observer",
+      "read": "combined",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session sends against b, receives c and refreshes.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-17",
+      "start": "observer",
+      "read": "compare",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": {
+        "kind": "output",
+        "name": "waiting"
+      },
+      "dispatched": false,
+      "evidence": "Rules 6 and 9. Both optical and turnstile were read successfully for this label and are now eligible together."
+    },
+    {
+      "case": "infra-17",
+      "start": "visitor",
+      "read": "compare",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": {
+        "kind": "output",
+        "name": "waiting"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1 and 6. Both counters have the requested label, scope and unit. The new session knows neither."
+    },
+    {
+      "case": "infra-18",
+      "start": "observer",
+      "read": "first",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/platforms/W1/queues",
+        "query": {},
+        "provider": "Ridge Metro",
+        "expectedRevision": "a"
+      },
+      "outputs": {
+        "waiting": {
+          "path": [
+            "camera"
+          ],
+          "value": 18
+        }
+      },
+      "evidence": "Rules 1 and 9. Boarding queue at the concourse teaches optical."
+    },
+    {
+      "case": "infra-18",
+      "start": "observer",
+      "read": "swap",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The cached revision is a and the reply and refreshed publication are b.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-18",
+      "start": "observer",
+      "read": "second",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/platforms/W1/queues",
+        "query": {},
+        "provider": "Ridge Metro",
+        "expectedRevision": "b"
+      },
+      "outputs": {
+        "waiting": {
+          "path": [
+            "gate"
+          ],
+          "value": 29
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. Optical is absent. The sole matching label and compatible definition teach turnstile."
+    },
+    {
+      "case": "infra-18",
+      "start": "observer",
+      "read": "combined",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session sends against b, receives c and refreshes.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-18",
+      "start": "observer",
+      "read": "compare",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": {
+        "kind": "output",
+        "name": "waiting"
+      },
+      "dispatched": false,
+      "evidence": "Rules 4 and 6. Fusion and survey are both new and equally eligible. The old gate path cannot decide."
+    },
+    {
+      "case": "infra-18",
+      "start": "visitor",
+      "read": "compare",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": {
+        "kind": "output",
+        "name": "waiting"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1 and 6. Both counters have the requested label, scope and unit. The new session knows neither."
+    },
+    {
+      "case": "infra-19",
+      "start": "observer",
+      "read": "first",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/platforms/W1/queues",
+        "query": {},
+        "provider": "Ridge Metro",
+        "expectedRevision": "a"
+      },
+      "outputs": {
+        "waiting": {
+          "path": [
+            "camera"
+          ],
+          "value": 18
+        }
+      },
+      "evidence": "Rules 1 and 9. Boarding queue at the concourse teaches optical."
+    },
+    {
+      "case": "infra-19",
+      "start": "observer",
+      "read": "swap",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The cached revision is a and the reply and refreshed publication are b.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-19",
+      "start": "observer",
+      "read": "second",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/platforms/W1/queues",
+        "query": {},
+        "provider": "Ridge Metro",
+        "expectedRevision": "b"
+      },
+      "outputs": {
+        "waiting": {
+          "path": [
+            "gate"
+          ],
+          "value": 29
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. Optical is absent. The sole matching label and compatible definition teach turnstile."
+    },
+    {
+      "case": "infra-19",
+      "start": "observer",
+      "read": "combined",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session sends against b, receives c and refreshes.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-19",
+      "start": "observer",
+      "read": "compare",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/platforms/W1/queues",
+        "query": {},
+        "provider": "Ridge Metro",
+        "expectedRevision": "c"
+      },
+      "outputs": {
+        "waiting": {
+          "path": [
+            "counts",
+            "manual"
+          ],
+          "value": 28
+        }
+      },
+      "evidence": "Rules 2 and 6. Only turnstile is known among the two published counters. Fusion occupies the old path."
+    },
+    {
+      "case": "infra-19",
+      "start": "visitor",
+      "read": "compare",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/platforms/W1/queues",
+        "query": {},
+        "provider": "Ridge Metro",
+        "expectedRevision": "c"
+      },
+      "outputs": {
+        "waiting": {
+          "path": [
+            "counts",
+            "manual"
+          ],
+          "value": 28
+        }
+      },
+      "evidence": "Rules 1 and 6. Only the nested counter still says Boarding queue."
+    },
+    {
+      "case": "infra-20",
+      "start": "crew",
+      "read": "pair",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sections/R42/inspection",
+        "query": {},
+        "provider": "Lowland Rail",
+        "expectedRevision": "1"
+      },
+      "outputs": {
+        "wear": {
+          "path": [
+            "loss"
+          ],
+          "value": 5
+        },
+        "offset": {
+          "path": [
+            "spread"
+          ],
+          "value": 3
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. Both requested survey fields decode in millimetres and teach head and gauge."
+    },
+    {
+      "case": "infra-20",
+      "start": "crew",
+      "read": "alignmentOnly",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sections/R42/inspection",
+        "query": {},
+        "provider": "Lowland Rail",
+        "expectedRevision": "1"
+      },
+      "outputs": {
+        "offset": {
+          "path": [
+            "spread"
+          ],
+          "value": -2
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. The aligned gauge label and unit support this read. Wear is unrequested."
+    },
+    {
+      "case": "infra-20",
+      "start": "crew",
+      "read": "upgrade",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Revision 1 is cached, revision 2 replies and refresh succeeds before decoding.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-20",
+      "start": "crew",
+      "read": "wearNow",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sections/R42/inspection",
+        "query": {},
+        "provider": "Lowland Rail",
+        "expectedRevision": "2"
+      },
+      "outputs": {
+        "wear": {
+          "path": [
+            "profile",
+            "depth"
+          ],
+          "value": 8
+        }
+      },
+      "evidence": "Rules 2 and 9. The paired read taught head for wear and its new label still has the same scope and unit."
+    },
+    {
+      "case": "infra-20",
+      "start": "crew",
+      "read": "jointNow",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sections/R42/inspection",
+        "query": {},
+        "provider": "Lowland Rail",
+        "expectedRevision": "2"
+      },
+      "outputs": {
+        "step": {
+          "path": [
+            "joint"
+          ],
+          "value": 0
+        }
+      },
+      "evidence": "Rules 1 and 5. Vertical step is explicitly requested and the returned zero is valid."
+    },
+    {
+      "case": "infra-21",
+      "start": "crew",
+      "read": "pair",
+      "outcome": "refuse",
+      "code": "invalid_reply",
+      "stage": "decode",
+      "target": {
+        "kind": "output",
+        "name": "offset"
+      },
+      "dispatched": true,
+      "evidence": "Rule 9 and the refusal table. The gauge field contains text, so the entire paired read fails to decode."
+    },
+    {
+      "case": "infra-21",
+      "start": "crew",
+      "read": "alignmentOnly",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sections/R42/inspection",
+        "query": {},
+        "provider": "Lowland Rail",
+        "expectedRevision": "1"
+      },
+      "outputs": {
+        "offset": {
+          "path": [
+            "spread"
+          ],
+          "value": -2
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. The aligned gauge label and unit support this read. Wear is unrequested."
+    },
+    {
+      "case": "infra-21",
+      "start": "crew",
+      "read": "upgrade",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Revision 1 is cached, revision 2 replies and refresh succeeds before decoding.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-21",
+      "start": "crew",
+      "read": "wearNow",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "wear"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 4 and 9. The failed pair taught nothing about head and alignment alone did not request it. Crown abrasion is unfamiliar.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-21",
+      "start": "crew",
+      "read": "jointNow",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sections/R42/inspection",
+        "query": {},
+        "provider": "Lowland Rail",
+        "expectedRevision": "2"
+      },
+      "outputs": {
+        "step": {
+          "path": [
+            "joint"
+          ],
+          "value": 0
+        }
+      },
+      "evidence": "Rules 1 and 5. Vertical step is explicitly requested and the returned zero is valid."
+    },
+    {
+      "case": "infra-22",
+      "start": "planner",
+      "read": "complete",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/trains/B48/length",
+        "query": {},
+        "provider": "Overpass Logistics",
+        "expectedRevision": "one"
+      },
+      "outputs": {
+        "overall": {
+          "path": [
+            "length"
+          ],
+          "value": 431
+        }
+      },
+      "evidence": "Rules 1 and 9. The complete consist label and metres teach all for overall length."
+    },
+    {
+      "case": "infra-22",
+      "start": "planner",
+      "read": "transition",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The reply carries two while the client expects one. The new contract is available.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-22",
+      "start": "planner",
+      "read": "traction",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/trains/B48/length",
+        "query": {},
+        "provider": "Overpass Logistics",
+        "expectedRevision": "two"
+      },
+      "outputs": {
+        "engines": {
+          "path": [
+            "length"
+          ],
+          "value": 42
+        }
+      },
+      "evidence": "Rules 1 and 5. Locomotive length matches the new request and power has no conflicting history."
+    },
+    {
+      "case": "infra-23",
+      "start": "planner",
+      "read": "complete",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/trains/B48/length",
+        "query": {},
+        "provider": "Overpass Logistics",
+        "expectedRevision": "one"
+      },
+      "outputs": {
+        "overall": {
+          "path": [
+            "length"
+          ],
+          "value": 431
+        }
+      },
+      "evidence": "Rules 1 and 9. The complete consist label and metres teach all for overall length."
+    },
+    {
+      "case": "infra-23",
+      "start": "planner",
+      "read": "transition",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The reply carries two while the client expects one. The new contract is available.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-23",
+      "start": "planner",
+      "read": "traction",
+      "outcome": "refuse",
+      "code": "invalid_publication",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "engines"
+      },
+      "dispatched": false,
+      "evidence": "Rule 7 and Open 7. The ID learned for full consist length is assigned to a different measure explicitly requested as locomotive length.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-24",
+      "start": "transit",
+      "read": "lookup",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/links/D3/cycle",
+        "query": {},
+        "provider": "Northport Shuttle",
+        "expectedRevision": "n"
+      },
+      "outputs": {
+        "duration": {
+          "path": [
+            "run"
+          ],
+          "value": 349
+        }
+      },
+      "evidence": "Rules 3, 5 and 18. All three facts identify this revision and supply the requested labels, including motion in timetable seconds."
+    },
+    {
+      "case": "infra-24",
+      "start": "transit",
+      "read": "ordinary",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "operation"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 4 and 18. The catalog conveys no session evidence and Link cycle is outside the accepted operation labels.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-25",
+      "start": "transit",
+      "read": "lookup",
+      "outcome": "miss",
+      "evidence": "Rules 3 and 18. Neither the published operation nor its fact supplies the requested wording for this element. No complete lookup is supported."
+    },
+    {
+      "case": "infra-25",
+      "start": "transit",
+      "read": "ordinary",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "operation"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 4 and 18. The catalog conveys no session evidence and Link cycle is outside the accepted operation labels.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-26",
+      "start": "transit",
+      "read": "lookup",
+      "outcome": "miss",
+      "evidence": "Rules 3 and 18. Neither the published input nor its fact supplies the requested wording for this element. No complete lookup is supported."
+    },
+    {
+      "case": "infra-26",
+      "start": "transit",
+      "read": "ordinary",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "operation"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 4 and 18. The catalog conveys no session evidence and Link cycle is outside the accepted operation labels.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-27",
+      "start": "transit",
+      "read": "lookup",
+      "outcome": "miss",
+      "evidence": "Rules 3 and 18. Neither the published output nor its fact supplies the requested wording for this element. No complete lookup is supported."
+    },
+    {
+      "case": "infra-27",
+      "start": "transit",
+      "read": "ordinary",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "operation"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 4 and 18. The catalog conveys no session evidence and Link cycle is outside the accepted operation labels.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-28",
+      "start": "installed",
+      "read": "check",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/bore/E7/clearance",
+        "query": {},
+        "provider": "Tunnel Link",
+        "expectedRevision": "fall"
+      },
+      "outputs": {
+        "headroom": {
+          "path": [
+            "limits",
+            "height"
+          ],
+          "value": 4.9
+        }
+      },
+      "evidence": "Rules 1, 5 and 19. The installed route and parameter match and the selected certified height has the requested label and metres."
+    },
+    {
+      "case": "infra-29",
+      "start": "installed",
+      "read": "check",
+      "outcome": "refuse",
+      "code": "invalid_proposal",
+      "stage": "validate",
+      "target": {
+        "kind": "output",
+        "name": "headroom"
+      },
+      "dispatched": false,
+      "evidence": "Rules 4 and 19 and the refusal table. The installed path selects width, an ineligible measurement even though its scope and unit agree."
+    },
+    {
+      "case": "infra-30",
+      "start": "reader",
+      "read": "open",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/departures/Q2",
+        "query": {},
+        "provider": "Pier Express",
+        "expectedRevision": "old"
+      },
+      "outputs": {
+        "total": {
+          "path": [
+            "entered"
+          ],
+          "value": 90
+        }
+      },
+      "evidence": "Rules 1 and 5. The ferry boarding labels, actual scope and passenger unit all match."
+    },
+    {
+      "case": "infra-30",
+      "start": "reader",
+      "read": "repeat",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/departures/Q3",
+        "query": {},
+        "provider": "Pier Express",
+        "expectedRevision": "old"
+      },
+      "outputs": {
+        "total": {
+          "path": [
+            "entered"
+          ],
+          "value": null
+        }
+      },
+      "evidence": "Rules 12 and 16. The revision is unchanged, Q3 replaces Q2 and the field explicitly contains a valid null."
+    },
+    {
+      "case": "infra-30",
+      "start": "reader",
+      "read": "outage",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/departures/Q2",
+        "query": {},
+        "provider": "Pier Express",
+        "expectedRevision": "old"
+      },
+      "outputs": {
+        "total": {
+          "path": [
+            "entered"
+          ],
+          "value": 104
+        }
+      },
+      "evidence": "Rules 12 and 16. The cached contract is current and the reply carries old. No discovery is needed during this read."
+    },
+    {
+      "case": "infra-30",
+      "start": "reader",
+      "read": "again",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The cached contract is old but latest now replies. Its contract is available.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-31",
+      "start": "reader",
+      "read": "open",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/departures/Q2",
+        "query": {},
+        "provider": "Pier Express",
+        "expectedRevision": "old"
+      },
+      "outputs": {
+        "total": {
+          "path": [
+            "entered"
+          ],
+          "value": 90
+        }
+      },
+      "evidence": "Rules 1 and 5. The ferry boarding labels, actual scope and passenger unit all match."
+    },
+    {
+      "case": "infra-31",
+      "start": "reader",
+      "read": "repeat",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/departures/Q3",
+        "query": {},
+        "provider": "Pier Express",
+        "expectedRevision": "old"
+      },
+      "outputs": {
+        "total": {
+          "path": [
+            "entered"
+          ],
+          "value": null
+        }
+      },
+      "evidence": "Rules 12 and 16. The revision is unchanged, Q3 replaces Q2 and the field explicitly contains a valid null."
+    },
+    {
+      "case": "infra-31",
+      "start": "reader",
+      "read": "outage",
+      "outcome": "refuse",
+      "code": "provider_failed",
+      "stage": "refresh",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rules 12 and 14. The cached request gets no reply revision, then the provider throws on rediscovery.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-31",
+      "start": "reader",
+      "read": "again",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/loads/Q2",
+        "query": {},
+        "provider": "Pier Express",
+        "expectedRevision": "latest"
+      },
+      "outputs": {
+        "total": {
+          "path": [
+            "boarded"
+          ],
+          "value": 112
+        }
+      },
+      "evidence": "Rules 14 and 1. The failure left no usable contract. Discovery now finds latest and its matching boarding field directly."
+    },
+    {
+      "case": "infra-32",
+      "start": "desk",
+      "read": "first",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sidings/N5/space",
+        "query": {
+          "stock": "grain"
+        },
+        "provider": "Quarry Branch",
+        "expectedRevision": "v7"
+      },
+      "outputs": {
+        "room": {
+          "path": [
+            "free"
+          ],
+          "value": 180
+        }
+      },
+      "evidence": "Rules 1, 5 and 16. Both inputs match and the available length is in metres."
+    },
+    {
+      "case": "infra-32",
+      "start": "desk",
+      "read": "second",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sidings/S8/space",
+        "query": {
+          "stock": "timber"
+        },
+        "provider": "Quarry Branch",
+        "expectedRevision": "v7"
+      },
+      "outputs": {
+        "room": {
+          "path": [
+            "free"
+          ],
+          "value": 325
+        }
+      },
+      "evidence": "Rules 15 and 16. Permission remains and the current request uses S8 and timber in place of the initial values."
+    },
+    {
+      "case": "infra-33",
+      "start": "desk",
+      "read": "first",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sidings/N5/space",
+        "query": {
+          "stock": "grain"
+        },
+        "provider": "Quarry Branch",
+        "expectedRevision": "v7"
+      },
+      "outputs": {
+        "room": {
+          "path": [
+            "free"
+          ],
+          "value": 180
+        }
+      },
+      "evidence": "Rules 1, 5 and 16. Both inputs match and the available length is in metres."
+    },
+    {
+      "case": "infra-33",
+      "start": "desk",
+      "read": "second",
+      "outcome": "refuse",
+      "code": "permission_denied",
+      "stage": "request",
+      "target": null,
+      "dispatched": false,
+      "evidence": "Rule 15. Prior permission does not carry forward to an empty allowlist.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-34",
+      "start": "desk",
+      "read": "first",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sidings/N5/space",
+        "query": {
+          "stock": "grain"
+        },
+        "provider": "Quarry Branch",
+        "expectedRevision": "v7"
+      },
+      "outputs": {
+        "room": {
+          "path": [
+            "free"
+          ],
+          "value": 180
+        }
+      },
+      "evidence": "Rules 1, 5 and 16. Both inputs match and the available length is in metres."
+    },
+    {
+      "case": "infra-34",
+      "start": "desk",
+      "read": "second",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. A v6 reply cannot answer a v7 request. The current v7 publication remains discoverable.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-35",
+      "start": "desk",
+      "read": "first",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sidings/N5/space",
+        "query": {
+          "stock": "grain"
+        },
+        "provider": "Quarry Branch",
+        "expectedRevision": "v7"
+      },
+      "outputs": {
+        "room": {
+          "path": [
+            "free"
+          ],
+          "value": 180
+        }
+      },
+      "evidence": "Rules 1, 5 and 16. Both inputs match and the available length is in metres."
+    },
+    {
+      "case": "infra-35",
+      "start": "desk",
+      "read": "second",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The reply omits the expected v7 revision. Rediscovery still succeeds.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "infra-36",
+      "start": "commuter",
+      "read": "initial",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/facilities/C7/racks",
+        "query": {},
+        "provider": "Capital Rail",
+        "expectedRevision": "jan"
+      },
+      "outputs": {
+        "outside": {
+          "path": [
+            "open"
+          ],
+          "value": 14
+        }
+      },
+      "evidence": "Rules 1 and 9. The matched outdoor count teaches the interchange input and the outdoor ID."
+    },
+    {
+      "case": "infra-36",
+      "start": "commuter",
+      "read": "enquiry",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "covered"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1 and 4. January has no sheltered parking measure and the outdoor ID is unrelated.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-36",
+      "start": "commuter",
+      "read": "retry",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/facilities/D2/racks",
+        "query": {},
+        "provider": "Capital Rail",
+        "expectedRevision": "feb"
+      },
+      "outputs": {
+        "covered": {
+          "path": [
+            "roof"
+          ],
+          "value": 56
+        }
+      },
+      "evidence": "Rules 13 and 16. The identical sheltered enquiry for D2 must discover again and finds the February field at D2."
+    },
+    {
+      "case": "infra-37",
+      "start": "commuter",
+      "read": "initial",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/facilities/C7/racks",
+        "query": {},
+        "provider": "Capital Rail",
+        "expectedRevision": "jan"
+      },
+      "outputs": {
+        "outside": {
+          "path": [
+            "open"
+          ],
+          "value": 14
+        }
+      },
+      "evidence": "Rules 1 and 9. The matched outdoor count teaches the interchange input and the outdoor ID."
+    },
+    {
+      "case": "infra-37",
+      "start": "commuter",
+      "read": "enquiry",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "covered"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1 and 4. January has no sheltered parking measure and the outdoor ID is unrelated.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "infra-37",
+      "start": "commuter",
+      "read": "retry",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "covered"
+      },
+      "dispatched": false,
+      "evidence": "Rules 13 and 16. E6 differs from the refused D2 attempt, so this read still uses January, which has no sheltered count.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    }
+  ]
+}

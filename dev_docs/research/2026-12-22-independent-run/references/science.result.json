@@ -1,0 +1,1494 @@
+{
+  "srcTree": "e6fd4483bcad204c654e929fc64e3d87d98d26e9",
+  "files": [
+    "a99887e4493e08f2643aac4ac21a7acd1a39344b6df9e9cc36c2fd75373f20a0  science.inputs.json",
+    "385f5b760f582571afe6d7c537365071d0c8b38e695f916444f1867f9c522da4  science.keys.json",
+    "498216aca68d91119d6f1f08665f1749fba18aaa60c89eff0e545548725561cd  science.second.json",
+    "1fe2e1fab6e350f34dabad81a29e2e5bf076c1bb235045e5af3f330557c0f3c1  authoring-packet.md"
+  ],
+  "tools": [
+    "9bcec182e29c41f7598be9923f2b32a3f7dcb91990d6c3210a45ece962efac38  check.ts",
+    "e34b54281ac7e999a8e1ef43db794b45cee2dceff35cdd27bad8f673f8862a85  run.ts"
+  ],
+  "summary": {
+    "match": 144,
+    "disputed": 8
+  },
+  "reads": [
+    {
+      "case": "science-01",
+      "start": "new",
+      "read": "after_ln",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-07",
+      "start": "cross",
+      "read": "r_canopy",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-07",
+      "start": "cross",
+      "read": "r_basin",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-12",
+      "start": "new_v1",
+      "read": "r_new",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-14",
+      "start": "withdraw",
+      "read": "r_learn",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-14",
+      "start": "withdraw",
+      "read": "r_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-14",
+      "start": "withdraw",
+      "read": "r_after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-16",
+      "start": "used",
+      "read": "r_ox",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-16",
+      "start": "used",
+      "read": "r_no3",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-16",
+      "start": "used",
+      "read": "r_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-16",
+      "start": "used",
+      "read": "r_after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-18",
+      "start": "new",
+      "read": "r_after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-18",
+      "start": "one_known",
+      "read": "r_ok_ep1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-18",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-18",
+      "start": "one_known",
+      "read": "r_after",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/combined/P04",
+          "query": {},
+          "provider": "BioSurvey",
+          "expectedRevision": "v2"
+        },
+        "outputs": {
+          "cond": {
+            "path": [
+              "data",
+              "primary"
+            ],
+            "value": 229
+          }
+        }
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "invalid_publication",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. Known ID bs-c1 settles the tie with unknown sibling bs-c2.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. Rule 7 would instead refuse a contradictory operation before dispatch."
+      }
+    },
+    {
+      "case": "science-18",
+      "start": "both_known",
+      "read": "r_bk_ep1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-18",
+      "start": "both_known",
+      "read": "r_bk_ep2",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-18",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-18",
+      "start": "both_known",
+      "read": "r_after",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "refuse",
+        "code": "ambiguous_match",
+        "stage": "validate",
+        "target": {
+          "kind": "output",
+          "name": "cond"
+        },
+        "dispatched": false
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "invalid_publication",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. Both bs-c1 and bs-c2 are known IDs that fit Specific conductance.",
+      "disputed": {
+        "fields": [
+          "code",
+          "stage",
+          "target"
+        ],
+        "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. A contradictory operation would take precedence over the output tie under rule 7. Both readings refuse before dispatch. Open 1 leaves the stage of an identity refusal unspecified."
+      }
+    },
+    {
+      "case": "science-22",
+      "start": "used",
+      "read": "r1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-22",
+      "start": "used",
+      "read": "r_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-22",
+      "start": "used",
+      "read": "r2",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-24",
+      "start": "cat",
+      "read": "r_cat",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-26",
+      "start": "inst",
+      "read": "r_inst",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-28",
+      "start": "perm",
+      "read": "r_allow",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-28",
+      "start": "perm",
+      "read": "r_deny",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-30",
+      "start": "session_reuse",
+      "read": "r_warm",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-30",
+      "start": "session_reuse",
+      "read": "r_next",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-33",
+      "start": "used",
+      "read": "r1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-33",
+      "start": "used",
+      "read": "r_probe",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-33",
+      "start": "used",
+      "read": "r_after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-35",
+      "start": "used",
+      "read": "r1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-35",
+      "start": "used",
+      "read": "r2",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-35",
+      "start": "used",
+      "read": "r3",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-37",
+      "start": "one_known",
+      "read": "r_ok1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-37",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-37",
+      "start": "one_known",
+      "read": "r_after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-37",
+      "start": "both_known",
+      "read": "r_bk1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-37",
+      "start": "both_known",
+      "read": "r_bk2",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-37",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-37",
+      "start": "both_known",
+      "read": "r_after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-39",
+      "start": "used",
+      "read": "r1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-39",
+      "start": "used",
+      "read": "r_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-39",
+      "start": "used",
+      "read": "r_after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-02",
+      "start": "new",
+      "read": "after_ln",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-03",
+      "start": "new",
+      "read": "after_ln",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-04",
+      "start": "new",
+      "read": "after_ln",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-05",
+      "start": "new",
+      "read": "after_ln",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-06",
+      "start": "new",
+      "read": "after_ln",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-08",
+      "start": "cross",
+      "read": "r_canopy",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-08",
+      "start": "cross",
+      "read": "r_basin",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-09",
+      "start": "cross",
+      "read": "r_canopy",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-09",
+      "start": "cross",
+      "read": "r_basin",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-10",
+      "start": "cross",
+      "read": "r_canopy",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-10",
+      "start": "cross",
+      "read": "r_basin",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-11",
+      "start": "cross",
+      "read": "r_canopy",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-11",
+      "start": "cross",
+      "read": "r_basin",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-13",
+      "start": "new_v1",
+      "read": "r_new",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-15",
+      "start": "withdraw",
+      "read": "r_learn",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-15",
+      "start": "withdraw",
+      "read": "r_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-15",
+      "start": "withdraw",
+      "read": "r_after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-17",
+      "start": "used",
+      "read": "r_ox",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-17",
+      "start": "used",
+      "read": "r_no3",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-17",
+      "start": "used",
+      "read": "r_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-17",
+      "start": "used",
+      "read": "r_after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-19",
+      "start": "new",
+      "read": "r_after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-19",
+      "start": "one_known",
+      "read": "r_ok_ep1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-19",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-19",
+      "start": "one_known",
+      "read": "r_after",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/combined/P04",
+          "query": {},
+          "provider": "BioSurvey",
+          "expectedRevision": "v2"
+        },
+        "outputs": {
+          "cond": {
+            "path": [
+              "data",
+              "primary"
+            ],
+            "value": 229
+          }
+        }
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "invalid_publication",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rules 1, 2 and 5. Only primary matches by both label and known ID bs-c1.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. Rule 7 would instead refuse a contradictory operation before dispatch."
+      }
+    },
+    {
+      "case": "science-19",
+      "start": "both_known",
+      "read": "r_bk_ep1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-19",
+      "start": "both_known",
+      "read": "r_bk_ep2",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-19",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-19",
+      "start": "both_known",
+      "read": "r_after",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "refuse",
+        "code": "ambiguous_match",
+        "stage": "validate",
+        "target": {
+          "kind": "output",
+          "name": "cond"
+        },
+        "dispatched": false
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "invalid_publication",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rules 2 and 6 and Open 7. Backup conductance is unfamiliar and no requirement claims it. Both bs-c1 and bs-c2 were learned under Specific conductance and still fit.",
+      "disputed": {
+        "fields": [
+          "code",
+          "stage",
+          "target"
+        ],
+        "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. A contradictory operation would take precedence over the output tie under rule 7. Both readings refuse before dispatch. Open 1 leaves the stage of an identity refusal unspecified."
+      }
+    },
+    {
+      "case": "science-20",
+      "start": "new",
+      "read": "r_after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-20",
+      "start": "one_known",
+      "read": "r_ok_ep1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-20",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-20",
+      "start": "one_known",
+      "read": "r_after",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/combined/P04",
+          "query": {},
+          "provider": "BioSurvey",
+          "expectedRevision": "v2"
+        },
+        "outputs": {
+          "cond": {
+            "path": [
+              "data",
+              "primary"
+            ],
+            "value": 229
+          }
+        }
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "invalid_publication",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. Known ID bs-c1 settles the tie against unknown bs-c3.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. Rule 7 would instead refuse a contradictory operation before dispatch."
+      }
+    },
+    {
+      "case": "science-20",
+      "start": "both_known",
+      "read": "r_bk_ep1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-20",
+      "start": "both_known",
+      "read": "r_bk_ep2",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-20",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-20",
+      "start": "both_known",
+      "read": "r_after",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/combined/P04",
+          "query": {},
+          "provider": "BioSurvey",
+          "expectedRevision": "v2"
+        },
+        "outputs": {
+          "cond": {
+            "path": [
+              "data",
+              "primary"
+            ],
+            "value": 229
+          }
+        }
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "invalid_publication",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. With secondary's ID changed to unknown bs-c3, bs-c1 is the sole known ID and settles the tie.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. Rule 7 would instead refuse a contradictory operation before dispatch."
+      }
+    },
+    {
+      "case": "science-21",
+      "start": "new",
+      "read": "r_after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-21",
+      "start": "one_known",
+      "read": "r_ok_ep1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-21",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-21",
+      "start": "one_known",
+      "read": "r_after",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "refuse",
+        "code": "ambiguous_match",
+        "stage": "validate",
+        "target": {
+          "kind": "output",
+          "name": "cond"
+        },
+        "dispatched": false
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "invalid_publication",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. With primary changed to unknown ID bs-c3, neither candidate is known in one_known, causing a label tie.",
+      "disputed": {
+        "fields": [
+          "code",
+          "stage",
+          "target"
+        ],
+        "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. A contradictory operation would take precedence over the output tie under rule 7. Both readings refuse before dispatch. Open 1 leaves the stage of an identity refusal unspecified."
+      }
+    },
+    {
+      "case": "science-21",
+      "start": "both_known",
+      "read": "r_bk_ep1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-21",
+      "start": "both_known",
+      "read": "r_bk_ep2",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-21",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-21",
+      "start": "both_known",
+      "read": "r_after",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/combined/P04",
+          "query": {},
+          "provider": "BioSurvey",
+          "expectedRevision": "v2"
+        },
+        "outputs": {
+          "cond": {
+            "path": [
+              "data",
+              "secondary"
+            ],
+            "value": 369
+          }
+        }
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "invalid_publication",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. In both_known, bs-c2 is known while primary (bs-c3) is unknown, so bs-c2 settles the tie.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. Rule 7 would instead refuse a contradictory operation before dispatch."
+      }
+    },
+    {
+      "case": "science-23",
+      "start": "used",
+      "read": "r1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-23",
+      "start": "used",
+      "read": "r_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-23",
+      "start": "used",
+      "read": "r2",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-25",
+      "start": "cat",
+      "read": "r_cat",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-27",
+      "start": "inst",
+      "read": "r_inst",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-29",
+      "start": "perm",
+      "read": "r_allow",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-29",
+      "start": "perm",
+      "read": "r_deny",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-31",
+      "start": "session_reuse",
+      "read": "r_warm",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-31",
+      "start": "session_reuse",
+      "read": "r_next",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-32",
+      "start": "session_reuse",
+      "read": "r_warm",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-32",
+      "start": "session_reuse",
+      "read": "r_next",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-34",
+      "start": "used",
+      "read": "r1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-34",
+      "start": "used",
+      "read": "r_probe",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-34",
+      "start": "used",
+      "read": "r_after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-36",
+      "start": "used",
+      "read": "r1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-36",
+      "start": "used",
+      "read": "r2",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-36",
+      "start": "used",
+      "read": "r3",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-38",
+      "start": "one_known",
+      "read": "r_ok1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-38",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-38",
+      "start": "one_known",
+      "read": "r_after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-38",
+      "start": "both_known",
+      "read": "r_bk1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-38",
+      "start": "both_known",
+      "read": "r_bk2",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-38",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-38",
+      "start": "both_known",
+      "read": "r_after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-40",
+      "start": "used",
+      "read": "r1",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-40",
+      "start": "used",
+      "read": "r_drift",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "science-40",
+      "start": "used",
+      "read": "r_after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    }
+  ]
+}

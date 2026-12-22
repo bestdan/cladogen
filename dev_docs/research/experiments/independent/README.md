@@ -1,9 +1,9 @@
 # Independent cases
 
-**Nothing has been evaluated yet.** This directory holds the kit for one evaluation: does the frozen
-runtime do what its documentation promises, on changes written by authors who have never seen its source
-or tests? The cases are [written and frozen](../../2026-12-22-independent-case-freeze/README.md) but have
-not been run. None may be committed before the run.
+This directory holds the kit for one evaluation: does the frozen runtime do what its documentation
+promises, on changes written by authors who have never seen its source or tests? The cases were
+[frozen](../../2026-12-22-independent-case-freeze/README.md) and then
+[run once](../../2026-12-22-independent-run/README.md). They are public now, so another evaluation needs new ones.
 
 An earlier pilot could not answer that, because its predictions of refusals were
 [incomplete](../../2026-12-22-transfer-audit.md#what-the-failed-pilot-could-distinguish). Here a program

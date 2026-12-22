@@ -1,0 +1,3736 @@
+{
+  "domain": "transport",
+  "cases": [
+    {
+      "id": "infra-01",
+      "shows": "Two freight operators use the same local identifiers. One rolls out two inventory revisions while the other changes its route.",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Juniper Freight",
+              "version": "r1"
+            },
+            "paths": {
+              "/yards/{yard}/stock": {
+                "get": {
+                  "operationId": "stock",
+                  "summary": "Yard inventory",
+                  "x-identity": {
+                    "id": "inventory",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "yard",
+                      "in": "path",
+                      "description": "Yard code",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "location",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "total": {
+                                "type": "number",
+                                "title": "Wagons on hold",
+                                "description": "Unit: wagons",
+                                "x-scope": "Yard",
+                                "x-identity": {
+                                  "id": "w6",
+                                  "version": "1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "total": 9
+          }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Canal Belt Rail",
+              "version": "r1"
+            },
+            "paths": {
+              "/yards/{yard}/stock": {
+                "get": {
+                  "operationId": "stock",
+                  "summary": "Yard inventory",
+                  "x-identity": {
+                    "id": "inventory",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "yard",
+                      "in": "path",
+                      "description": "Yard code",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "location",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "total": {
+                                "type": "number",
+                                "title": "Wagons ready for loading",
+                                "description": "Unit: wagons",
+                                "x-scope": "Yard",
+                                "x-identity": {
+                                  "id": "w6",
+                                  "version": "1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "total": 52
+          }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Juniper Freight",
+              "version": "r2"
+            },
+            "paths": {
+              "/marshalling/{yard}": {
+                "get": {
+                  "operationId": "staging",
+                  "summary": "Yard inventory",
+                  "x-identity": {
+                    "id": "inventory",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "yard",
+                      "in": "path",
+                      "description": "Yard code",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "location",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "inRepair": {
+                                "type": "number",
+                                "title": "Wagons under repair",
+                                "description": "Unit: wagons",
+                                "x-scope": "Yard",
+                                "x-identity": {
+                                  "id": "w4",
+                                  "version": "1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "inRepair": 8
+          }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Juniper Freight",
+              "version": "r3"
+            },
+            "paths": {
+              "/inventory/byDepot": {
+                "get": {
+                  "operationId": "byDepot",
+                  "summary": "Freight yard census",
+                  "x-identity": {
+                    "id": "inventory",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "depot",
+                      "in": "query",
+                      "description": "Handling point",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "location",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "total": {
+                                "type": "number",
+                                "title": "All wagons",
+                                "description": "Unit: wagons",
+                                "x-scope": "Yard",
+                                "x-identity": {
+                                  "id": "w0",
+                                  "version": "1"
+                                }
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "blocked": {
+                                    "type": "number",
+                                    "title": "Detained rolling stock",
+                                    "description": "Unit: wagons",
+                                    "x-scope": "Yard",
+                                    "x-identity": {
+                                      "id": "w6",
+                                      "version": "1"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "total": 85,
+            "detail": {
+              "blocked": 11
+            }
+          }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Canal Belt Rail",
+              "version": "r2"
+            },
+            "paths": {
+              "/load/{yard}": {
+                "get": {
+                  "operationId": "availability",
+                  "summary": "Yard inventory",
+                  "x-identity": {
+                    "id": "inventory",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "yard",
+                      "in": "path",
+                      "description": "Yard code",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "location",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "loading": {
+                                "type": "object",
+                                "properties": {
+                                  "available": {
+                                    "type": "number",
+                                    "title": "Available empties",
+                                    "description": "Unit: wagons",
+                                    "x-scope": "Yard",
+                                    "x-identity": {
+                                      "id": "w6",
+                                      "version": "1"
+                                    }
+                                  }
+                                }
+                              },
+                              "total": {
+                                "type": "number",
+                                "title": "All wagons",
+                                "description": "Unit: wagons",
+                                "x-scope": "Yard",
+                                "x-identity": {
+                                  "id": "w2",
+                                  "version": "1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "loading": {
+              "available": 48
+            },
+            "total": 104
+          }
+        }
+      ],
+      "requirements": {
+        "held": {
+          "operation": "Yard inventory",
+          "inputs": {
+            "yard": {
+              "label": "Yard code",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "count",
+              "label": "Wagons on hold",
+              "scope": "Yard",
+              "type": "number",
+              "unit": "wagons"
+            }
+          ]
+        },
+        "available": {
+          "operation": "Yard inventory",
+          "inputs": {
+            "yard": {
+              "label": "Yard code",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "count",
+              "label": "Wagons ready for loading",
+              "scope": "Yard",
+              "type": "number",
+              "unit": "wagons"
+            }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "both",
+          "steps": [
+            {
+              "act": "publish",
+              "provider": "Juniper Freight",
+              "revision": "r1"
+            },
+            {
+              "act": "read",
+              "id": "west",
+              "provider": "Juniper Freight",
+              "requirement": "held",
+              "allowedProviders": [
+                "Juniper Freight"
+              ],
+              "inputs": {
+                "yard": "JCT"
+              }
+            },
+            {
+              "act": "publish",
+              "provider": "Canal Belt Rail",
+              "revision": "r1"
+            },
+            {
+              "act": "read",
+              "id": "east",
+              "provider": "Canal Belt Rail",
+              "requirement": "available",
+              "allowedProviders": [
+                "Canal Belt Rail"
+              ],
+              "inputs": {
+                "yard": "WHF"
+              }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "publish",
+          "provider": "Juniper Freight",
+          "revision": "r2"
+        },
+        {
+          "act": "publish",
+          "provider": "Juniper Freight",
+          "revision": "r3"
+        },
+        {
+          "act": "read",
+          "id": "westChange",
+          "provider": "Juniper Freight",
+          "requirement": "held",
+          "allowedProviders": [
+            "Juniper Freight"
+          ],
+          "inputs": {
+            "yard": "JCT"
+          }
+        },
+        {
+          "act": "read",
+          "id": "westCurrent",
+          "provider": "Juniper Freight",
+          "requirement": "held",
+          "allowedProviders": [
+            "Juniper Freight"
+          ],
+          "inputs": {
+            "yard": "PK"
+          },
+          "reply": {
+            "body": {
+              "total": 79,
+              "detail": {
+                "blocked": 0
+              }
+            }
+          }
+        },
+        {
+          "act": "publish",
+          "provider": "Canal Belt Rail",
+          "revision": "r2"
+        },
+        {
+          "act": "read",
+          "id": "eastChange",
+          "provider": "Canal Belt Rail",
+          "requirement": "available",
+          "allowedProviders": [
+            "Canal Belt Rail"
+          ],
+          "inputs": {
+            "yard": "WHF"
+          }
+        },
+        {
+          "act": "read",
+          "id": "eastCurrent",
+          "provider": "Canal Belt Rail",
+          "requirement": "available",
+          "allowedProviders": [
+            "Canal Belt Rail"
+          ],
+          "inputs": {
+            "yard": "WHF"
+          },
+          "reply": {
+            "body": {
+              "loading": {
+                "available": 36
+              },
+              "total": 88
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "infra-02",
+      "variantOf": "infra-01",
+      "mechanism": "revision-skip",
+      "varies": "The identifier of the inventory operation after both rollouts",
+      "tests": {
+        "start": "both",
+        "read": "westCurrent"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications",
+          3,
+          "document",
+          "paths",
+          "/inventory/byDepot",
+          "get",
+          "x-identity",
+          "id"
+        ],
+        "value": "audit"
+      }
+    },
+    {
+      "id": "infra-03",
+      "variantOf": "infra-01",
+      "mechanism": "return-to-provider",
+      "varies": "The depot parameter identifier upon returning to the first operator",
+      "tests": {
+        "start": "both",
+        "read": "westCurrent"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications",
+          3,
+          "document",
+          "paths",
+          "/inventory/byDepot",
+          "get",
+          "parameters",
+          0,
+          "x-identity",
+          "id"
+        ],
+        "value": "district"
+      }
+    },
+    {
+      "id": "infra-04",
+      "variantOf": "infra-01",
+      "mechanism": "moved-field",
+      "varies": "The identifier at the nested detained wagon field",
+      "tests": {
+        "start": "both",
+        "read": "westCurrent"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications",
+          3,
+          "document",
+          "paths",
+          "/inventory/byDepot",
+          "get",
+          "responses",
+          "200",
+          "content",
+          "application/json",
+          "schema",
+          "properties",
+          "detail",
+          "properties",
+          "blocked",
+          "x-identity",
+          "id"
+        ],
+        "value": "w9"
+      }
+    },
+    {
+      "id": "infra-05",
+      "variantOf": "infra-01",
+      "mechanism": "meaning-version",
+      "varies": "The meaning version of the renamed operation after the rollout",
+      "tests": {
+        "start": "both",
+        "read": "westCurrent"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications",
+          3,
+          "document",
+          "paths",
+          "/inventory/byDepot",
+          "get",
+          "x-identity",
+          "version"
+        ],
+        "value": "2"
+      }
+    },
+    {
+      "id": "infra-06",
+      "variantOf": "infra-01",
+      "mechanism": "changed-second-provider",
+      "varies": "The meaning version of the second operator’s available stock",
+      "tests": {
+        "start": "both",
+        "read": "eastCurrent"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications",
+          4,
+          "document",
+          "paths",
+          "/load/{yard}",
+          "get",
+          "responses",
+          "200",
+          "content",
+          "application/json",
+          "schema",
+          "properties",
+          "loading",
+          "properties",
+          "available",
+          "x-identity",
+          "version"
+        ],
+        "value": "2"
+      }
+    },
+    {
+      "id": "infra-07",
+      "shows": "Two operators share stop timing terminology and one revises its wording. The caller has two vocabularies.",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Granite Line",
+              "version": "1"
+            },
+            "paths": {
+              "/runs/{trip}/stops": {
+                "get": {
+                  "operationId": "terminal",
+                  "summary": "Final stop timing",
+                  "x-identity": {
+                    "id": "sched",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "trip",
+                      "in": "path",
+                      "description": "Service reference",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "run",
+                        "version": "1"
+                      }
+                    },
+                    {
+                      "name": "asOf",
+                      "in": "query",
+                      "description": "Operating instant",
+                      "required": true,
+                      "schema": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "x-identity": {
+                        "id": "instant",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "timing": {
+                                "type": "object",
+                                "properties": {
+                                  "delta": {
+                                    "type": "number",
+                                    "title": "Arrival variance",
+                                    "description": "Unit: s",
+                                    "x-scope": "Terminus",
+                                    "x-identity": {
+                                      "id": "lag",
+                                      "version": "1"
+                                    }
+                                  },
+                                  "dwell": {
+                                    "type": "number",
+                                    "title": "Platform occupancy",
+                                    "description": "Unit: s",
+                                    "x-scope": "Terminus",
+                                    "x-identity": {
+                                      "id": "stay",
+                                      "version": "1"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "timing": {
+              "delta": -12,
+              "dwell": 120
+            }
+          }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Delta Interurban",
+              "version": "1"
+            },
+            "paths": {
+              "/runs/{trip}/stops": {
+                "get": {
+                  "operationId": "terminal",
+                  "summary": "Final stop timing",
+                  "x-identity": {
+                    "id": "sched",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "trip",
+                      "in": "path",
+                      "description": "Service reference",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "run",
+                        "version": "1"
+                      }
+                    },
+                    {
+                      "name": "asOf",
+                      "in": "query",
+                      "description": "Operating instant",
+                      "required": true,
+                      "schema": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "x-identity": {
+                        "id": "instant",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "timing": {
+                                "type": "object",
+                                "properties": {
+                                  "delta": {
+                                    "type": "number",
+                                    "title": "Arrival variance",
+                                    "description": "Unit: s",
+                                    "x-scope": "Terminus",
+                                    "x-identity": {
+                                      "id": "lag",
+                                      "version": "1"
+                                    }
+                                  },
+                                  "dwell": {
+                                    "type": "number",
+                                    "title": "Platform occupancy",
+                                    "description": "Unit: s",
+                                    "x-scope": "Terminus",
+                                    "x-identity": {
+                                      "id": "stay",
+                                      "version": "1"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "timing": {
+              "delta": 16,
+              "dwell": 93
+            }
+          }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Granite Line",
+              "version": "2"
+            },
+            "paths": {
+              "/runs/{trip}/stops": {
+                "get": {
+                  "operationId": "terminal",
+                  "summary": "Final stop timing",
+                  "x-identity": {
+                    "id": "sched",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "trip",
+                      "in": "path",
+                      "description": "Service reference",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "run",
+                        "version": "1"
+                      }
+                    },
+                    {
+                      "name": "asOf",
+                      "in": "query",
+                      "description": "Operating instant",
+                      "required": true,
+                      "schema": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "x-identity": {
+                        "id": "instant",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "timing": {
+                                "type": "object",
+                                "properties": {
+                                  "delta": {
+                                    "type": "number",
+                                    "title": "Inbound offset",
+                                    "description": "Unit: s",
+                                    "x-scope": "Terminus",
+                                    "x-identity": {
+                                      "id": "lag",
+                                      "version": "1"
+                                    }
+                                  },
+                                  "dwell": {
+                                    "type": "number",
+                                    "title": "Platform occupancy",
+                                    "description": "Unit: s",
+                                    "x-scope": "Terminus",
+                                    "x-identity": {
+                                      "id": "stay",
+                                      "version": "1"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "timing": {
+              "delta": 27,
+              "dwell": 71
+            }
+          }
+        }
+      ],
+      "requirements": {
+        "broad": {
+          "operation": "Final stop timing",
+          "inputs": {
+            "train": {
+              "label": "Service reference",
+              "type": "string"
+            },
+            "at": {
+              "label": "Operating instant",
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "delay",
+              "label": "Arrival delay",
+              "scope": "Terminus",
+              "type": "number",
+              "unit": "s",
+              "aliases": [
+                "Arrival variance"
+              ]
+            }
+          ]
+        },
+        "narrow": {
+          "operation": "Final stop timing",
+          "inputs": {
+            "train": {
+              "label": "Service reference",
+              "type": "string"
+            },
+            "at": {
+              "label": "Operating instant",
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "delay",
+              "label": "Arrival delay",
+              "scope": "Terminus",
+              "type": "number",
+              "unit": "s"
+            }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "route",
+          "steps": [
+            {
+              "act": "publish",
+              "provider": "Granite Line",
+              "revision": "1"
+            },
+            {
+              "act": "read",
+              "id": "initial",
+              "provider": "Granite Line",
+              "requirement": "broad",
+              "allowedProviders": [
+                "Granite Line"
+              ],
+              "inputs": {
+                "train": "K72",
+                "at": "2031-06-03T12:00:00Z"
+              }
+            },
+            {
+              "act": "publish",
+              "provider": "Delta Interurban",
+              "revision": "1"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "neighbor",
+          "provider": "Delta Interurban",
+          "requirement": "broad",
+          "allowedProviders": [
+            "Delta Interurban"
+          ],
+          "inputs": {
+            "train": "K72",
+            "at": "2031-06-03T12:00:00Z"
+          }
+        },
+        {
+          "act": "publish",
+          "provider": "Granite Line",
+          "revision": "2"
+        },
+        {
+          "act": "read",
+          "id": "transition",
+          "provider": "Granite Line",
+          "requirement": "broad",
+          "allowedProviders": [
+            "Granite Line"
+          ],
+          "inputs": {
+            "train": "K72",
+            "at": "2031-06-03T12:00:00Z"
+          }
+        },
+        {
+          "act": "read",
+          "id": "updated",
+          "provider": "Granite Line",
+          "requirement": "broad",
+          "allowedProviders": [
+            "Granite Line"
+          ],
+          "inputs": {
+            "train": "K72",
+            "at": "2031-06-03T12:00:00Z"
+          },
+          "reply": {
+            "body": {
+              "timing": {
+                "delta": 31,
+                "dwell": 82
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "infra-08",
+      "variantOf": "infra-07",
+      "mechanism": "second-provider",
+      "varies": "The second operator’s published timing label",
+      "tests": {
+        "start": "route",
+        "read": "neighbor"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications",
+          1,
+          "document",
+          "paths",
+          "/runs/{trip}/stops",
+          "get",
+          "responses",
+          "200",
+          "content",
+          "application/json",
+          "schema",
+          "properties",
+          "timing",
+          "properties",
+          "delta",
+          "title"
+        ],
+        "value": "Inbound offset"
+      }
+    },
+    {
+      "id": "infra-09",
+      "variantOf": "infra-07",
+      "mechanism": "format-conflict",
+      "varies": "The time query schema on the second operator",
+      "tests": {
+        "start": "route",
+        "read": "neighbor"
+      },
+      "change": {
+        "op": "remove",
+        "at": [
+          "publications",
+          1,
+          "document",
+          "paths",
+          "/runs/{trip}/stops",
+          "get",
+          "parameters",
+          1,
+          "schema",
+          "format"
+        ]
+      }
+    },
+    {
+      "id": "infra-10",
+      "variantOf": "infra-07",
+      "mechanism": "scope-conflict",
+      "varies": "The stop to which the second operator’s timing applies",
+      "tests": {
+        "start": "route",
+        "read": "neighbor"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications",
+          1,
+          "document",
+          "paths",
+          "/runs/{trip}/stops",
+          "get",
+          "responses",
+          "200",
+          "content",
+          "application/json",
+          "schema",
+          "properties",
+          "timing",
+          "properties",
+          "delta",
+          "x-scope"
+        ],
+        "value": "Origin"
+      }
+    },
+    {
+      "id": "infra-11",
+      "variantOf": "infra-07",
+      "mechanism": "unit-conflict",
+      "varies": "The second operator’s timing unit",
+      "tests": {
+        "start": "route",
+        "read": "neighbor"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications",
+          1,
+          "document",
+          "paths",
+          "/runs/{trip}/stops",
+          "get",
+          "responses",
+          "200",
+          "content",
+          "application/json",
+          "schema",
+          "properties",
+          "timing",
+          "properties",
+          "delta",
+          "description"
+        ],
+        "value": "Unit: min"
+      }
+    },
+    {
+      "id": "infra-12",
+      "variantOf": "infra-07",
+      "mechanism": "alias-withdrawal",
+      "varies": "The vocabulary used for the last read",
+      "tests": {
+        "start": "route",
+        "read": "updated"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "steps",
+          3,
+          "requirement"
+        ],
+        "value": "narrow"
+      }
+    },
+    {
+      "id": "infra-13",
+      "shows": "A tram operator changes the name of a load statistic in an set of measurement labels without stable IDs.",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Harbour Tramway",
+              "version": "spring"
+            },
+            "paths": {
+              "/tram/{line}/loads": {
+                "get": {
+                  "operationId": "loads",
+                  "summary": "Route loads",
+                  "parameters": [
+                    {
+                      "name": "line",
+                      "in": "path",
+                      "description": "Line code",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "peak": {
+                                "type": "number",
+                                "title": "Maximum load",
+                                "description": "Unit: passengers",
+                                "x-scope": "On board"
+                              },
+                              "mean": {
+                                "type": "number",
+                                "title": "Mean load",
+                                "description": "Unit: passengers",
+                                "x-scope": "On board"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "peak": 112,
+            "mean": 60
+          }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Harbour Tramway",
+              "version": "summer"
+            },
+            "paths": {
+              "/tram/{line}/loads": {
+                "get": {
+                  "operationId": "loads",
+                  "summary": "Route loads",
+                  "parameters": [
+                    {
+                      "name": "line",
+                      "in": "path",
+                      "description": "Line code",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "peak": {
+                                "type": "number",
+                                "title": "Peak occupancy",
+                                "description": "Unit: passengers",
+                                "x-scope": "On board"
+                              },
+                              "mean": {
+                                "type": "number",
+                                "title": "Mean load",
+                                "description": "Unit: passengers",
+                                "x-scope": "On board"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "peak": 92,
+            "mean": 47
+          }
+        }
+      ],
+      "requirements": {
+        "capacity": {
+          "operation": "Route loads",
+          "inputs": {
+            "route": {
+              "label": "Line code",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "peak",
+              "label": "Maximum load",
+              "scope": "On board",
+              "type": "number",
+              "unit": "passengers",
+              "aliases": [
+                "Peak occupancy"
+              ]
+            }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "regular",
+          "steps": [
+            {
+              "act": "publish",
+              "provider": "Harbour Tramway",
+              "revision": "spring"
+            },
+            {
+              "act": "read",
+              "id": "baseline",
+              "provider": "Harbour Tramway",
+              "requirement": "capacity",
+              "allowedProviders": [
+                "Harbour Tramway"
+              ],
+              "inputs": {
+                "route": "T4"
+              }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "publish",
+          "provider": "Harbour Tramway",
+          "revision": "summer"
+        },
+        {
+          "act": "read",
+          "id": "notice",
+          "provider": "Harbour Tramway",
+          "requirement": "capacity",
+          "allowedProviders": [
+            "Harbour Tramway"
+          ],
+          "inputs": {
+            "route": "T4"
+          }
+        },
+        {
+          "act": "read",
+          "id": "summerLoad",
+          "provider": "Harbour Tramway",
+          "requirement": "capacity",
+          "allowedProviders": [
+            "Harbour Tramway"
+          ],
+          "inputs": {
+            "route": "T4"
+          },
+          "reply": {
+            "body": {
+              "peak": 98,
+              "mean": 55
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "infra-14",
+      "variantOf": "infra-13",
+      "mechanism": "caller-alias",
+      "varies": "The alternate wording for maximum load",
+      "tests": {
+        "start": "regular",
+        "read": "summerLoad"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "requirements",
+          "capacity",
+          "outputs",
+          0,
+          "aliases",
+          0
+        ],
+        "value": "Largest headcount"
+      }
+    },
+    {
+      "id": "infra-15",
+      "variantOf": "infra-13",
+      "mechanism": "missing-ids",
+      "varies": "The summer label at the original peak path",
+      "tests": {
+        "start": "regular",
+        "read": "summerLoad"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications",
+          1,
+          "document",
+          "paths",
+          "/tram/{line}/loads",
+          "get",
+          "responses",
+          "200",
+          "content",
+          "application/json",
+          "schema",
+          "properties",
+          "peak",
+          "title"
+        ],
+        "value": "Typical occupancy"
+      }
+    },
+    {
+      "id": "infra-16",
+      "shows": "Concourse counters are replaced in stages and later reported side by side under the same heading.",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Ridge Metro",
+              "version": "a"
+            },
+            "paths": {
+              "/platforms/{bay}/queues": {
+                "get": {
+                  "operationId": "crowd",
+                  "summary": "Passenger counts",
+                  "x-identity": {
+                    "id": "flow",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "bay",
+                      "in": "path",
+                      "description": "Platform",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "bay",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "camera": {
+                                "type": "number",
+                                "title": "Boarding queue",
+                                "description": "Unit: people",
+                                "x-scope": "Concourse",
+                                "x-identity": {
+                                  "id": "optical",
+                                  "version": "1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "camera": 18
+          }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Ridge Metro",
+              "version": "b"
+            },
+            "paths": {
+              "/platforms/{bay}/queues": {
+                "get": {
+                  "operationId": "crowd",
+                  "summary": "Passenger counts",
+                  "x-identity": {
+                    "id": "flow",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "bay",
+                      "in": "path",
+                      "description": "Platform",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "bay",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "gate": {
+                                "type": "number",
+                                "title": "Boarding queue",
+                                "description": "Unit: people",
+                                "x-scope": "Concourse",
+                                "x-identity": {
+                                  "id": "turnstile",
+                                  "version": "1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "gate": 34
+          }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Ridge Metro",
+              "version": "c"
+            },
+            "paths": {
+              "/platforms/{bay}/queues": {
+                "get": {
+                  "operationId": "crowd",
+                  "summary": "Passenger counts",
+                  "x-identity": {
+                    "id": "flow",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "bay",
+                      "in": "path",
+                      "description": "Platform",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "bay",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "gate": {
+                                "type": "number",
+                                "title": "Boarding queue",
+                                "description": "Unit: people",
+                                "x-scope": "Concourse",
+                                "x-identity": {
+                                  "id": "fusion",
+                                  "version": "1"
+                                }
+                              },
+                              "counts": {
+                                "type": "object",
+                                "properties": {
+                                  "manual": {
+                                    "type": "number",
+                                    "title": "Boarding queue",
+                                    "description": "Unit: people",
+                                    "x-scope": "Concourse",
+                                    "x-identity": {
+                                      "id": "turnstile",
+                                      "version": "1"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "gate": 49,
+            "counts": {
+              "manual": 41
+            }
+          }
+        }
+      ],
+      "requirements": {
+        "queue": {
+          "operation": "Passenger counts",
+          "inputs": {
+            "platform": {
+              "label": "Platform",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "waiting",
+              "label": "Boarding queue",
+              "scope": "Concourse",
+              "type": "number",
+              "unit": "people"
+            }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "observer",
+          "steps": [
+            {
+              "act": "publish",
+              "provider": "Ridge Metro",
+              "revision": "a"
+            },
+            {
+              "act": "read",
+              "id": "first",
+              "provider": "Ridge Metro",
+              "requirement": "queue",
+              "allowedProviders": [
+                "Ridge Metro"
+              ],
+              "inputs": {
+                "platform": "W1"
+              }
+            },
+            {
+              "act": "publish",
+              "provider": "Ridge Metro",
+              "revision": "b"
+            },
+            {
+              "act": "read",
+              "id": "swap",
+              "provider": "Ridge Metro",
+              "requirement": "queue",
+              "allowedProviders": [
+                "Ridge Metro"
+              ],
+              "inputs": {
+                "platform": "W1"
+              }
+            },
+            {
+              "act": "read",
+              "id": "second",
+              "provider": "Ridge Metro",
+              "requirement": "queue",
+              "allowedProviders": [
+                "Ridge Metro"
+              ],
+              "inputs": {
+                "platform": "W1"
+              },
+              "reply": {
+                "body": {
+                  "gate": 29
+                }
+              }
+            },
+            {
+              "act": "publish",
+              "provider": "Ridge Metro",
+              "revision": "c"
+            },
+            {
+              "act": "read",
+              "id": "combined",
+              "provider": "Ridge Metro",
+              "requirement": "queue",
+              "allowedProviders": [
+                "Ridge Metro"
+              ],
+              "inputs": {
+                "platform": "W1"
+              }
+            }
+          ]
+        },
+        {
+          "name": "visitor",
+          "steps": [
+            {
+              "act": "publish",
+              "provider": "Ridge Metro",
+              "revision": "c"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "compare",
+          "provider": "Ridge Metro",
+          "requirement": "queue",
+          "allowedProviders": [
+            "Ridge Metro"
+          ],
+          "inputs": {
+            "platform": "W1"
+          },
+          "reply": {
+            "body": {
+              "gate": 35,
+              "counts": {
+                "manual": 28
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "infra-17",
+      "variantOf": "infra-16",
+      "mechanism": "known-id-tie",
+      "varies": "The identity of the counter at the original gate path",
+      "tests": {
+        "start": "observer",
+        "read": "compare"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications",
+          2,
+          "document",
+          "paths",
+          "/platforms/{bay}/queues",
+          "get",
+          "responses",
+          "200",
+          "content",
+          "application/json",
+          "schema",
+          "properties",
+          "gate",
+          "x-identity",
+          "id"
+        ],
+        "value": "optical"
+      }
+    },
+    {
+      "id": "infra-18",
+      "variantOf": "infra-16",
+      "mechanism": "new-sibling",
+      "varies": "The identifier of the nested counter alongside fusion",
+      "tests": {
+        "start": "observer",
+        "read": "compare"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications",
+          2,
+          "document",
+          "paths",
+          "/platforms/{bay}/queues",
+          "get",
+          "responses",
+          "200",
+          "content",
+          "application/json",
+          "schema",
+          "properties",
+          "counts",
+          "properties",
+          "manual",
+          "x-identity",
+          "id"
+        ],
+        "value": "survey"
+      }
+    },
+    {
+      "id": "infra-19",
+      "variantOf": "infra-16",
+      "mechanism": "label-tie",
+      "varies": "The label of the counter at the gate path",
+      "tests": {
+        "start": "visitor",
+        "read": "compare"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications",
+          2,
+          "document",
+          "paths",
+          "/platforms/{bay}/queues",
+          "get",
+          "responses",
+          "200",
+          "content",
+          "application/json",
+          "schema",
+          "properties",
+          "gate",
+          "title"
+        ],
+        "value": "Exit queue"
+      }
+    },
+    {
+      "id": "infra-20",
+      "shows": "A survey report splits wear and alignment readings. A subsequent inspection relocates one reading and adds a joint measurement.",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Lowland Rail",
+              "version": "1"
+            },
+            "paths": {
+              "/sections/{block}/inspection": {
+                "get": {
+                  "operationId": "survey",
+                  "summary": "Rail inspection",
+                  "x-identity": {
+                    "id": "inspection",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "block",
+                      "in": "path",
+                      "description": "Track section",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "section",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "loss": {
+                                "type": "number",
+                                "title": "Rail head loss",
+                                "description": "Unit: mm",
+                                "x-scope": "Track survey",
+                                "x-identity": {
+                                  "id": "head",
+                                  "version": "1"
+                                }
+                              },
+                              "spread": {
+                                "type": "number",
+                                "title": "Gauge deviation",
+                                "description": "Unit: mm",
+                                "x-scope": "Track survey",
+                                "x-identity": {
+                                  "id": "gauge",
+                                  "version": "1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "loss": 4,
+            "spread": 2
+          }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Lowland Rail",
+              "version": "2"
+            },
+            "paths": {
+              "/sections/{block}/inspection": {
+                "get": {
+                  "operationId": "survey",
+                  "summary": "Rail inspection",
+                  "x-identity": {
+                    "id": "inspection",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "block",
+                      "in": "path",
+                      "description": "Track section",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "section",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "profile": {
+                                "type": "object",
+                                "properties": {
+                                  "depth": {
+                                    "type": "number",
+                                    "title": "Crown abrasion",
+                                    "description": "Unit: mm",
+                                    "x-scope": "Track survey",
+                                    "x-identity": {
+                                      "id": "head",
+                                      "version": "1"
+                                    }
+                                  }
+                                }
+                              },
+                              "joint": {
+                                "type": "number",
+                                "title": "Vertical step",
+                                "description": "Unit: mm",
+                                "x-scope": "Track survey",
+                                "x-identity": {
+                                  "id": "joint",
+                                  "version": "1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "profile": {
+              "depth": 7
+            },
+            "joint": 1
+          }
+        }
+      ],
+      "requirements": {
+        "survey": {
+          "operation": "Rail inspection",
+          "inputs": {
+            "section": {
+              "label": "Track section",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "wear",
+              "label": "Rail head loss",
+              "scope": "Track survey",
+              "type": "number",
+              "unit": "mm"
+            },
+            {
+              "name": "offset",
+              "label": "Gauge deviation",
+              "scope": "Track survey",
+              "type": "number",
+              "unit": "mm"
+            }
+          ]
+        },
+        "alignment": {
+          "operation": "Rail inspection",
+          "inputs": {
+            "section": {
+              "label": "Track section",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "offset",
+              "label": "Gauge deviation",
+              "scope": "Track survey",
+              "type": "number",
+              "unit": "mm"
+            }
+          ]
+        },
+        "rail": {
+          "operation": "Rail inspection",
+          "inputs": {
+            "section": {
+              "label": "Track section",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "wear",
+              "label": "Rail head loss",
+              "scope": "Track survey",
+              "type": "number",
+              "unit": "mm"
+            }
+          ]
+        },
+        "joint": {
+          "operation": "Rail inspection",
+          "inputs": {
+            "section": {
+              "label": "Track section",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "step",
+              "label": "Vertical step",
+              "scope": "Track survey",
+              "type": "number",
+              "unit": "mm"
+            }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "crew",
+          "steps": [
+            {
+              "act": "publish",
+              "provider": "Lowland Rail",
+              "revision": "1"
+            },
+            {
+              "act": "read",
+              "id": "pair",
+              "provider": "Lowland Rail",
+              "requirement": "survey",
+              "allowedProviders": [
+                "Lowland Rail"
+              ],
+              "inputs": {
+                "section": "R42"
+              },
+              "reply": {
+                "body": {
+                  "loss": 5,
+                  "spread": 3
+                }
+              }
+            },
+            {
+              "act": "read",
+              "id": "alignmentOnly",
+              "provider": "Lowland Rail",
+              "requirement": "alignment",
+              "allowedProviders": [
+                "Lowland Rail"
+              ],
+              "inputs": {
+                "section": "R42"
+              },
+              "reply": {
+                "body": {
+                  "loss": 6,
+                  "spread": -2
+                }
+              }
+            },
+            {
+              "act": "publish",
+              "provider": "Lowland Rail",
+              "revision": "2"
+            },
+            {
+              "act": "read",
+              "id": "upgrade",
+              "provider": "Lowland Rail",
+              "requirement": "alignment",
+              "allowedProviders": [
+                "Lowland Rail"
+              ],
+              "inputs": {
+                "section": "R42"
+              }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "wearNow",
+          "provider": "Lowland Rail",
+          "requirement": "rail",
+          "allowedProviders": [
+            "Lowland Rail"
+          ],
+          "inputs": {
+            "section": "R42"
+          },
+          "reply": {
+            "body": {
+              "profile": {
+                "depth": 8
+              },
+              "joint": 3
+            }
+          }
+        },
+        {
+          "act": "read",
+          "id": "jointNow",
+          "provider": "Lowland Rail",
+          "requirement": "joint",
+          "allowedProviders": [
+            "Lowland Rail"
+          ],
+          "inputs": {
+            "section": "R42"
+          },
+          "reply": {
+            "body": {
+              "profile": {
+                "depth": 9
+              },
+              "joint": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "infra-21",
+      "variantOf": "infra-20",
+      "mechanism": "failed-decode",
+      "varies": "The scalar supplied for the second field of the initial survey",
+      "tests": {
+        "start": "crew",
+        "read": "wearNow"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "starts",
+          0,
+          "steps",
+          1,
+          "reply",
+          "body",
+          "spread"
+        ],
+        "value": "unverified"
+      }
+    },
+    {
+      "id": "infra-22",
+      "shows": "The train length feed switches from a complete consist to the locomotive portion at the same path.",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Overpass Logistics",
+              "version": "one"
+            },
+            "paths": {
+              "/trains/{ref}/length": {
+                "get": {
+                  "operationId": "length",
+                  "summary": "Consist dimensions",
+                  "x-identity": {
+                    "id": "dimensions",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "ref",
+                      "in": "path",
+                      "description": "Train number",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "train",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "length": {
+                                "type": "number",
+                                "title": "Full consist length",
+                                "description": "Unit: m",
+                                "x-scope": "Marshalling plan",
+                                "x-identity": {
+                                  "id": "all",
+                                  "version": "1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "length": 431
+          }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Overpass Logistics",
+              "version": "two"
+            },
+            "paths": {
+              "/trains/{ref}/length": {
+                "get": {
+                  "operationId": "length",
+                  "summary": "Consist dimensions",
+                  "x-identity": {
+                    "id": "dimensions",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "ref",
+                      "in": "path",
+                      "description": "Train number",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "train",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "length": {
+                                "type": "number",
+                                "title": "Locomotive length",
+                                "description": "Unit: m",
+                                "x-scope": "Marshalling plan",
+                                "x-identity": {
+                                  "id": "power",
+                                  "version": "1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "length": 39
+          }
+        }
+      ],
+      "requirements": {
+        "complete": {
+          "operation": "Consist dimensions",
+          "inputs": {
+            "train": {
+              "label": "Train number",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "overall",
+              "label": "Full consist length",
+              "scope": "Marshalling plan",
+              "type": "number",
+              "unit": "m"
+            }
+          ]
+        },
+        "traction": {
+          "operation": "Consist dimensions",
+          "inputs": {
+            "train": {
+              "label": "Train number",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "engines",
+              "label": "Locomotive length",
+              "scope": "Marshalling plan",
+              "type": "number",
+              "unit": "m"
+            }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "planner",
+          "steps": [
+            {
+              "act": "publish",
+              "provider": "Overpass Logistics",
+              "revision": "one"
+            },
+            {
+              "act": "read",
+              "id": "complete",
+              "provider": "Overpass Logistics",
+              "requirement": "complete",
+              "allowedProviders": [
+                "Overpass Logistics"
+              ],
+              "inputs": {
+                "train": "B48"
+              }
+            },
+            {
+              "act": "publish",
+              "provider": "Overpass Logistics",
+              "revision": "two"
+            },
+            {
+              "act": "read",
+              "id": "transition",
+              "provider": "Overpass Logistics",
+              "requirement": "complete",
+              "allowedProviders": [
+                "Overpass Logistics"
+              ],
+              "inputs": {
+                "train": "B48"
+              }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "traction",
+          "provider": "Overpass Logistics",
+          "requirement": "traction",
+          "allowedProviders": [
+            "Overpass Logistics"
+          ],
+          "inputs": {
+            "train": "B48"
+          },
+          "reply": {
+            "body": {
+              "length": 42
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "infra-23",
+      "variantOf": "infra-22",
+      "mechanism": "reused-id",
+      "varies": "The ID published for locomotive length",
+      "tests": {
+        "start": "planner",
+        "read": "traction"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "publications",
+          1,
+          "document",
+          "paths",
+          "/trains/{ref}/length",
+          "get",
+          "responses",
+          "200",
+          "content",
+          "application/json",
+          "schema",
+          "properties",
+          "length",
+          "x-identity",
+          "id"
+        ],
+        "value": "all"
+      }
+    },
+    {
+      "id": "infra-24",
+      "shows": "A timetable publisher provides an alternate vocabulary for a route, parameter and journey time. A regular session also reads that feed.",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Northport Shuttle",
+              "version": "n"
+            },
+            "paths": {
+              "/links/{link}/cycle": {
+                "get": {
+                  "operationId": "cycle",
+                  "summary": "Link cycle",
+                  "x-identity": {
+                    "id": "cycle",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "link",
+                      "in": "path",
+                      "description": "Link reference",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "link",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "run": {
+                                "type": "number",
+                                "title": "Line haul",
+                                "description": "Unit: s",
+                                "x-scope": "Timetable",
+                                "x-identity": {
+                                  "id": "motion",
+                                  "version": "1"
+                                }
+                              },
+                              "pause": {
+                                "type": "number",
+                                "title": "Layover",
+                                "description": "Unit: s",
+                                "x-scope": "Timetable",
+                                "x-identity": {
+                                  "id": "idle",
+                                  "version": "1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "run": 349,
+            "pause": 60
+          }
+        }
+      ],
+      "requirements": {
+        "trip": {
+          "operation": "Scheduled movement",
+          "inputs": {
+            "segment": {
+              "label": "Corridor",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "duration",
+              "label": "Travel duration",
+              "scope": "Timetable",
+              "type": "number",
+              "unit": "s"
+            }
+          ]
+        },
+        "ordinary": {
+          "operation": "Scheduled movement",
+          "inputs": {
+            "segment": {
+              "label": "Link reference",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "duration",
+              "label": "Line haul",
+              "scope": "Timetable",
+              "type": "number",
+              "unit": "s"
+            }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "transit",
+          "steps": [
+            {
+              "act": "publish",
+              "provider": "Northport Shuttle",
+              "revision": "n"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "lookup",
+          "provider": "Northport Shuttle",
+          "requirement": "trip",
+          "allowedProviders": [
+            "Northport Shuttle"
+          ],
+          "inputs": {
+            "segment": "D3"
+          },
+          "catalog": [
+            {
+              "provider": "Northport Shuttle",
+              "revision": "n",
+              "operationId": "cycle",
+              "kind": "operation",
+              "id": "cycle",
+              "version": "1",
+              "alias": "Scheduled movement"
+            },
+            {
+              "provider": "Northport Shuttle",
+              "revision": "n",
+              "operationId": "cycle",
+              "kind": "input",
+              "id": "link",
+              "version": "1",
+              "alias": "Corridor"
+            },
+            {
+              "provider": "Northport Shuttle",
+              "revision": "n",
+              "operationId": "cycle",
+              "kind": "output",
+              "id": "motion",
+              "version": "1",
+              "alias": "Travel duration",
+              "scope": "Timetable"
+            }
+          ]
+        },
+        {
+          "act": "read",
+          "id": "ordinary",
+          "provider": "Northport Shuttle",
+          "requirement": "ordinary",
+          "allowedProviders": [
+            "Northport Shuttle"
+          ],
+          "inputs": {
+            "segment": "D3"
+          },
+          "reply": {
+            "body": {
+              "run": 355,
+              "pause": 72
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "infra-25",
+      "variantOf": "infra-24",
+      "mechanism": "catalog",
+      "varies": "The catalog alias for the operation",
+      "tests": {
+        "start": "transit",
+        "read": "lookup"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "steps",
+          0,
+          "catalog",
+          0,
+          "alias"
+        ],
+        "value": "Depot shift"
+      }
+    },
+    {
+      "id": "infra-26",
+      "variantOf": "infra-24",
+      "mechanism": "catalog",
+      "varies": "The catalog alias for the input",
+      "tests": {
+        "start": "transit",
+        "read": "lookup"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "steps",
+          0,
+          "catalog",
+          1,
+          "alias"
+        ],
+        "value": "Vehicle class"
+      }
+    },
+    {
+      "id": "infra-27",
+      "variantOf": "infra-24",
+      "mechanism": "catalog",
+      "varies": "The catalog alias for the output",
+      "tests": {
+        "start": "transit",
+        "read": "lookup"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "steps",
+          0,
+          "catalog",
+          2,
+          "alias"
+        ],
+        "value": "Turnaround duration"
+      }
+    },
+    {
+      "id": "infra-28",
+      "shows": "A clearance register installs a field selection on a report containing two dimensions.",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Tunnel Link",
+              "version": "fall"
+            },
+            "paths": {
+              "/bore/{id}/clearance": {
+                "get": {
+                  "operationId": "envelope",
+                  "summary": "Structure gauge",
+                  "x-identity": {
+                    "id": "gauge",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "id",
+                      "in": "path",
+                      "description": "Bore code",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "bore",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "limits": {
+                                "type": "object",
+                                "properties": {
+                                  "width": {
+                                    "type": "number",
+                                    "title": "Clear width",
+                                    "description": "Unit: m",
+                                    "x-scope": "Certified",
+                                    "x-identity": {
+                                      "id": "horizontal",
+                                      "version": "1"
+                                    }
+                                  },
+                                  "height": {
+                                    "type": "number",
+                                    "title": "Clear height",
+                                    "description": "Unit: m",
+                                    "x-scope": "Certified",
+                                    "x-identity": {
+                                      "id": "vertical",
+                                      "version": "1"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "limits": {
+              "width": 5.8,
+              "height": 4.9
+            }
+          }
+        }
+      ],
+      "requirements": {
+        "fit": {
+          "operation": "Structure gauge",
+          "inputs": {
+            "tunnel": {
+              "label": "Bore code",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "headroom",
+              "label": "Clear height",
+              "scope": "Certified",
+              "type": "number",
+              "unit": "m"
+            }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "installed",
+          "steps": [
+            {
+              "act": "publish",
+              "provider": "Tunnel Link",
+              "revision": "fall"
+            }
+          ],
+          "installed": {
+            "provider": "Tunnel Link",
+            "revision": "fall",
+            "operationId": "envelope",
+            "inputs": {
+              "tunnel": {
+                "name": "id",
+                "in": "path"
+              }
+            },
+            "outputs": [
+              {
+                "name": "headroom",
+                "scope": "Certified",
+                "path": [
+                  "limits",
+                  "height"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "check",
+          "provider": "Tunnel Link",
+          "requirement": "fit",
+          "allowedProviders": [
+            "Tunnel Link"
+          ],
+          "inputs": {
+            "tunnel": "E7"
+          }
+        }
+      ]
+    },
+    {
+      "id": "infra-29",
+      "variantOf": "infra-28",
+      "mechanism": "installed-mapping",
+      "varies": "The leaf selected by the installed clearance path",
+      "tests": {
+        "start": "installed",
+        "read": "check"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "starts",
+          0,
+          "installed",
+          "outputs",
+          0,
+          "path",
+          1
+        ],
+        "value": "width"
+      }
+    },
+    {
+      "id": "infra-30",
+      "shows": "A ferry service changes its boarding report after a period when discovery is unavailable.",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Pier Express",
+              "version": "old"
+            },
+            "paths": {
+              "/departures/{pier}": {
+                "get": {
+                  "operationId": "board",
+                  "summary": "Ferry boarding",
+                  "x-identity": {
+                    "id": "board",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "pier",
+                      "in": "path",
+                      "description": "Pier",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "pier",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "entered": {
+                                "type": "number",
+                                "title": "Boardings",
+                                "description": "Unit: passengers",
+                                "x-scope": "Actual",
+                                "x-identity": {
+                                  "id": "count",
+                                  "version": "1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "entered": 90
+          }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Pier Express",
+              "version": "latest"
+            },
+            "paths": {
+              "/loads/{stop}": {
+                "get": {
+                  "operationId": "board",
+                  "summary": "Ferry boarding",
+                  "x-identity": {
+                    "id": "board",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "stop",
+                      "in": "path",
+                      "description": "Pier",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "pier",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "boarded": {
+                                "type": "number",
+                                "title": "Boardings",
+                                "description": "Unit: passengers",
+                                "x-scope": "Actual",
+                                "x-identity": {
+                                  "id": "count",
+                                  "version": "1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "boarded": 103
+          }
+        }
+      ],
+      "requirements": {
+        "passengers": {
+          "operation": "Ferry boarding",
+          "inputs": {
+            "terminal": {
+              "label": "Pier",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "total",
+              "label": "Boardings",
+              "scope": "Actual",
+              "type": "number",
+              "unit": "passengers"
+            }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "reader",
+          "steps": [
+            {
+              "act": "publish",
+              "provider": "Pier Express",
+              "revision": "old"
+            },
+            {
+              "act": "read",
+              "id": "open",
+              "provider": "Pier Express",
+              "requirement": "passengers",
+              "allowedProviders": [
+                "Pier Express"
+              ],
+              "inputs": {
+                "terminal": "Q2"
+              }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "repeat",
+          "provider": "Pier Express",
+          "requirement": "passengers",
+          "allowedProviders": [
+            "Pier Express"
+          ],
+          "inputs": {
+            "terminal": "Q3"
+          },
+          "reply": {
+            "body": {
+              "entered": null
+            }
+          }
+        },
+        {
+          "act": "read",
+          "id": "outage",
+          "provider": "Pier Express",
+          "requirement": "passengers",
+          "allowedProviders": [
+            "Pier Express"
+          ],
+          "inputs": {
+            "terminal": "Q2"
+          },
+          "reply": {
+            "body": {
+              "entered": 104
+            },
+            "fault": "discover"
+          }
+        },
+        {
+          "act": "publish",
+          "provider": "Pier Express",
+          "revision": "latest"
+        },
+        {
+          "act": "read",
+          "id": "again",
+          "provider": "Pier Express",
+          "requirement": "passengers",
+          "allowedProviders": [
+            "Pier Express"
+          ],
+          "inputs": {
+            "terminal": "Q2"
+          },
+          "reply": {
+            "body": {
+              "boarded": 112
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "infra-31",
+      "variantOf": "infra-30",
+      "mechanism": "failed-rediscovery",
+      "varies": "Presence of the reply revision while discovery is unavailable",
+      "tests": {
+        "start": "reader",
+        "read": "again"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "steps",
+          1,
+          "reply",
+          "revision"
+        ],
+        "value": null
+      }
+    },
+    {
+      "id": "infra-32",
+      "shows": "A dispatcher changes both the siding and fleet filter while reading the same capacity feed.",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Quarry Branch",
+              "version": "v7"
+            },
+            "paths": {
+              "/sidings/{track}/space": {
+                "get": {
+                  "operationId": "space",
+                  "summary": "Siding capacity",
+                  "x-identity": {
+                    "id": "space",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "track",
+                      "in": "path",
+                      "description": "Track code",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "track",
+                        "version": "1"
+                      }
+                    },
+                    {
+                      "name": "stock",
+                      "in": "query",
+                      "description": "Fleet",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "stock",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "free": {
+                                "type": "number",
+                                "title": "Free length",
+                                "description": "Unit: m",
+                                "x-scope": "Available",
+                                "x-identity": {
+                                  "id": "clear",
+                                  "version": "1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "free": 180
+          }
+        }
+      ],
+      "requirements": {
+        "space": {
+          "operation": "Siding capacity",
+          "inputs": {
+            "siding": {
+              "label": "Track code",
+              "type": "string"
+            },
+            "fleet": {
+              "label": "Fleet",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "room",
+              "label": "Free length",
+              "scope": "Available",
+              "type": "number",
+              "unit": "m"
+            }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "desk",
+          "steps": [
+            {
+              "act": "publish",
+              "provider": "Quarry Branch",
+              "revision": "v7"
+            },
+            {
+              "act": "read",
+              "id": "first",
+              "provider": "Quarry Branch",
+              "requirement": "space",
+              "allowedProviders": [
+                "Quarry Branch"
+              ],
+              "inputs": {
+                "siding": "N5",
+                "fleet": "grain"
+              }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "read",
+          "id": "second",
+          "provider": "Quarry Branch",
+          "requirement": "space",
+          "allowedProviders": [
+            "Quarry Branch"
+          ],
+          "inputs": {
+            "siding": "S8",
+            "fleet": "timber"
+          },
+          "reply": {
+            "body": {
+              "free": 325
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "infra-33",
+      "variantOf": "infra-32",
+      "mechanism": "permission-withdrawal",
+      "varies": "Membership of the operator in the second allowlist",
+      "tests": {
+        "start": "desk",
+        "read": "second"
+      },
+      "change": {
+        "op": "remove",
+        "at": [
+          "steps",
+          0,
+          "allowedProviders",
+          0
+        ]
+      }
+    },
+    {
+      "id": "infra-34",
+      "variantOf": "infra-32",
+      "mechanism": "stale-reply",
+      "varies": "The revision carried on the second report",
+      "tests": {
+        "start": "desk",
+        "read": "second"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "steps",
+          0,
+          "reply",
+          "revision"
+        ],
+        "value": "v6"
+      }
+    },
+    {
+      "id": "infra-35",
+      "variantOf": "infra-32",
+      "mechanism": "stale-reply",
+      "varies": "Presence of the revision on the second report",
+      "tests": {
+        "start": "desk",
+        "read": "second"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "steps",
+          0,
+          "reply",
+          "revision"
+        ],
+        "value": null
+      }
+    },
+    {
+      "id": "infra-36",
+      "shows": "A station adds covered racks to its capacity report between two enquiries from the same session.",
+      "publications": [
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Capital Rail",
+              "version": "jan"
+            },
+            "paths": {
+              "/facilities/{hub}/racks": {
+                "get": {
+                  "operationId": "racks",
+                  "summary": "Bicycle parking",
+                  "x-identity": {
+                    "id": "racks",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "hub",
+                      "in": "path",
+                      "description": "Interchange",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "hub",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "open": {
+                                "type": "number",
+                                "title": "Outdoor parking",
+                                "description": "Unit: spaces",
+                                "x-scope": "Public",
+                                "x-identity": {
+                                  "id": "open",
+                                  "version": "1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "open": 14
+          }
+        },
+        {
+          "document": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Capital Rail",
+              "version": "feb"
+            },
+            "paths": {
+              "/facilities/{hub}/racks": {
+                "get": {
+                  "operationId": "racks",
+                  "summary": "Bicycle parking",
+                  "x-identity": {
+                    "id": "racks",
+                    "version": "1"
+                  },
+                  "parameters": [
+                    {
+                      "name": "hub",
+                      "in": "path",
+                      "description": "Interchange",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      },
+                      "x-identity": {
+                        "id": "hub",
+                        "version": "1"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Rail operations report",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "open": {
+                                "type": "number",
+                                "title": "Outdoor parking",
+                                "description": "Unit: spaces",
+                                "x-scope": "Public",
+                                "x-identity": {
+                                  "id": "open",
+                                  "version": "1"
+                                }
+                              },
+                              "roof": {
+                                "type": "number",
+                                "title": "Sheltered parking",
+                                "description": "Unit: spaces",
+                                "x-scope": "Public",
+                                "x-identity": {
+                                  "id": "roof",
+                                  "version": "1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reply": {
+            "open": 15,
+            "roof": 62
+          }
+        }
+      ],
+      "requirements": {
+        "open": {
+          "operation": "Bicycle parking",
+          "inputs": {
+            "hub": {
+              "label": "Interchange",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "outside",
+              "label": "Outdoor parking",
+              "scope": "Public",
+              "type": "number",
+              "unit": "spaces"
+            }
+          ]
+        },
+        "roof": {
+          "operation": "Bicycle parking",
+          "inputs": {
+            "hub": {
+              "label": "Interchange",
+              "type": "string"
+            }
+          },
+          "mediaType": "application/json",
+          "outputs": [
+            {
+              "name": "covered",
+              "label": "Sheltered parking",
+              "scope": "Public",
+              "type": "number",
+              "unit": "spaces"
+            }
+          ]
+        }
+      },
+      "starts": [
+        {
+          "name": "commuter",
+          "steps": [
+            {
+              "act": "publish",
+              "provider": "Capital Rail",
+              "revision": "jan"
+            },
+            {
+              "act": "read",
+              "id": "initial",
+              "provider": "Capital Rail",
+              "requirement": "open",
+              "allowedProviders": [
+                "Capital Rail"
+              ],
+              "inputs": {
+                "hub": "C7"
+              }
+            },
+            {
+              "act": "read",
+              "id": "enquiry",
+              "provider": "Capital Rail",
+              "requirement": "roof",
+              "allowedProviders": [
+                "Capital Rail"
+              ],
+              "inputs": {
+                "hub": "D2"
+              },
+              "reply": {
+                "body": {
+                  "open": 19
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "act": "publish",
+          "provider": "Capital Rail",
+          "revision": "feb"
+        },
+        {
+          "act": "read",
+          "id": "retry",
+          "provider": "Capital Rail",
+          "requirement": "roof",
+          "allowedProviders": [
+            "Capital Rail"
+          ],
+          "inputs": {
+            "hub": "D2"
+          },
+          "reply": {
+            "body": {
+              "open": 23,
+              "roof": 56
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "infra-37",
+      "variantOf": "infra-36",
+      "mechanism": "changed-input",
+      "varies": "The interchange value supplied to the second sheltered parking enquiry",
+      "tests": {
+        "start": "commuter",
+        "read": "retry"
+      },
+      "change": {
+        "op": "set",
+        "at": [
+          "steps",
+          1,
+          "inputs",
+          "hub"
+        ],
+        "value": "E6"
+      }
+    }
+  ]
+}
