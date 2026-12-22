@@ -13,6 +13,7 @@ for (const entry of entries) {
     continue;
   }
   const path = entry.isDirectory() ? name + '/README.md' : name;
+  const link = entry.isDirectory() ? name + '/' : name;
   const content = readFileSync(root + '/' + path, 'utf8');
   const date = content.match(/^created: (\d{4}-\d\d-\d\d)$/m)?.[1];
   const title = content.match(/^# (.+)$/m)?.[1];
@@ -23,7 +24,7 @@ for (const entry of entries) {
   const label = title.replace(/[\\[\]|]/g, '\\$&');
   rows.push({
     path,
-    row: '| ' + date + ' | [' + label + '](' + path + ') | ' + question.replaceAll('|', '\\|')
+    row: '| ' + date + ' | [' + label + '](' + link + ') | ' + question.replaceAll('|', '\\|')
       + ' |',
   });
 }
