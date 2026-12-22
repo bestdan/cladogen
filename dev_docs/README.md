@@ -3,10 +3,11 @@
 Follow the agent-guidance layout in `dev_docs_layout.md`. Start with [project direction](direction.md) for the target behavior and open questions. The [migration inventory](migration.md)
 maps the reusable code to its sources and describes current regression coverage.
 
-| Directory                                     | Contents                                                      |
-| --------------------------------------------- | ------------------------------------------------------------- |
-| [research](research/README.md)                | Dated evidence and the [research index](research/INDEX.md)    |
-| [research/experiments](research/experiments/) | Synthetic inputs shared by the tests and the optional example |
+| Directory                                     | Contents                                                                                 |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [designs](designs/README.md)                  | Proposed changes, such as [read failure codes](designs/2026-12-22-read-failure-codes.md) |
+| [research](research/README.md)                | Dated evidence and the [research index](research/INDEX.md)                               |
+| [research/experiments](research/experiments/) | Synthetic inputs shared by the tests and the optional example                            |
 
 The [transfer audit](research/2026-12-22-transfer-audit.md) explains the failed weather transfer,
 why model comparisons were skipped and what a new evaluation would need to establish.

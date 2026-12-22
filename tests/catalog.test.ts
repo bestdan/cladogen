@@ -2,6 +2,7 @@ import { expect, it } from '@jest/globals';
 import { requirement } from '../dev_docs/research/experiments/weather/client/requirement';
 import { interpretive } from '../dev_docs/research/experiments/weather/publications';
 import { type Alias, catalog, offline, propose, session, symbolic, validate } from '../src';
+import { refusal } from './failure';
 import { interpretiveKey, responses } from './keys';
 
 const gauge: Alias = {
@@ -20,7 +21,9 @@ const lookup = catalog(interpretive, [gauge]);
 it('projects a symbolic query and validates the returned evidence independently', () => {
   expect(query).not.toHaveProperty('allowedProviders');
   for (const input of Object.values(query.inputs)) expect(input).not.toHaveProperty('value');
-  expect(() => propose(requirement, interpretive, new Map())).toThrow('unresolved output');
+  expect(() => propose(requirement, interpretive, new Map())).toThrow(
+    refusal('no_match', 'output'),
+  );
   const answer = lookup(query)!;
   const checked = validate(requirement, interpretive, new Map(), answer.binding, answer.facts);
   expect(checked.usedCatalog).toBe(true);
@@ -34,21 +37,23 @@ it('projects a symbolic query and validates the returned evidence independently'
       answer.binding,
       answer.facts,
     )
-  ).toThrow('unauthorized provider');
+  ).toThrow(refusal('permission_denied'));
 });
 
-it.each([
-  { revision: 'r1' },
-  { provider: 'A' },
-  { operationId: 'other' },
-  { version: '2' },
-  { scope: 'Forecast' },
-  { id: 'unknown' },
-])('rejects mismatched alias metadata %j', change => {
+it.each(
+  [
+    [{ revision: 'r1' }, 'stale_binding'],
+    [{ provider: 'A' }, 'invalid_proposal'],
+    [{ operationId: 'other' }, 'no_match'],
+    [{ version: '2' }, 'no_match'],
+    [{ scope: 'Forecast' }, 'no_match'],
+    [{ id: 'unknown' }, 'no_match'],
+  ] as const,
+)('rejects mismatched alias metadata %j', (change, code) => {
   const facts = [{ ...gauge, ...change }];
   expect(catalog(interpretive, facts)(query)).toBeNull();
   expect(() => validate(requirement, interpretive, new Map(), lookup(query)!.binding, facts))
-    .toThrow();
+    .toThrow(refusal(code));
 });
 
 it('counts UTF-8 bytes and reuses only the binding for repeated reads', () => {
@@ -87,6 +92,13 @@ it('resolves renamed operations and inputs only with matching catalog facts', ()
   get.parameters[0].description = 'Interval end';
   expect(catalog(doc, facts)(query)).toBeNull();
   expect(() => validate(requirement, doc, new Map(), answer.binding, answer.facts)).toThrow(
-    'invalid inputs',
+    refusal('incompatible_definition', 'station'),
   );
+});
+
+it('separates a miss from a fault while searching', () => {
+  expect(catalog(interpretive, [])(query)).toBeNull();
+  const { paths: _, ...malformed } = interpretive;
+  const broken = catalog(malformed as typeof interpretive, [gauge]);
+  expect(() => broken(query)).toThrow(TypeError);
 });

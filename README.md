@@ -62,3 +62,33 @@ The synchronous API accepts typed plain JSON in a narrow OpenAPI subset. It supp
 path and query parameters, JSON object paths and finite numbers or null. Callers supply trusted
 contracts and adapters. Cladogen does not authenticate publishers or parse arbitrary OpenAPI.
 See the [migration inventory](dev_docs/migration.md) for evidence and limits.
+
+## When a read fails
+
+A refusal throws a `ReadError`. Branch on `code`, which is stable. Messages are for people and can
+change. `stage` says where the read stopped, `target` names the affected operation, input role or
+output, `dispatched` says whether a request was attempted, and `action` describes the remedy.
+
+| `code`                    | What the host does                                                               |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| `permission_denied`       | Obtain explicit authorization for the provider                                   |
+| `invalid_request`         | Correct the caller's requirement                                                 |
+| `invalid_publication`     | Report the contract to its publisher                                             |
+| `no_match`                | Supply missing evidence, such as an accepted label                               |
+| `ambiguous_match`         | Supply evidence that selects one candidate                                       |
+| `incompatible_definition` | Require a definition with a compatible scope, unit, format and meaning version   |
+| `invalid_proposal`        | Discard the binding and correct whatever proposed it                             |
+| `stale_binding`           | Rebuild the binding, and any catalog facts, against the current revision         |
+| `stale_reply`             | Read again if the value is still wanted. The contract has already been refreshed |
+| `invalid_reply`           | Show no value and investigate the provider's response                            |
+| `provider_failed`         | Apply the host's own retry policy. `cause` holds the provider's error            |
+
+- A failure at stage `refresh` means a reply drifted and rediscovery then failed. The next read
+  discovers again.
+- Public fields contain only fixed text and names the caller chose. They omit input values, replies
+  and publication prose. `cause` is the provider's own error and can contain any of them, so redact
+  it before logging.
+- Any other exception is a fault in the library, a custom proposer or a malformed contract. It
+  propagates unchanged and has no `dispatched` field. Compare `counts.dispatches` before and after
+  the read to learn whether a request was attempted.
+- `catalog` returns null when it has no usable evidence. That authorizes nothing.

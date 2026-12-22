@@ -10,6 +10,7 @@ import {
   revised,
 } from '../dev_docs/research/experiments/weather/publications';
 import type { Publication } from '../src/contract';
+import { refusal } from './failure';
 import { ordinaryKey, originalKey, responses, revisedKey } from './keys';
 
 function start(
@@ -66,10 +67,12 @@ it('blocks setup for swapped shipped roles before dispatch or an invalid result 
   const send = jest.fn(() => ({}));
   const inputs = { ...binding.inputs, start: binding.inputs.end, end: binding.inputs.start };
   expect(() => install(requirement, original, { ...binding, inputs }, send)).toThrow(
-    'invalid inputs',
+    refusal('invalid_proposal', 'start'),
   );
   expect(send).not.toHaveBeenCalled();
-  expect(() => install(requirement, original, binding, send)).toThrow('missing output');
+  expect(() => install(requirement, original, binding, send)).toThrow(
+    refusal('invalid_reply', 'missing output'),
+  );
 });
 
 it('A v1 → A v2 repairs every element by ID even when all labels change', () => {
@@ -100,14 +103,16 @@ it('ignores B’s different meaning version for the ID shared with A station', (
 it('keeps the installed A prior after a successful switch and a failed repair', () => {
   const client = start();
   check(client, ordinary, 'label', ordinaryKey, responses.ordinary);
-  expect(() => client.match(incompatible)).toThrow('incompatible meaning version');
+  expect(() => client.match(incompatible)).toThrow(
+    refusal('incompatible_definition', 'meaning version'),
+  );
   check(client, revised, 'id', revisedKey, responses.revised);
   check(client, ordinary, 'label', ordinaryKey, responses.ordinary);
 });
 
 it('refuses B at match time when the caller permits only A', () => {
   const client = start(original, binding, { ...requirement, allowedProviders: ['A'] });
-  expect(() => client.match(ordinary)).toThrow('unauthorized provider');
+  expect(() => client.match(ordinary)).toThrow(refusal('permission_denied'));
 });
 
 it('rechecks permission before sending an unchanged binding after B is revoked', () => {
@@ -116,7 +121,7 @@ it('rechecks permission before sending an unchanged binding after B is revoked',
   expect(result.binding.provider).toBe('B');
   caller.allowedProviders = ['A'];
   const send = jest.fn();
-  expect(() => result.execute(result.binding, send)).toThrow('unauthorized provider');
+  expect(() => result.execute(result.binding, send)).toThrow(refusal('permission_denied'));
   expect(send).not.toHaveBeenCalled();
 });
 
@@ -125,18 +130,18 @@ it('refuses a cross-provider start/end ID collision without a matching label', (
   const end = copy.paths['/totals/{sensor}'].get.parameters[2];
   end['x-identity']!.id = 'a13';
   end.description = 'Unknown';
-  expect(() => start().match(copy)).toThrow('unresolved input');
+  expect(() => start().match(copy)).toThrow(refusal('no_match', 'end'));
 });
 
 it.each(
   [
-    ['changed meaning', incompatible, 'incompatible meaning version'],
-    ['forecast', forecast, 'incompatible scope'],
-    ['unrecognized paraphrase', interpretive, 'unresolved output'],
+    ['changed meaning', incompatible, 'incompatible_definition', 'meaning version'],
+    ['forecast', forecast, 'incompatible_definition', 'scope'],
+    ['unrecognized paraphrase', interpretive, 'no_match', 'output'],
   ] as const,
-)('refuses %s before execution', (_, doc, reason) => {
+)('refuses %s before execution', (_, doc, code, fragment) => {
   const client = start();
-  expect(() => client.match(doc)).toThrow(reason);
+  expect(() => client.match(doc)).toThrow(refusal(code, fragment));
 });
 
 it.each(['operation', 'start', 'end', 'station', 'output'])(
@@ -152,7 +157,9 @@ it.each(['operation', 'start', 'end', 'station', 'output'])(
       ? parent.properties.rain
       : get.parameters.find(p => p.name === binding.inputs[role].name)!;
     element['x-identity']!.version = '2';
-    expect(() => start().match(copy)).toThrow('incompatible meaning version');
+    expect(() => start().match(copy)).toThrow(
+      refusal('incompatible_definition', 'meaning version'),
+    );
   },
 );
 
@@ -166,26 +173,26 @@ it('rejects ambiguous labels, incompatible units and an unauthorized GET', () =>
   }
   const total = parent.properties.total;
   parent.properties.extra = { ...total, 'x-identity': { id: 'other', version: '1' } };
-  expect(() => client.match(copy)).toThrow('ambiguous');
+  expect(() => client.match(copy)).toThrow(refusal('ambiguous_match'));
   delete parent.properties.extra;
   total.description = 'Unit: cm';
-  expect(() => client.match(copy)).toThrow('representation');
+  expect(() => client.match(copy)).toThrow(refusal('incompatible_definition', 'representation'));
   total.description = 'Unit: mm';
   get.summary = 'Unrequested service';
-  expect(() => client.match(copy)).toThrow('unauthorized operation');
+  expect(() => client.match(copy)).toThrow(refusal('no_match', 'operation'));
 });
 
 it.each(
   [
-    [{ provider: 'unlisted' }, 'unauthorized provider'],
-    [{ provider: 'A' }, 'unauthorized provider'],
-    [{ operationId: 'otherRead' }, 'unauthorized operation'],
+    [{ provider: 'unlisted' }, 'provider'],
+    [{ provider: 'A' }, 'provider'],
+    [{ operationId: 'otherRead' }, 'operation'],
   ] as const,
-)('executor rejects forged %j with zero transport calls', (patch, reason) => {
+)('executor rejects forged %j with zero transport calls', (patch, fragment) => {
   const result = start().match(ordinary);
   const send = jest.fn();
   Object.assign(result.binding, patch);
-  expect(() => result.execute(result.binding, send)).toThrow(reason);
+  expect(() => result.execute(result.binding, send)).toThrow(refusal('invalid_proposal', fragment));
   expect(send).not.toHaveBeenCalled();
 });
 

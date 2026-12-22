@@ -1,5 +1,6 @@
 import type { Binding, Publication } from './contract';
 import { validate } from './engine';
+import { ReadError } from './errors';
 import type { Prior, Requirement } from './evidence';
 import { propose } from './propose';
 
@@ -39,7 +40,7 @@ export function offline(current: () => Publication, execute: (request: Request) 
     },
     dispatch(request: Request) {
       const { title, version: revision } = current().info;
-      if (request.provider !== title) throw new Error('unauthorized provider');
+      if (request.provider !== title) throw new Error('unexpected provider identity');
       if (revision !== request.expectedRevision) return { revision };
       executions++;
       return { revision, body: execute(request) };
@@ -70,20 +71,32 @@ export function session(proposer = propose) {
     dispatches: 0,
   };
 
-  function discover(name: string, source: Provider) {
-    const doc = copyJson(source.discover());
+  function discover(name: string, source: Provider, stage: 'discover' | 'refresh') {
+    let doc: Publication;
+    try {
+      doc = copyJson(source.discover() ?? null);
+    } catch (cause) {
+      throw new ReadError('provider_failed', stage, 'discovery failed', { cause });
+    }
     counts.discoveries++;
     counts.discoveryBytes += utf8Length(JSON.stringify(doc));
-    if (doc.info.title !== name || !doc.info.version) throw new Error('invalid discovery');
+    if (doc?.info?.title !== name || !doc.info.version) {
+      throw new ReadError('invalid_publication', stage, 'invalid publication identity');
+    }
     return doc;
   }
 
-  function refresh(name: string, state: State, source: Provider) {
+  function refresh(
+    name: string,
+    state: State,
+    source: Provider,
+    stage: 'discover' | 'refresh',
+  ) {
     const entries = state.entries;
     // A failed discovery must leave the old document unusable. Keep its
     // entries quarantined until a later discovery can revalidate them.
     state.doc = undefined;
-    const doc = discover(name, source);
+    const doc = discover(name, source, stage);
     state.doc = doc;
     state.rejected.clear();
     state.entries = new Map();
@@ -93,15 +106,22 @@ export function session(proposer = propose) {
       try {
         const checked = validate(entry.caller, doc, state.prior, binding);
         state.entries.set(key, { ...entry, binding, meanings: checked.identities });
-      } catch {
-        counts.evictions++;
+      } catch (error) {
+        if (error instanceof ReadError) counts.evictions++;
+        // An unexpected fault says nothing about this entry's meaning, and must
+        // not block unrelated reads. If the revision changed, the entry's old one
+        // forces a new proposal. If not, validation before dispatch still applies.
+        // Either way a read that needs the faulty part meets the fault itself.
+        else state.entries.set(key, entry);
       }
     }
     return doc;
   }
 
   function read(name: string, source: Provider, caller: Requirement) {
-    if (!caller.allowedProviders.includes(name)) throw new Error('unauthorized provider');
+    if (!caller.allowedProviders.includes(name)) {
+      throw new ReadError('permission_denied', 'request', 'unauthorized provider');
+    }
     const c = copyJson(caller);
     let state = providers.get(name);
     if (!state) {
@@ -111,7 +131,9 @@ export function session(proposer = propose) {
     const lookup = JSON.stringify(c);
     // A rejected requirement may never reach dispatch to learn about drift.
     // Only a later attempt for this requirement forces another discovery.
-    const doc = state.doc && !state.rejected.has(lookup) ? state.doc : refresh(name, state, source);
+    const doc = state.doc && !state.rejected.has(lookup)
+      ? state.doc
+      : refresh(name, state, source, 'discover');
     const { prior, entries } = state;
     const parts: [string, Entry][] = [];
     let checked: ReturnType<typeof validate>;
@@ -124,7 +146,7 @@ export function session(proposer = propose) {
         counts.lookups++;
         let entry = entries.get(key);
         if (
-          entry
+          entry && entry.binding.revision === doc.info.version
           && [...entry.meanings].every(([id, m]) =>
             !prior.has(id) || prior.get(id)?.version === m.version
           )
@@ -146,30 +168,41 @@ export function session(proposer = propose) {
         }
         parts.push([key, entry]);
       }
-      if (!parts.length) throw new Error('missing selection');
+      if (!parts.length) {
+        throw new ReadError('invalid_request', 'validate', 'missing selection');
+      }
       const first = parts[0][1].binding;
       const binding: Binding = {
         ...first,
         outputs: [first.outputs[0], ...parts.slice(1).map(([, e]) => e.binding.outputs[0])],
       };
-      if (!caller.allowedProviders.includes(name)) throw new Error('unauthorized provider');
+      if (!caller.allowedProviders.includes(name)) {
+        throw new ReadError('permission_denied', 'validate', 'unauthorized provider');
+      }
       if (JSON.stringify(caller) !== JSON.stringify(c)) {
-        throw new Error('caller changed during proposal');
+        throw new ReadError('invalid_request', 'validate', 'caller changed during proposal');
       }
       checked = validate(caller, doc, prior, binding);
     } catch (error) {
+      // An unexpected fault counts too. A malformed publication would otherwise
+      // be reused forever, because this requirement never reaches dispatch.
       state.rejected.add(lookup);
       throw error;
     }
     counts.dispatches++;
-    const reply = source.dispatch({
-      ...checked.request,
-      provider: name,
-      expectedRevision: doc.info.version,
-    });
-    if (reply.revision !== doc.info.version) {
-      refresh(name, state, source);
-      throw new Error('stale revision');
+    let reply: ReturnType<Provider['dispatch']>;
+    try {
+      reply = source.dispatch({
+        ...checked.request,
+        provider: name,
+        expectedRevision: doc.info.version,
+      });
+    } catch (cause) {
+      throw new ReadError('provider_failed', 'dispatch', 'dispatch failed', { cause });
+    }
+    if (reply?.revision !== doc.info.version) {
+      refresh(name, state, source, 'refresh');
+      throw new ReadError('stale_reply', 'dispatch', 'stale revision');
     }
     const values = checked.decode(reply.body);
     for (const [id, meaning] of checked.identities) prior.set(id, meaning);

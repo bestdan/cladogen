@@ -8,6 +8,7 @@ import { validate } from '../src/engine';
 import type { Requirement } from '../src/evidence';
 import { propose } from '../src/propose';
 import { offline, session } from '../src/session';
+import { refusal } from './failure';
 import { originalKey, responses } from './keys';
 
 const route = '/stations/{code}/rain';
@@ -59,7 +60,7 @@ it('withholds a result when the contract changes after discovery, then retries s
     return propose(...args);
   });
   const provider = offline(() => current, () => responses.original);
-  expect(() => client.read('A', provider, requirement)).toThrow('stale');
+  expect(() => client.read('A', provider, requirement)).toThrow(refusal('stale_reply'));
   expect(client.counts).toMatchObject({ discoveries: 2, dispatches: 1 });
   expect(provider.executions).toBe(0);
   expect(client.read('A', provider, requirement)).toEqual({ amount: 13 });
@@ -78,7 +79,9 @@ it.each([undefined, 'unexpected'])(
         return body();
       },
     }));
-    expect(() => client.read('A', { ...source, dispatch }, requirement)).toThrow('stale');
+    expect(() => client.read('A', { ...source, dispatch }, requirement)).toThrow(
+      refusal('stale_reply'),
+    );
     expect(body).not.toHaveBeenCalled();
     expect(dispatch).toHaveBeenCalledTimes(1);
     expect(client.counts).toMatchObject({ discoveries: 2, dispatches: 2, revalidations: 1 });
@@ -98,14 +101,14 @@ it('isolates policy and context, copies current inputs and checks revocation on 
   caller.inputs.station.value = 'S17';
   read();
   caller.allowedProviders = ['B'];
-  expect(read).toThrow('unauthorized provider');
+  expect(read).toThrow(refusal('permission_denied'));
   expect(client.counts).toMatchObject({ hits: 1, proposals: 3, dispatches: 4 });
   caller.allowedProviders = ['A'];
   caller.outputs[0].scope = 'Forecast';
-  expect(read).toThrow();
+  expect(read).toThrow(refusal('incompatible_definition', 'scope'));
   caller.outputs[0].scope = 'Observed';
   caller.mediaType = 'text/plain';
-  expect(read).toThrow('representation');
+  expect(read).toThrow(refusal('invalid_request', 'representation'));
   expect(execute).toHaveBeenCalledTimes(4);
 });
 
@@ -124,7 +127,7 @@ it('uses B’s own prior after a switch, retaining A even when B moves its outpu
   if (parent.type !== 'object') throw Error('fixture');
   parent.properties['new-total'] = parent.properties.total;
   delete parent.properties.total;
-  expect(other).toThrow('stale');
+  expect(other).toThrow(refusal('stale_reply'));
   expect(other()).toEqual({ amount: 49 });
   expect(read()).toEqual({ amount: 13 });
   expect(client.counts).toMatchObject({
@@ -173,7 +176,7 @@ it('repairs only the moved selection and keeps the other operation and scoped si
   doc.info.version = '2';
   observed.properties['rain-mm'] = rain;
   delete observed.properties.rain;
-  expect(read).toThrow('stale');
+  expect(read).toThrow(refusal('stale_reply'));
   expect(source.executions).toBe(2);
   expect(client.counts).toMatchObject({ revalidations: 3, evictions: 1, dispatches: 3 });
   expect(read()).toEqual({ amount: 3, next: 2 });
@@ -184,13 +187,13 @@ it('repairs only the moved selection and keeps the other operation and scoped si
   get.summary = 'New prose';
   rain.title = 'New prose';
   observed.properties.extra = { ...rain, 'x-identity': { id: 'extra', version: '1' } };
-  expect(read).toThrow('stale');
+  expect(read).toThrow(refusal('stale_reply'));
   expect(read()).toEqual({ amount: 3, next: 2 });
   expect(generate).toHaveBeenCalledTimes(1);
   expect(client.counts).toMatchObject({ revalidations: 6, evictions: 1 });
 });
 
-const forgeries: Record<string, (b: Binding) => void> = {
+const forgeries: Record<string, (b: Binding) => unknown> = {
   operation: b => {
     b.operationId = 'archive';
   },
@@ -221,6 +224,9 @@ const forgeries: Record<string, (b: Binding) => void> = {
   extra: b => {
     b.inputs.extra = b.inputs.end;
   },
+  'null input': b => Reflect.set(b.inputs, 'start', null),
+  'missing inputs': b => Reflect.set(b, 'inputs', undefined),
+  'null output': b => Reflect.set(b.outputs, 0, null),
 };
 it.each(Object.keys(forgeries))('refuses injected %s forgery before dispatch', name => {
   const { source, doc, get } = fixture();
@@ -237,7 +243,9 @@ it.each(Object.keys(forgeries))('refuses injected %s forgery before dispatch', n
     forgeries[name](b);
     return b;
   });
-  expect(() => client.read('A', source, requirement)).toThrow();
+  expect(() => client.read('A', source, requirement)).toThrow(
+    refusal(name === 'revision' ? 'stale_binding' : 'invalid_proposal'),
+  );
   expect(client.counts.dispatches).toBe(0);
   expect(source.executions).toBe(0);
 });
@@ -255,13 +263,23 @@ it.each(['missing', 'unseen'])('allows normalized labels and caller aliases with
   caller.inputs.station.aliases = ['sensor'];
   rain.title = ' Gauge   CATCH ';
   caller.outputs[0].aliases = ['gauge catch'];
-  expect(read).toThrow('stale');
+  expect(read).toThrow(refusal('stale_reply'));
   expect(read()).toEqual({ amount: 13 });
 });
 
-it.each(['alias', 'ambiguous', 'role', 'unit', 'type', 'scope', 'format'])(
+it.each(
+  [
+    ['alias', 'no_match'],
+    ['ambiguous', 'ambiguous_match'],
+    ['role', 'no_match'],
+    ['unit', 'incompatible_definition'],
+    ['type', 'invalid_request'],
+    ['scope', 'incompatible_definition'],
+    ['format', 'incompatible_definition'],
+  ] as const,
+)(
   'blocks fallback for %s',
-  problem => {
+  (problem, code) => {
     const { read, observed, rain, get, caller, client } = fixture();
     delete rain['x-identity'];
     if (problem === 'alias') rain.title = 'Gauge catch';
@@ -271,7 +289,7 @@ it.each(['alias', 'ambiguous', 'role', 'unit', 'type', 'scope', 'format'])(
     if (problem === 'type') caller.outputs[0].type = 'string';
     if (problem === 'scope') rain['x-scope'] = 'Forecast';
     if (problem === 'format') delete get.parameters[1].schema.format;
-    expect(read).toThrow();
+    expect(read).toThrow(refusal(code));
     expect(client.counts.dispatches).toBe(0);
   },
 );
@@ -284,27 +302,29 @@ it.each(['role', 'version'])('evicts a known %s conflict despite an exact label'
     delete get.parameters[1]['x-identity'];
     get.parameters[2]['x-identity'] = { id: 'a12', version: '1' };
   } else rain['x-identity']!.version = '2';
-  expect(read).toThrow('stale');
-  expect(read).toThrow();
+  expect(read).toThrow(refusal('stale_reply'));
+  expect(read).toThrow(
+    refusal(problem === 'role' ? 'invalid_publication' : 'incompatible_definition'),
+  );
   expect(client.counts).toMatchObject({ evictions: 1, dispatches: 2 });
 });
 
 it('rejects a plausible first proposal when another compatible label exists', () => {
   const { read, observed, rain, client } = fixture();
   observed.properties.other = { ...rain, 'x-identity': { id: 'other', version: '1' } };
-  expect(read).toThrow('ambiguous');
+  expect(read).toThrow(refusal('ambiguous_match'));
   expect(client.counts).toMatchObject({ proposals: 1, dispatches: 0 });
 });
 
 it('keeps an inherited result and prototype segments out of decoding', () => {
   const { read, execute, observed, rain, doc, client } = fixture();
   execute.mockReturnValueOnce({ observed: Object.create({ rain: 8 }) });
-  expect(read).toThrow('missing output');
+  expect(read).toThrow(refusal('invalid_reply', 'missing output'));
   doc.info.version = 'v2';
   Object.defineProperty(observed.properties, 'constructor', { value: rain, enumerable: true });
   delete observed.properties.rain;
-  expect(read).toThrow('stale');
-  expect(read).toThrow('invalid output');
+  expect(read).toThrow(refusal('stale_reply'));
+  expect(read).toThrow(refusal('invalid_publication', 'unsafe output path'));
   expect(client.counts.dispatches).toBe(2);
 });
 
@@ -314,8 +334,8 @@ it('refuses swapped known IDs even if both interval labels still match', () => {
   doc.info.version = '2';
   const [, start, end] = get.parameters;
   [start['x-identity'], end['x-identity']] = [end['x-identity'], start['x-identity']];
-  expect(read).toThrow('stale');
-  expect(read).toThrow('conflicting input identity');
+  expect(read).toThrow(refusal('stale_reply'));
+  expect(read).toThrow(refusal('invalid_publication', 'conflicting input identity'));
   expect(source.executions).toBe(1);
 });
 
@@ -326,7 +346,9 @@ it('isolates proposal data and refuses an input change during generation', () =>
     caller.inputs.end.value = 'changed';
     return propose(copy, doc, prior);
   });
-  expect(() => client.read('A', source, caller)).toThrow('caller changed');
+  expect(() => client.read('A', source, caller)).toThrow(
+    refusal('invalid_request', 'caller changed'),
+  );
   expect(caller.inputs.station.value).toBe('S17');
   expect(client.counts.dispatches).toBe(0);
 });
@@ -338,11 +360,19 @@ it('keeps version evidence through a discovery outage without dispatching stale 
   read();
   doc.info.version = '2';
   rain['x-identity']!.version = '2';
+  const outage = Error('outage');
   discover.mockImplementationOnce(() => {
-    throw Error('outage');
+    throw outage;
   });
-  expect(read).toThrow('outage');
-  expect(read).toThrow('meaning version');
+  expect(read).toThrow(
+    expect.objectContaining({
+      code: 'provider_failed',
+      stage: 'refresh',
+      dispatched: true,
+      cause: outage,
+    }),
+  );
+  expect(read).toThrow(refusal('incompatible_definition', 'meaning version'));
   expect(discover).toHaveBeenCalledTimes(3);
   expect(client.counts).toMatchObject({ dispatches: 2, evictions: 1 });
   expect(source.executions).toBe(1);
@@ -368,8 +398,8 @@ it('rediscovers on a later rejected lookup while unrelated reads keep their entr
   next();
   doc.info.version = '2';
   rain['x-identity']!.version = '2';
-  expect(read).toThrow('stale');
-  expect(read).toThrow('meaning version');
+  expect(read).toThrow(refusal('stale_reply'));
+  expect(read).toThrow(refusal('incompatible_definition', 'meaning version'));
   expect(client.counts.dispatches).toBe(3);
   expect(next()).toEqual({ amount: 5 });
   expect(client.counts).toMatchObject({ discoveries: 2, hits: 2, evictions: 1 });
@@ -397,8 +427,8 @@ it.each(['operation', 'output'])(
       observed.properties.snow = { ...rain, 'x-identity': { id: 'other', version: '1' } };
     }
     expect(() => client.read('A', offline(() => doc, () => responses.original), requirement))
-      .toThrow('stale');
-    expect(read).toThrow('conflicting ' + kind);
+      .toThrow(refusal('stale_reply'));
+    expect(read).toThrow(refusal('invalid_publication', 'conflicting ' + kind));
     expect(client.counts.dispatches).toBe(2);
   },
 );
@@ -408,7 +438,7 @@ it('keeps stable meaning when a result is renamed and provider wording changes',
   read();
   doc.info.version = '2';
   rain.title = 'New prose';
-  expect(read).toThrow('stale');
+  expect(read).toThrow(refusal('stale_reply'));
   caller.outputs[0].name = 'daily';
   expect(read()).toEqual({ daily: 13 });
 });
@@ -432,7 +462,7 @@ it.each(['operation', 'input', 'output'])(
     }
     read();
     aliases.length = 0;
-    expect(read).toThrow();
+    expect(read).toThrow(refusal('no_match'));
     expect(client.counts.dispatches).toBe(1);
     doc.info.version = '2';
     get.summary = requirement.operation;
@@ -441,7 +471,7 @@ it.each(['operation', 'input', 'output'])(
     expect(read()).toEqual({ amount: 13 });
     doc.info.version = '3';
     get.summary = get.parameters[0].description = rain.title = 'New prose';
-    expect(read).toThrow('stale');
+    expect(read).toThrow(refusal('stale_reply'));
     expect(read()).toEqual({ amount: 13 });
   },
 );
@@ -452,25 +482,25 @@ it('keeps the alias history for conflict checks after withdrawal', () => {
   rain.title = 'Gauge catch';
   read();
   delete caller.outputs[0].aliases;
-  expect(read).toThrow();
+  expect(read).toThrow(refusal('no_match', 'output'));
   doc.info.version = '2';
   rain.title = 'Precipitation amount';
   rain['x-identity']!.version = '2';
-  expect(read).toThrow('meaning version');
+  expect(read).toThrow(refusal('incompatible_definition', 'meaning version'));
   expect(client.counts.dispatches).toBe(1);
 });
 
 it.each(['', '.', '..'])('refuses unsafe station segment %j', value => {
   const { read, caller, client } = fixture();
   caller.inputs.station.value = value;
-  expect(read).toThrow('invalid inputs');
+  expect(read).toThrow(refusal('invalid_request', 'station'));
   expect(client.counts.dispatches).toBe(0);
 });
 
 it.each(['__proto__', 'prototype', 'constructor'])('refuses unsafe own property %s', name => {
   const { read, rain, observed, client } = fixture();
   observed.properties = { [name]: rain };
-  expect(read).toThrow('invalid output');
+  expect(read).toThrow(refusal('invalid_publication', 'unsafe output path'));
   expect(client.counts.dispatches).toBe(0);
 });
 
@@ -486,44 +516,49 @@ it.each([false, true])(
     if (ambiguous) {
       observed.properties.extra = { ...rain, 'x-identity': { id: 'extra', version: '1' } };
     }
-    expect(read).toThrow('stale');
+    expect(read).toThrow(refusal('stale_reply'));
     read();
     doc.info.version = '3';
     rain.title = 'Reworded';
     delete observed.properties.extra;
-    expect(read).toThrow('stale');
+    expect(read).toThrow(refusal('stale_reply'));
     delete caller.outputs[0].aliases;
     if (ambiguous) {
-      expect(read).toThrow('unresolved output');
+      expect(read).toThrow(refusal('no_match', 'output'));
       expect(source.executions).toBe(2);
     } else expect(read()).toEqual({ amount: 13 });
   },
 );
 
-it.each([
-  ['role', 'conflicting output identity'],
-  ['version', 'incompatible meaning version'],
-  ['scope', 'duplicate identity'],
-])('rejects a repeated measurement with a conflicting %s before learning', (problem, reason) => {
-  const { observed, rain, caller, read, client } = fixture();
-  const next = { ...caller.outputs[0], name: 'next' };
-  if (problem !== 'scope') {
-    next.scope = 'Forecast';
-    if (problem === 'role') next.label = 'Other measure';
-    observed.properties.next = {
-      ...rain,
-      title: next.label,
-      'x-scope': next.scope,
-      'x-identity': { ...rain['x-identity']!, version: problem === 'version' ? '2' : '1' },
-    };
-  }
-  caller.outputs.push(next);
-  expect(read).toThrow(reason);
-  expect(client.counts.dispatches).toBe(0);
-  caller.outputs.pop();
-  expect(read()).toEqual({ amount: 13 });
-  expect(client.counts.hits).toBe(0);
-});
+it.each(
+  [
+    ['role', 'invalid_publication', 'conflicting output identity'],
+    ['version', 'invalid_publication', 'conflicting meaning versions'],
+    ['scope', 'invalid_request', 'requested twice'],
+  ] as const,
+)(
+  'rejects a repeated measurement with a conflicting %s before learning',
+  (problem, code, reason) => {
+    const { observed, rain, caller, read, client } = fixture();
+    const next = { ...caller.outputs[0], name: 'next' };
+    if (problem !== 'scope') {
+      next.scope = 'Forecast';
+      if (problem === 'role') next.label = 'Other measure';
+      observed.properties.next = {
+        ...rain,
+        title: next.label,
+        'x-scope': next.scope,
+        'x-identity': { ...rain['x-identity']!, version: problem === 'version' ? '2' : '1' },
+      };
+    }
+    caller.outputs.push(next);
+    expect(read).toThrow(refusal(code, reason));
+    expect(client.counts.dispatches).toBe(0);
+    caller.outputs.pop();
+    expect(read()).toEqual({ amount: 13 });
+    expect(client.counts.hits).toBe(0);
+  },
+);
 
 it.each([false, true])('merges evidence but checks current aliases, reversed=%s', reverse => {
   const { doc, observed, rain, caller, read, execute } = fixture();
@@ -542,10 +577,10 @@ it.each([false, true])('merges evidence but checks current aliases, reversed=%s'
   expect(read()).toEqual({ amount: 1, next: 2 });
   doc.info.version = 'v2';
   rain.title = next.title = 'Reworded';
-  expect(read).toThrow('stale revision');
+  expect(read).toThrow(refusal('stale_reply'));
   expect(read()).toEqual({ amount: 1, next: 2 });
   delete caller.outputs[0].aliases;
-  expect(read).toThrow('unresolved output');
+  expect(read).toThrow(refusal('no_match', 'output'));
   expect(execute).toHaveBeenCalledTimes(2);
 });
 
@@ -569,8 +604,8 @@ it('blocks label fallback after a learned ID moves and changes version', () => {
     'x-identity': { id: rain['x-identity']!.id, version: '2' },
   };
   rain['x-identity'] = { id: 'replacement', version: '1' };
-  expect(read).toThrow('stale revision');
-  expect(read).toThrow('incompatible meaning version');
+  expect(read).toThrow(refusal('stale_reply'));
+  expect(read).toThrow(refusal('incompatible_definition', 'meaning version'));
   expect(client.counts.dispatches).toBe(3);
   expect(source.executions).toBe(2);
   expect(readSibling()).toEqual({ other: 42 });
@@ -590,7 +625,7 @@ it('refuses a forecast description that contradicts the observed scope', () => {
   const { caller, get, read, source } = fixture();
   caller.contexts = { Forecast: ['Outlook'] };
   get.description = 'Outlook';
-  expect(read).toThrow('incompatible scope');
+  expect(read).toThrow(refusal('incompatible_definition', 'scope'));
   expect(source.executions).toBe(0);
 });
 
