@@ -2,14 +2,18 @@ import { expect, it, jest } from '@jest/globals';
 import { amount } from '../dev_docs/research/experiments/weather/builders';
 import { binding, original } from '../dev_docs/research/experiments/weather/client/installed';
 import { requirement } from '../dev_docs/research/experiments/weather/client/requirement';
-import { interpretive, ordinary } from '../dev_docs/research/experiments/weather/publications';
+import {
+  interpretive,
+  ordinary,
+  revised,
+} from '../dev_docs/research/experiments/weather/publications';
 import type { Binding } from '../src/contract';
 import { validate } from '../src/engine';
 import type { Requirement } from '../src/evidence';
 import { propose } from '../src/propose';
 import { offline, session } from '../src/session';
 import { refusal } from './failure';
-import { originalKey, responses } from './keys';
+import { originalKey, responses, revisedKey } from './keys';
 
 const route = '/stations/{code}/rain';
 function fixture() {
@@ -102,7 +106,7 @@ it('isolates policy and context, copies current inputs and checks revocation on 
   read();
   caller.allowedProviders = ['B'];
   expect(read).toThrow(refusal('permission_denied'));
-  expect(client.counts).toMatchObject({ hits: 1, proposals: 3, dispatches: 4 });
+  expect(client.counts).toMatchObject({ hits: 2, proposals: 2, dispatches: 4 });
   caller.allowedProviders = ['A'];
   caller.outputs[0].scope = 'Forecast';
   expect(read).toThrow(refusal('incompatible_definition', 'scope'));
@@ -362,7 +366,7 @@ it.each<Kind>(['operation', 'input', 'output'])(
     expect(read()).toEqual({ amount: 2 });
     publish('old', 'new');
     expect(read).toThrow(refusal('stale_reply'));
-    // S17 had a cached binding. S18 never did.
+    // S17 was read before the tie. S18 never was.
     expect(() => read('S17')).toThrow(refusal('ambiguous_match', 'ambiguous ' + kind));
     expect(() => read('S18')).toThrow(refusal('ambiguous_match', 'ambiguous ' + kind));
     expect(client.counts.dispatches).toBe(4);
@@ -735,4 +739,177 @@ it('reports each output’s evidence by name even when the proposed order differ
   expect(validate(caller, doc, prior, proposal).proof).toMatchObject({
     outputs: { amount: 'id', next: 'label' },
   });
+});
+
+const at = (path: string, from = '08', until = '09') => ({
+  ...originalKey.request,
+  path,
+  query: { from: `2030-05-10T${from}:00:00Z`, until: `2030-05-10T${until}:00:00Z` },
+  provider: 'A',
+  expectedRevision: 'v1',
+});
+
+it('sends each read’s own station and interval through one binding', () => {
+  const { read, caller, execute, client } = fixture();
+  const { station, start, end } = caller.inputs;
+  read();
+  station.value = 'A/B';
+  read();
+  station.value = 'S18';
+  start.value = '2030-05-10T09:00:00Z';
+  end.value = '2030-05-10T10:00:00Z';
+  read();
+  // A failed decode withholds one value and leaves the shared binding alone.
+  station.value = 'S19';
+  execute.mockReturnValueOnce({});
+  expect(read).toThrow(refusal('invalid_reply'));
+  station.value = 'S20';
+  expect(read()).toEqual({ amount: 13 });
+  caller.allowedProviders = ['B'];
+  station.value = 'S21';
+  expect(read).toThrow(refusal('permission_denied'));
+  expect(execute.mock.calls).toEqual([
+    [at('/stations/S17/rain')],
+    [at('/stations/A%2FB/rain')],
+    [at('/stations/S18/rain', '09', '10')],
+    [at('/stations/S19/rain', '09', '10')],
+    [at('/stations/S20/rain', '09', '10')],
+  ]);
+  expect(client.counts.proposals).toBe(1);
+});
+
+it('shares nothing from a read that failed to decode', () => {
+  const { read, caller, execute, client } = fixture();
+  execute.mockReturnValueOnce({});
+  expect(read).toThrow(refusal('invalid_reply'));
+  caller.inputs.station.value = 'S18';
+  read();
+  expect(client.counts).toMatchObject({ hits: 0, proposals: 2 });
+});
+
+it.each(
+  [
+    ['scope', 'incompatible_definition', ({ caller }) => {
+      caller.outputs[0].scope = 'Forecast';
+    }],
+    ['unit', 'incompatible_definition', ({ caller }) => {
+      caller.outputs[0].unit = 'in';
+    }],
+    ['media type', 'invalid_request', ({ caller }) => {
+      caller.mediaType = 'text/plain';
+    }],
+    ['meaning version', 'incompatible_definition', ({ doc, rain, read }) => {
+      doc.info.version = 'v2';
+      rain['x-identity']!.version = '2';
+      expect(read).toThrow(refusal('stale_reply'));
+    }],
+  ] as [
+    string,
+    'incompatible_definition' | 'invalid_request',
+    (f: ReturnType<typeof fixture>) => void,
+  ][],
+)('refuses another %s for a new station despite a shared binding', (_, code, change) => {
+  const f = fixture();
+  f.read();
+  f.caller.inputs.station.value = 'S18';
+  change(f);
+  f.caller.inputs.station.value = 'S19';
+  expect(f.read).toThrow(refusal(code));
+  expect(f.source.executions).toBe(1);
+});
+
+it('repairs a shared binding once for every station after a move', () => {
+  const { doc, read, caller, execute, client } = fixture();
+  const { station } = caller.inputs;
+  read();
+  Object.assign(doc, structuredClone(revised));
+  execute.mockReturnValue(responses.revised);
+  station.value = 'S18';
+  expect(read).toThrow(refusal('stale_reply'));
+  const site = (value: string) => [{
+    ...revisedKey.request,
+    query: { ...revisedKey.request.query, site: value },
+    provider: 'A',
+    expectedRevision: 'v2',
+  }];
+  expect(read()).toEqual({ amount: 27 });
+  station.value = '..';
+  expect(read()).toEqual({ amount: 27 });
+  // The stale read never executes. A dot segment is unsafe in a path but not in a query.
+  expect(execute.mock.calls.slice(1)).toEqual([site('S18'), site('..')]);
+  expect(client.counts).toMatchObject({ evictions: 1, proposals: 2 });
+});
+
+it('asks a custom proposer about every distinct value', () => {
+  const { source } = fixture();
+  const asked: string[] = [];
+  const client = session((c, doc, prior) => {
+    const station = c.inputs.station.value;
+    asked.push(station);
+    if (station === 'S18') throw Error('not this station');
+    return propose(c, doc, prior);
+  });
+  const read = (station: string) => {
+    const caller = structuredClone(requirement);
+    caller.inputs.station.value = station;
+    return client.read('A', source, caller);
+  };
+  read('S17');
+  expect(() => read('S18')).toThrow('not this station');
+  read('S19');
+  read('S17');
+  read('S19');
+  expect(asked).toEqual(['S17', 'S18', 'S19']);
+});
+
+it.each(['S17', 'S18'])(
+  'follows a newly learned ID for %s instead of refusing the binding it displaced',
+  station => {
+    const { observed, rain, schema, caller, execute, read } = fixture();
+    const shared = { id: 'shared', version: '1' };
+    delete rain['x-identity'];
+    observed.properties.gauge = { ...rain, title: 'Gauge catch', 'x-identity': shared };
+    Object.assign(
+      schema.properties,
+      amount('outlook', 'rain', 'Precipitation amount', 'Forecast', shared).properties,
+    );
+    execute.mockReturnValue({ observed: { rain: 1, gauge: 2 }, outlook: { rain: 3 } });
+    expect(read()).toEqual({ amount: 1 });
+    caller.outputs[0].scope = 'Forecast';
+    expect(read()).toEqual({ amount: 3 });
+    // The label chose `rain` before the ID was known. A known ID outranks a label.
+    caller.outputs[0].scope = 'Observed';
+    caller.inputs.station.value = station;
+    expect(read()).toEqual({ amount: 2 });
+  },
+);
+
+it('rediscovers for a refused read only when its own values are tried again', () => {
+  const { read, caller, client } = fixture();
+  const { station } = caller.inputs;
+  read();
+  station.value = '..';
+  expect(read).toThrow(refusal('invalid_request', 'unsafe path input'));
+  station.value = 'S18';
+  read();
+  expect(client.counts.discoveries).toBe(1);
+  station.value = '..';
+  expect(read).toThrow(refusal('invalid_request', 'unsafe path input'));
+  expect(client.counts.discoveries).toBe(2);
+});
+
+// The number is the bound on remembered refusals. Change it only with that policy.
+it('rediscovers after 1,000 distinct refused reads, so a repaired contract is noticed', () => {
+  const { read, caller, rain, client } = fixture();
+  rain.title = 'Reworded';
+  delete rain['x-identity'];
+  for (let i = 0; i < 1000; i++) {
+    caller.inputs.station.value = 'S' + i;
+    expect(read).toThrow(refusal('no_match'));
+  }
+  expect(client.counts.discoveries).toBe(1);
+  rain.title = 'Precipitation amount';
+  caller.inputs.station.value = 'S1000';
+  expect(read()).toEqual({ amount: 13 });
+  expect(client.counts.discoveries).toBe(2);
 });

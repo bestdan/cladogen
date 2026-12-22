@@ -100,13 +100,15 @@ it.each(Object.entries(drifting))(
   },
 );
 
-// These follow from the cache keeping one entry per output and set of inputs. Change them only
-// with that policy.
+// These follow from the cache keeping one entry per output, whatever the input values. Change
+// them only with that policy. The last scenario reads 100 stations before the first drift.
 it.each([
   ['warm', 1, 0],
   ['warm-multiple', 4, 0],
-  ['station', 1 + steps, 0],
-  ['drift-retained-100', 100, 100 * steps],
+  ['station', 1, 0],
+  ['interval', 1, 0],
+  ['station-multiple', 4, 0],
+  ['drift-retained-100', 1, steps],
 ])('%s: holds %i entries after %i revalidations', (name, held, revalidations) => {
   const { retained, totals } = count(name, 'session', steps);
   expect(totals.revalidations).toBe(revalidations);
