@@ -1,7 +1,7 @@
 ---
 created: 2026-12-22
 question: "How much work does a session add to an ordinary read when the API has not changed?"
-feeds:
+feeds: ../../decisions/2026-12-22-share-bindings-across-input-values.md
 ---
 
 # What a session costs while the API stays the same

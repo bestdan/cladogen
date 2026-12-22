@@ -47,7 +47,13 @@ The stages are those `session.read` reports. A host that calls `propose` directl
   rediscovery failed, report that failure at stage `refresh`.
 - **Force rediscovery after any failure between discovery and dispatch**, unexpected faults
   included. Such a read cannot learn that the contract changed, so a malformed publication would
-  otherwise be reused indefinitely. The cost is one extra discovery for each repeated attempt.
+  otherwise be reused indefinitely. The cost is one extra discovery for each repeated attempt. An
+  attempt includes its input values, so a refused station costs other stations nothing. After
+  [1,000 distinct refusals](decisions/2026-12-22-bound-remembered-refusals.md) since the last
+  discovery, the next read rediscovers whatever it asks for.
+- **Propose again before refusing a reused binding as ineligible.** An ID learned from another read
+  can displace the selection that a cached binding holds. Only a new proposal can say whether the
+  read is acceptable, and `invalid_proposal` would blame a proposer that did nothing wrong.
 - **Evict a cached binding only for a `ReadError`.** If revalidating one after a refresh throws
   anything else, keep the entry for the next refresh. That exception does not count as an eviction
   and does not fail the refresh.

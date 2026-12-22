@@ -44,8 +44,11 @@ const { amount } = client.read('A', source, requirement);
 
 - Use a session per trust boundary. Each provider name identifies one trusted publisher. It must
   advance the revision on every contract change and honor the expected revision before execution.
-- Each selection has its own cache entry. The key includes the full caller context including input
-  values and permissions. Keep sessions short-lived. There is no persistence or size bound.
+- Each selection has its own cache entry, keyed on the full caller context except input values. One
+  binding serves every station and interval, and each read validates and sends its own values.
+- Entries grow with each distinct permission list, label, alias, context, scope, unit or output name.
+  There is no persistence or size bound, so do not generate those per read. A session given a custom
+  proposer also keys on input values, because the proposer may depend on them. Keep it short-lived.
 - `validate()` reports how each output matched in `proof.outputs`, keyed by the caller’s output name.
   For example, one read can match observed rainfall by ID and a forecast by label.
 - A successful decode teaches provider-local identities, meaning versions, scopes and approved

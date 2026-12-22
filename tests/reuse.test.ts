@@ -218,8 +218,22 @@ const states = [
   'refused as invalid_publication',
   'refused as unexpected',
 ] as const;
+// The built-in proposer has its own cache key, so a wrapped one never exercises it.
+const proposers = {
+  wrapped: states,
+  default: [
+    ...states.filter(state => state !== 'refused as invalid_proposal'),
+    'reused a binding for a new input value',
+  ],
+};
+type Proposer = keyof typeof proposers;
 
-function run({ contracts, shapes, erratic, steps }: World, reach: (state: string) => void) {
+function run(
+  { contracts, shapes, steps, ...world }: World,
+  proposer: Proposer,
+  reach: (state: string) => void,
+) {
+  const erratic = world.erratic && proposer === 'wrapped';
   type Provider = {
     live: Contract;
     held?: Publication;
@@ -237,7 +251,7 @@ function run({ contracts, shapes, erratic, steps }: World, reach: (state: string
   const providers = { A: start(contracts.A[0]), B: start(contracts.B[0]) };
   let proposals = 0;
   let interrupt = () => {};
-  const client = session((c, doc, prior) => {
+  const client = proposer === 'default' ? session() : session((c, doc, prior) => {
     proposals++;
     interrupt();
     const binding = propose(c, doc, prior);
@@ -245,6 +259,9 @@ function run({ contracts, shapes, erratic, steps }: World, reach: (state: string
     const { start, end } = binding.inputs;
     return { ...binding, inputs: { ...binding.inputs, start: end, end: start } };
   });
+
+  // A default proposer cannot be watched. Its count only decides which states were reached.
+  const proposed = () => proposer === 'default' ? client.counts.proposals : proposals;
 
   for (const step of steps) {
     const provider = providers[step.name];
@@ -267,7 +284,7 @@ function run({ contracts, shapes, erratic, steps }: World, reach: (state: string
       if (trouble === 'revoked') caller.allowedProviders = [];
       else caller.inputs.station.value = 'S99';
     };
-    const before = proposals;
+    const before = proposed();
     const outcome = attempt(() =>
       client.read(step.name, {
         discover() {
@@ -288,8 +305,8 @@ function run({ contracts, shapes, erratic, steps }: World, reach: (state: string
         },
       }, caller)
     );
-    const consulted = proposals > before;
-    const reused = proposals - before < asked.outputs.length;
+    const consulted = proposed() > before;
+    const reused = proposed() - before < asked.outputs.length;
     const refused = (code: string) => expect(outcome).toEqual({ code });
 
     if (trouble === 'denied') {
@@ -384,6 +401,9 @@ function run({ contracts, shapes, erratic, steps }: World, reach: (state: string
     if (reused) {
       reach('reused a binding');
       if (last && last.revision !== revision) reach('reused a binding after drift');
+      if (reads.length && reads.every(r => r.station !== station)) {
+        reach('reused a binding for a new input value');
+      }
     }
     if (reads.some(r => r.revision === revision && r.shape === shape && r.station !== station)) {
       reach('read again with another input value');
@@ -447,15 +467,20 @@ const examples = [
 const seed = process.env.PROPERTY_SEED;
 const runs = process.env.PROPERTY_RUNS;
 const path = process.env.PROPERTY_PATH;
-it('reads what a fresh proposal from the same evidence would, whatever the cache holds', () => {
-  const reached: Record<string, number> = {};
-  fc.assert(
-    fc.property(worlds, world => run(world, state => {
-      reached[state] = (reached[state] ?? 0) + 1;
-    })),
-    { seed: Number(seed ?? 1), numRuns: Number(runs ?? 300), path, examples },
-  );
-  if (runs) console.log(reached);
-  // A state the search stops reaching is one the property no longer checks.
-  if (!path) expect(states.filter(state => !(reached[state] >= 5))).toEqual([]);
-}, 3_600_000);
+it.each(Object.keys(proposers) as Proposer[])(
+  'reads what a fresh proposal from the same evidence would, whatever the cache holds (%s proposer)',
+  proposer => {
+    const reached: Record<string, number> = {};
+    fc.assert(
+      fc.property(worlds, world =>
+        run(world, proposer, state => {
+          reached[state] = (reached[state] ?? 0) + 1;
+        })),
+      { seed: Number(seed ?? 1), numRuns: Number(runs ?? 300), path, examples },
+    );
+    if (runs) console.log(proposer, reached);
+    // A state the search stops reaching is one the property no longer checks.
+    if (!path) expect(proposers[proposer].filter(state => !(reached[state] >= 5))).toEqual([]);
+  },
+  3_600_000,
+);

@@ -4,6 +4,7 @@
 
 | Date       | Research                                                                                    | Question                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 2026-12-22 | [Sharing one binding across input values](2026-12-22-value-free-binding-reuse/)             | What changes in cost and safety when one cached binding serves every input value?                     |
 | 2026-12-22 | [What a session costs while the API stays the same](2026-12-22-unchanged-read-overhead/)    | How much work does a session add to an ordinary read when the API has not changed?                    |
 | 2026-12-22 | [What the initial transfer left out](2026-12-22-transfer-audit.md)                          | Which results and design constraints were missing from the initial transfer?                          |
 | 2026-12-22 | [Verifying the read path before changing binding reuse](2026-12-22-read-path-verification/) | Which verification method should guard the read path before the binding cache changes what it reuses? |

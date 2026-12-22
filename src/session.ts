@@ -13,6 +13,16 @@ function copyPrior(prior: Prior): Prior {
     [...prior].map(([key, m]) => [key, { ...m, labels: [...m.labels], scopes: new Set(m.scopes) }]),
   );
 }
+// An entry serves many reads, so it keeps no read's values. The placeholder is safe in any
+// parameter, so revalidating the entry depends only on its structure.
+function withoutValues(c: Requirement): Requirement {
+  return {
+    ...c,
+    inputs: Object.fromEntries(
+      Object.entries(c.inputs).map(([role, input]) => [role, { ...input, value: 'any' }]),
+    ),
+  };
+}
 function utf8Length(text: string) {
   let bytes = 0;
   for (const char of text) {
@@ -49,12 +59,14 @@ export function offline(current: () => Publication, execute: (request: Request) 
 }
 
 type Entry = { caller: Requirement; binding: Binding; meanings: Prior };
+type Selection = { parts: [string, Entry][]; checked: ReturnType<typeof validate> };
 type State = {
   doc?: Publication;
   rejected: Set<string>;
   prior: Prior;
   entries: Map<string, Entry>;
 };
+const maxRejected = 1000;
 
 // Provider state owns exactly one discovered revision. Each entry carries the
 // versions of just the elements it used, so unrelated changes need no repair.
@@ -130,21 +142,27 @@ export function session(proposer = propose) {
     }
     const lookup = JSON.stringify(c);
     // A rejected requirement may never reach dispatch to learn about drift.
-    // Only a later attempt for this requirement forces another discovery.
-    const doc = state.doc && !state.rejected.has(lookup)
+    // Only a later attempt for this requirement, values included, forces another
+    // discovery. So does a full set. Dropping old attempts instead could leave a
+    // caller that cycles through many values refused forever.
+    const doc = state.doc && state.rejected.size < maxRejected && !state.rejected.has(lookup)
       ? state.doc
       : refresh(name, state, source, 'discover');
     const { prior, entries } = state;
-    const parts: [string, Entry][] = [];
-    let checked: ReturnType<typeof validate>;
-    try {
+    function select(reuse: boolean): Selection {
+      const shape = withoutValues(c);
+      const parts: Selection['parts'] = [];
+      let reused = false;
       // Each output has its own dependency set. Validate the assembled binding
       // again before dispatch so independently proposed pieces cannot disagree.
       for (const wanted of c.outputs) {
         const single = { ...c, outputs: [wanted] };
-        const key = JSON.stringify(single);
+        const general = { ...shape, outputs: [wanted] };
+        // The built-in proposer cannot see values, so one binding serves them all.
+        // Any other proposer is given them and may refuse some, so ask it about each.
+        const key = JSON.stringify(proposer === propose ? general : single);
         counts.lookups++;
-        let entry = entries.get(key);
+        let entry = reuse ? entries.get(key) : undefined;
         if (
           entry && entry.binding.revision === doc.info.version
           && [...entry.meanings].every(([id, m]) =>
@@ -152,6 +170,7 @@ export function session(proposer = propose) {
           )
         ) {
           counts.hits++;
+          reused = true;
         } else {
           counts.proposals++;
           const binding = proposer(
@@ -161,7 +180,7 @@ export function session(proposer = propose) {
           );
           const checked = validate(single, doc, prior, binding);
           entry = {
-            caller: single,
+            caller: general,
             binding: copyJson(binding),
             meanings: checked.identities,
           };
@@ -182,13 +201,27 @@ export function session(proposer = propose) {
       if (JSON.stringify(caller) !== JSON.stringify(c)) {
         throw new ReadError('invalid_request', 'validate', 'caller changed during proposal');
       }
-      checked = validate(caller, doc, prior, binding);
+      try {
+        return { parts, checked: validate(caller, doc, prior, binding) };
+      } catch (error) {
+        // Reading another output can teach an ID that displaces a reused selection.
+        // A new proposal would follow that ID, so make one before refusing.
+        if (reused && error instanceof ReadError && error.code === 'invalid_proposal') {
+          return select(false);
+        }
+        throw error;
+      }
+    }
+    let selected: Selection;
+    try {
+      selected = select(true);
     } catch (error) {
       // An unexpected fault counts too. A malformed publication would otherwise
       // be reused forever, because this requirement never reaches dispatch.
       state.rejected.add(lookup);
       throw error;
     }
+    const { parts, checked } = selected;
     counts.dispatches++;
     let reply: ReturnType<Provider['dispatch']>;
     try {
