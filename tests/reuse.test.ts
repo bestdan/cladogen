@@ -7,7 +7,6 @@ import {
   type Name,
 } from '../dev_docs/research/experiments/weather/evolving';
 import {
-  type Binding,
   type Prior,
   propose,
   type Publication,
@@ -133,10 +132,7 @@ function attempt<T>(run: () => T): Outcome<T> {
 }
 // What a proposal made now leads to. A session's own bookkeeping plays no part in it.
 function propound(c: Requirement, doc: Publication, history: Prior) {
-  return attempt(() => {
-    const binding = propose(c, doc, history);
-    return { binding, request: validate(c, doc, history, binding).request };
-  });
+  return attempt(() => validate(c, doc, history, propose(c, doc, history)));
 }
 
 // Fill a reply with numbers never used before, so a value names the reply and field it came from.
@@ -167,9 +163,20 @@ const movedB = {
   },
   path: ordinaryKey.path,
 };
-function truth(provider: Name, { moved }: Contract, station: string) {
+// The IDs of the measure under `Observed`, and of its sibling in another scope or beside it.
+const published: Record<Contract['ids'], [string | undefined, string]> = {
+  kept: ['first', 'second'],
+  replaced: ['second', 'first'],
+  none: [undefined, 'second'],
+  swapped: ['first', 'second'],
+};
+type Measure = { id?: string; path: string[] };
+function truth(provider: Name, { moved, ids, extra }: Contract, station: string) {
   const { request, path } =
     { A: [originalKey, revisedKey], B: [ordinaryKey, movedB] }[provider][Number(moved)];
+  const [own, sibling] = published[ids];
+  const observed: Measure[] = [{ id: own, path }];
+  if (extra === 'twin') observed.push({ id: sibling, path: ['observed', 'twin'] });
   return {
     request: {
       ...request,
@@ -178,11 +185,12 @@ function truth(provider: Name, { moved }: Contract, station: string) {
         Object.entries(request.query).map(([key, v]) => [key, v === 'S17' ? station : v]),
       ),
     },
-    paths: {
-      Observed: path,
-      Forecast: ['forecast', 'outlook'],
-      inches: ['observed', 'inches'],
-    } as Record<string, string[]>,
+    // The measures of each kind. Those of one kind share a label, scope and unit.
+    measures: {
+      Observed: observed,
+      Forecast: [{ id: sibling, path: ['forecast', 'outlook'] }],
+      inches: [{ id: 'inches', path: ['observed', 'inches'] }],
+    } as Record<string, Measure[]>,
   };
 }
 
@@ -195,6 +203,8 @@ const states = [
   'read one provider after learning another',
   'only history allowed the read',
   'only history refused the read',
+  'one known ID settled a tie',
+  'refused a tie between known measures',
   'drift withheld a reply',
   'refresh failed after drift',
   'discovery failed before dispatch',
@@ -214,9 +224,16 @@ function run({ contracts, shapes, erratic, steps }: World, reach: (state: string
     live: Contract;
     held?: Publication;
     history: Prior;
+    // The evaluator's own record of the IDs that decoded reads returned, and their labels.
+    taught: { id: string; title: string }[];
     reads: { revision: string; shape: number; station: string }[];
   };
-  const start = (live: Contract): Provider => ({ live, history: new Map(), reads: [] });
+  const start = (live: Contract): Provider => ({
+    live,
+    history: new Map(),
+    taught: [],
+    reads: [],
+  });
   const providers = { A: start(contracts.A[0]), B: start(contracts.B[0]) };
   let proposals = 0;
   let interrupt = () => {};
@@ -291,7 +308,16 @@ function run({ contracts, shapes, erratic, steps }: World, reach: (state: string
       continue;
     }
 
-    const { history } = provider;
+    const { history, taught } = provider;
+    const { request, measures } = truth(step.name, live, station);
+    // An ID settles a tie only if an earlier read taught it under a label this caller accepts.
+    const accepted = asked.outputs.flatMap(o => [o.label, ...o.aliases ?? []]);
+    const right = asked.outputs.map(o => {
+      const fitting = measures[o.name];
+      return fitting.length === 1
+        ? fitting
+        : fitting.filter(({ id }) => taught.some(t => t.id === id && accepted.includes(t.title)));
+    });
     const fresh = propound(asked, basis, history);
     const cold = propound(asked, basis, new Map());
     // A read can have several faults at once. Which is met first is not part of the contract.
@@ -309,7 +335,13 @@ function run({ contracts, shapes, erratic, steps }: World, reach: (state: string
       expect(faults).toContainEqual(outcome);
       if (interrupted) reach(trouble + ' during a read');
       if ('value' in cold && 'code' in fresh) reach('only history refused the read');
-      reach('refused as ' + ('code' in outcome && outcome.code));
+      const code = 'code' in outcome && outcome.code;
+      // `right` describes the live contract, which the session may not have discovered yet.
+      const current = basis.info.version === evolve(step.name, live).info.version;
+      if (current && code === 'ambiguous_match' && right.some(known => known.length > 1)) {
+        reach('refused a tie between known measures');
+      }
+      reach('refused as ' + code);
       continue;
     }
 
@@ -335,31 +367,23 @@ function run({ contracts, shapes, erratic, steps }: World, reach: (state: string
       continue;
     }
 
-    // Recover the binding from the values. If the evidence leaves one choice, only the fresh
-    // proposal's binding validates. If two known measures qualify, either is allowed.
+    // Each value names its field, so equal values mean the session used the fresh proposal's binding.
     if (!('value' in outcome)) throw Error('refused a good reply as ' + outcome.code);
-    const outputs = fresh.value.binding.outputs.map(o => {
-      const path = fields.get(outcome.value[o.name]);
-      if (!path) throw Error('returned a value that this reply does not hold');
-      return { ...o, path };
-    });
-    const [output, ...others] = outputs;
-    const binding: Binding = { ...fresh.value.binding, outputs: [output, ...others] };
-    const checked = validate(asked, basis, history, binding);
+    const checked = fresh.value;
     expect(outcome.value).toEqual(checked.decode(body));
-    const { request, paths } = truth(step.name, live, station);
     expect(dispatched.request).toMatchObject(request);
-    if (live.extra !== 'twin') {
-      expect(outputs.map(o => o.path)).toEqual(asked.outputs.map(o => paths[o.name]));
+    // Exactly one measure may be right. Two known ones must have been refused.
+    const returned = asked.outputs.map(o => fields.get(outcome.value[o.name]));
+    expect(right.map(known => known.map(m => m.path))).toEqual(returned.map(path => [path]));
+    for (const [{ id }] of right) {
+      if (id && accepted.includes(live.title)) taught.push({ id, title: live.title });
     }
     provider.history = new Map([...history, ...checked.identities]);
 
     const last = reads.at(-1);
-    const chosen = JSON.stringify(fresh.value.binding.outputs) === JSON.stringify(outputs);
     if (reused) {
       reach('reused a binding');
       if (last && last.revision !== revision) reach('reused a binding after drift');
-      if (!chosen) reach('reused a binding that a fresh proposal would not choose');
     }
     if (reads.some(r => r.revision === revision && r.shape === shape && r.station !== station)) {
       reach('read again with another input value');
@@ -372,6 +396,7 @@ function run({ contracts, shapes, erratic, steps }: World, reach: (state: string
       reach('read one provider after learning another');
     }
     if ('code' in cold) reach('only history allowed the read');
+    if (live.extra === 'twin') reach('one known ID settled a tie');
     reads.push({ revision, shape, station });
   }
 }
@@ -385,8 +410,8 @@ const plain: Contract = {
   extra: 'none',
   release: 1,
 };
-const reading = (shape: number): Step => (
-  { act: 'read', name: 'A', shape, station: 'S17', trouble: 'none' }
+const reading = (shape: number, station = 'S17'): Step => (
+  { act: 'read', name: 'A', shape, station, trouble: 'none' }
 );
 function world(first: Contract, second: Contract, kinds: Kind[], steps: Step[]): [World] {
   return [{
@@ -404,12 +429,18 @@ const examples = [
     ['inches'],
     [reading(0), reading(1), reading(0)],
   ),
-  // Two measures already known by ID meet in one scope, so the evidence allows either.
+  // Two measures already known by ID meet in one scope, so neither may be read, cached or not.
   world(
     { ...plain, extra: 'forecast' },
     { ...plain, extra: 'twin' },
     ['Observed', 'Forecast'],
-    [reading(1), { act: 'publish', name: 'A', contract: 1 }, reading(0), reading(0)],
+    [
+      reading(1),
+      { act: 'publish', name: 'A', contract: 1 },
+      reading(0),
+      reading(0),
+      reading(0, 'S18'),
+    ],
   ),
 ];
 

@@ -17,7 +17,7 @@ condition to its code and gives the rules to follow when changing the read path.
 | Publication absent, for another provider, or without a revision                  | `discover`, `refresh` or `validate` | `invalid_publication`     | Publisher fixes the contract                        |
 | Duplicate operation ID, repeated or contradictory identity, inconsistent route   | `propose` or `validate`             | `invalid_publication`     | Publisher fixes the contract                        |
 | Nothing matches                                                                  | `propose` or `validate`             | `no_match`                | Ask for missing evidence                            |
-| Several eligible matches                                                         | `validate`                          | `ambiguous_match`         | Ask for disambiguation                              |
+| Several eligible matches, by label or by known ID                                | `validate`                          | `ambiguous_match`         | Ask for disambiguation                              |
 | Scope, unit, format or meaning version differs, or another input is required     | `propose` or `validate`             | `incompatible_definition` | Require a compatible definition                     |
 | Malformed proposal, or one that selects an ineligible element                    | `validate`                          | `invalid_proposal`        | Reject the proposal                                 |
 | Binding or catalog facts for another revision                                    | `validate`                          | `stale_binding`           | Rebuild against the current revision                |

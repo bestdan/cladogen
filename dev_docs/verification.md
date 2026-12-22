@@ -9,7 +9,9 @@ unchanged.
 It runs in `just check` with a fixed seed and 300 generated worlds, so CI gives the same result every
 time. It searches. It does not prove. The
 [research record](research/2026-12-22-read-path-verification/README.md) states each invariant,
-what the search covers and why this method was chosen.
+what the search covers and why this method was chosen. It describes a tolerance for two known measures
+that both qualify. That is gone, because such a read is now
+[refused](decisions/2026-12-22-refuse-ties-between-known-measures.md).
 
 ## Search further
 

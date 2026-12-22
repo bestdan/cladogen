@@ -16,9 +16,9 @@ function exact(value: object, keys: string[], reason: string, target?: FailureTa
   ) refuse('invalid_proposal', reason, target);
 }
 
-// A proposed reference must itself be eligible. Labels can authorize a
-// reference only when the constraints leave one possible target.
-function authorize<T extends { basis: string; key?: string }>(
+// A proposed reference must be the only eligible candidate. A known ID has already
+// displaced any label matches, so nothing is left to settle a tie found here.
+function authorize<T extends { key?: string }>(
   choices: T[],
   pointsTo: (candidate: T) => boolean,
   target: FailureTarget,
@@ -29,7 +29,7 @@ function authorize<T extends { basis: string; key?: string }>(
   if (selected.key && choices.some(other => other !== selected && other.key === selected.key)) {
     refuse('invalid_publication', 'duplicate identity', target);
   }
-  if (selected.basis !== 'id' && choices.length !== 1) {
+  if (choices.length !== 1) {
     refuse('ambiguous_match', 'ambiguous ' + target.kind, target);
   }
   return selected;

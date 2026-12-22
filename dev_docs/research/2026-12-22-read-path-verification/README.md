@@ -1,7 +1,7 @@
 ---
 created: 2026-12-22
 question: "Which verification method should guard the read path before the binding cache changes what it reuses?"
-feeds:
+feeds: ../../decisions/2026-12-22-refuse-ties-between-known-measures.md
 ---
 
 # Verifying the read path before changing binding reuse
