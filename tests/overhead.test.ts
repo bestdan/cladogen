@@ -100,6 +100,19 @@ it.each(Object.entries(drifting))(
   },
 );
 
+// These follow from the cache keeping one entry per output and set of inputs. Change them only
+// with that policy.
+it.each([
+  ['warm', 1, 0],
+  ['warm-multiple', 4, 0],
+  ['station', 1 + steps, 0],
+  ['drift-retained-100', 100, 100 * steps],
+])('%s: holds %i entries after %i revalidations', (name, held, revalidations) => {
+  const { retained, totals } = count(name, 'session', steps);
+  expect(totals.revalidations).toBe(revalidations);
+  expect(retained()).toBe(held);
+});
+
 it('counts catalog assistance when a caller asks for it', () => {
   const doc = structuredClone(original);
   const get = doc.paths['/stations/{code}/rain'].get;

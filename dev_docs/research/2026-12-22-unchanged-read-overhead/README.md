@@ -141,13 +141,13 @@ These parts were timed alone in one process beside a whole warm read. `validate`
 the exported functions. The JSON rows repeat the calls that `session.read` makes, because the
 originals cannot be timed separately from outside.
 
-| Part                                                       | Median in each run, µs | On a hit | On a miss       |
-| ---------------------------------------------------------- | ---------------------- | -------- | --------------- |
-| Whole warm read                                            | 34.3 / 35.1 / 34.4     |          |                 |
-| Validate one output                                        | 19.0 / 19.8 / 19.2     | Once     | Twice           |
-| Copy the caller, build its two keys, check it is unchanged | 9.4 / 9.5 / 9.6        | Once     | Once            |
-| Copy the publication                                       | 10.0 / 10.0 / 10.0     | Never    | Once per output |
-| Propose one output                                         | 12.3 / 12.5 / 12.6     | Never    | Once per output |
+| Part                                                       | Median in each run, µs | On a hit | On a miss                  |
+| ---------------------------------------------------------- | ---------------------- | -------- | -------------------------- |
+| Whole warm read                                            | 34.3 / 35.1 / 34.4     |          |                            |
+| Validate one output                                        | 19.0 / 19.8 / 19.2     | Once     | Once, plus once per output |
+| Copy the caller, build its two keys, check it is unchanged | 9.4 / 9.5 / 9.6        | Once     | Once                       |
+| Copy the publication                                       | 10.0 / 10.0 / 10.0     | Never    | Once per output            |
+| Propose one output                                         | 12.3 / 12.5 / 12.6     | Never    | Once per output            |
 
 Validation is 55–56% of a warm read and caller JSON is 27–28%. The remaining 6 µs is unattributed.
 Parts timed alone can be compiled differently from the same code inside a read, so treat the
