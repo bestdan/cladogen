@@ -15,6 +15,10 @@ maps the reusable code to its sources and describes current regression coverage.
 The [transfer audit](research/2026-12-22-transfer-audit.md) explains the failed weather transfer,
 why model comparisons were skipped and what a new evaluation would need to establish.
 
+The [independent case kit](research/experiments/independent/README.md) is how a new evaluation will be
+prepared: what its authors get, how their predictions are checked, and how the frozen runtime is then
+run once. Nothing has been evaluated with it yet.
+
 ## Local exception
 
 The weather experiment is maintained as executable TypeScript because both the example and
@@ -25,6 +29,9 @@ The [overhead harness](research/experiments/overhead/) is live for the same reas
 it against the current source. Its timing command loads the runtime from a commit, by default the
 one first measured, so the
 [recorded measurement](research/2026-12-22-unchanged-read-overhead/README.md) does not move with `src`.
+
+The kit's checker, runner and packet are live until the first set is frozen. Its cases and result will
+be a dated record.
 
 Run `pnpm research-index` after adding a research record. The index groups experiments
 under research spikes. The [weather tests](../tests/session.test.ts) track the behavior
