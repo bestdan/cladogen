@@ -204,12 +204,13 @@ function lookUp(
   return checked.decode(reply.body);
 }
 
-// Whether the session is still in the state its key assumes. A disputed target, or a dispute over
-// which step before dispatch refused, teaches the session nothing either way.
+// Whether the session is still in the state its key assumes. A disputed read that went as predicted
+// is. A disputed target, or a dispute over which step before dispatch refused, teaches it nothing.
 function onTrack(verdict: Verdict, key: Expectation, seen: Seen) {
   if (verdict !== 'disputed') return verdict === 'match';
-  if (key.outcome !== 'refuse' || seen.outcome !== 'refuse') return false;
-  const early = [key.stage, seen.stage].every(s => s === 'propose' || s === 'validate');
+  if (seen.outcome === 'exception') return false;
+  const early = key.outcome === 'refuse' && seen.outcome === 'refuse'
+    && [key.stage, seen.stage].every(s => s === 'propose' || s === 'validate');
   return differences(key, seen).every(field => field === 'target' || (field === 'stage' && early));
 }
 

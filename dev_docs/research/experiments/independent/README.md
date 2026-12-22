@@ -1,8 +1,9 @@
 # Independent cases
 
-**Nothing has been evaluated yet.** This directory holds the kit for one future evaluation: does the
-frozen runtime do what its documentation promises, on changes written by authors who have never seen
-its source or tests? No such case exists, and none may be committed here before the run.
+**Nothing has been evaluated yet.** This directory holds the kit for one evaluation: does the frozen
+runtime do what its documentation promises, on changes written by authors who have never seen its source
+or tests? The cases are [written and frozen](../../2026-12-22-independent-case-freeze/README.md) but have
+not been run. None may be committed before the run.
 
 An earlier pilot could not answer that, because its predictions of refusals were
 [incomplete](../../2026-12-22-transfer-audit.md#what-the-failed-pilot-could-distinguish). Here a program
@@ -79,7 +80,7 @@ the checker requires every value in a reply to be different and the runner finds
 | `wrong reason`           | Both refuse, but the code, stage, target or an expected dispatch differs                                    |
 | `dispatched refusal`     | The runtime sent a request for a read that the key says must be refused without one, whatever happened next |
 | `unexpected exception`   | Something other than a `ReadError` was thrown                                                               |
-| `disputed`               | It differs only where the documentation does not settle the answer. It is not scored                        |
+| `disputed`               | The key disputes the outcome, or the read differs only in disputed fields. It is not scored                 |
 
 `afterMismatch` marks a read that is not separate evidence, because the session's history may already differ
 from the one the key assumes. It follows any earlier difference in the same session, disputed ones
