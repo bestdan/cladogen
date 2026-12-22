@@ -71,7 +71,8 @@ seeing the author's keys. Both agreed on all 29 new reads. No earlier case chang
 
 ## Gaps the authors found
 
-These are in addition to the packet's own list of open points, whose numbers are used here.
+The first two sharpen points that the packet already listed as open, and use its numbers. It does not state
+the other four as such, though some touch its points on faults, targets and catalog facts.
 
 1. **The first version seen (open point 10).** Versions must be equal, but a caller never states one, so
    nothing says whether the first one seen is accepted. It leaves the outcome of 21 weather reads open.
