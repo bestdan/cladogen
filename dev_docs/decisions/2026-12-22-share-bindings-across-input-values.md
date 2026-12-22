@@ -40,6 +40,9 @@ that displaces it, the session makes a new proposal before it refuses.
   proposals without a wrapper.
 - Bad, because a test that wraps the proposer does not exercise the shared path.
   [Verification](../verification.md) runs both for that reason.
+- Bad, because a read with two faults may name a different one once a binding is shared. An unsafe
+  station read under an incompatible contract is refused either way, as `invalid_request` or as
+  `incompatible_definition`, depending on whether an earlier read left a binding.
 - Bad, because entries still have no size bound. Permission lists, labels, aliases, contexts, scopes,
   units and output names are all in the key, so a host that generates those per read grows the cache.
 
