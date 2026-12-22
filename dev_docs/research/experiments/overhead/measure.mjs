@@ -1,5 +1,6 @@
-// Times the pinned runtime against a hand-written client. Manual only: it needs git history.
-//   node dev_docs/research/experiments/overhead/measure.mjs <output prefix>
+// Times one committed runtime against a hand-written client. Manual only: it needs git history.
+//   node dev_docs/research/experiments/overhead/measure.mjs <output prefix> [revision]
+// The default revision is the one the first record measured.
 // writes <output prefix>.json (summary) and <output prefix>.csv (every batch).
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -7,20 +8,21 @@ import { createRequire } from 'node:module';
 import { cpus, loadavg, release, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
-const pinned = 'df54bf8eacc9957221e486d6f0f7ca78f953163d';
+const requested = process.argv[3] ?? 'df54bf8eacc9957221e486d6f0f7ca78f953163d';
 const root = resolve(import.meta.dirname, '../../../..');
 const experiments = 'dev_docs/research/experiments';
 const harnessPaths = [experiments + '/overhead', experiments + '/weather'];
 const firstReadPairs = 40;
 
-if (!process.argv[2]) throw Error('usage: measure.mjs <output prefix>');
+if (!process.argv[2]) throw Error('usage: measure.mjs <output prefix> [revision]');
 const output = resolve(process.argv[2]);
 
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+let commit;
 try {
-  git('cat-file', '-e', pinned + '^{commit}');
+  commit = git('rev-parse', '--verify', '--end-of-options', requested + '^{commit}');
 } catch {
-  throw Error('Fetch ' + pinned + ' first. A shallow clone does not contain it.');
+  throw Error('Fetch ' + requested + ' first. A shallow clone does not contain it.');
 }
 
 const harness = {
@@ -31,7 +33,7 @@ const harness = {
 
 const temp = mkdtempSync(join(tmpdir(), 'cladogen-overhead-'));
 try {
-  git('archive', '--format=tar', '--output=' + join(temp, 'src.tar'), pinned, 'src');
+  git('archive', '--format=tar', '--output=' + join(temp, 'src.tar'), commit, 'src');
   execFileSync('tar', ['-xf', 'src.tar'], { cwd: temp });
   for (const path of harnessPaths) cpSync(join(root, path), join(temp, path), { recursive: true });
   writeFileSync(
@@ -90,7 +92,7 @@ try {
     for (const arm of order) first[arm].push(run('first', '', arm));
   }
   const summary = {
-    runtime: { commit: pinned, srcTree: git('rev-parse', pinned + ':src') },
+    runtime: { commit, srcTree: git('rev-parse', commit + ':src') },
     harness,
     environment: {
       started,
