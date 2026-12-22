@@ -6,7 +6,8 @@
     "skipLibCheck": true,
     "jsx": "react-jsx",
     "types": ["node"],
-    "lib": ["ES2022"]
+    "lib": ["ES2022"],
+    "rewriteRelativeImportExtensions": true
   },
   "include": ["src", "tests", "dev_docs/research/experiments", "example/index.tsx"]
 }
