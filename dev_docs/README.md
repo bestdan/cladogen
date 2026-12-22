@@ -17,6 +17,10 @@ The weather experiment is maintained as executable TypeScript because both the e
 the tests consume it. It can change with the runtime. Keep the dated record of the original
 evaluation separate so changes to these fixtures cannot change the historical result.
 
+The [overhead harness](research/experiments/overhead/) is live for the same reason: the tests run
+it against the current source. Its timing command loads the runtime from a pinned commit, so the
+[recorded measurement](research/2026-12-22-unchanged-read-overhead/README.md) does not move with `src`.
+
 Run `pnpm research-index` after adding a research record. The index groups experiments
 under research spikes. The [weather tests](../tests/session.test.ts) track the behavior
 of the live fixtures.

@@ -1,0 +1,825 @@
+{
+  "runtime": {
+    "commit": "df54bf8eacc9957221e486d6f0f7ca78f953163d",
+    "srcTree": "426da33be14ff8d92f672426ffc70f32338141aa"
+  },
+  "harness": {
+    "commit": "875e6d81564ff58aedb1119769534676f2ec6211",
+    "trees": {
+      "dev_docs/research/experiments/overhead": "620d92938e43fef054ba975f430c34c561fb15d9",
+      "dev_docs/research/experiments/weather": "11a12e707bd3256e5399180810329c2519e6a3ec"
+    },
+    "uncommittedChanges": false
+  },
+  "environment": {
+    "started": "2026-12-22T09:57:24.753Z",
+    "node": "v24.20.0",
+    "v8": "13.6.233.17-node.53",
+    "cpu": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+    "logicalCpus": 12,
+    "os": "linux 7.0.0-44-generic x64",
+    "loadAverageBefore": [
+      12.46,
+      30.93,
+      23.95
+    ],
+    "loadAverageAfter": [
+      3.64,
+      21.16,
+      21.23
+    ]
+  },
+  "fixtures": {
+    "publicationBytes": 987,
+    "multiplePublicationBytes": 1559,
+    "requirementBytes": 477,
+    "multipleRequirementBytes": 771,
+    "responseBytes": 125
+  },
+  "counts": {
+    "cold": {
+      "handWritten": {
+        "perRead": {
+          "discoveries": 0,
+          "dispatches": 1,
+          "executions": 1,
+          "validations": 0,
+          "assisted": 0,
+          "jsonCalls": 0,
+          "jsonCharacters": 0,
+          "discoveryBytes": 0,
+          "lookups": 0,
+          "hits": 0,
+          "proposals": 0,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 0
+      },
+      "session": {
+        "perRead": {
+          "discoveries": 1,
+          "dispatches": 1,
+          "executions": 1,
+          "validations": 2,
+          "assisted": 0,
+          "jsonCalls": 67,
+          "jsonCharacters": 10280,
+          "discoveryBytes": 987,
+          "lookups": 1,
+          "hits": 0,
+          "proposals": 1,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 1
+      }
+    },
+    "cold-multiple": {
+      "handWritten": {
+        "perRead": {
+          "discoveries": 0,
+          "dispatches": 1,
+          "executions": 1,
+          "validations": 0,
+          "assisted": 0,
+          "jsonCalls": 0,
+          "jsonCharacters": 0,
+          "discoveryBytes": 0,
+          "lookups": 0,
+          "hits": 0,
+          "proposals": 0,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 0
+      },
+      "session": {
+        "perRead": {
+          "discoveries": 1,
+          "dispatches": 1,
+          "executions": 1,
+          "validations": 5,
+          "assisted": 0,
+          "jsonCalls": 229,
+          "jsonCharacters": 32453,
+          "discoveryBytes": 1559,
+          "lookups": 4,
+          "hits": 0,
+          "proposals": 4,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 4
+      }
+    },
+    "warm": {
+      "handWritten": {
+        "perRead": {
+          "discoveries": 0,
+          "dispatches": 1,
+          "executions": 1,
+          "validations": 0,
+          "assisted": 0,
+          "jsonCalls": 0,
+          "jsonCharacters": 0,
+          "discoveryBytes": 0,
+          "lookups": 0,
+          "hits": 0,
+          "proposals": 0,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 0
+      },
+      "session": {
+        "perRead": {
+          "discoveries": 0,
+          "dispatches": 1,
+          "executions": 1,
+          "validations": 1,
+          "assisted": 0,
+          "jsonCalls": 25,
+          "jsonCharacters": 3252,
+          "discoveryBytes": 0,
+          "lookups": 1,
+          "hits": 1,
+          "proposals": 0,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 1
+      }
+    },
+    "warm-multiple": {
+      "handWritten": {
+        "perRead": {
+          "discoveries": 0,
+          "dispatches": 1,
+          "executions": 1,
+          "validations": 0,
+          "assisted": 0,
+          "jsonCalls": 0,
+          "jsonCharacters": 0,
+          "discoveryBytes": 0,
+          "lookups": 0,
+          "hits": 0,
+          "proposals": 0,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 0
+      },
+      "session": {
+        "perRead": {
+          "discoveries": 0,
+          "dispatches": 1,
+          "executions": 1,
+          "validations": 1,
+          "assisted": 0,
+          "jsonCalls": 46,
+          "jsonCharacters": 6504,
+          "discoveryBytes": 0,
+          "lookups": 4,
+          "hits": 4,
+          "proposals": 0,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 4
+      }
+    },
+    "station": {
+      "handWritten": {
+        "perRead": {
+          "discoveries": 0,
+          "dispatches": 1,
+          "executions": 1,
+          "validations": 0,
+          "assisted": 0,
+          "jsonCalls": 0,
+          "jsonCharacters": 0,
+          "discoveryBytes": 0,
+          "lookups": 0,
+          "hits": 0,
+          "proposals": 0,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 0
+      },
+      "session": {
+        "perRead": {
+          "discoveries": 0,
+          "dispatches": 1,
+          "executions": 1,
+          "validations": 2,
+          "assisted": 0,
+          "jsonCalls": 64,
+          "jsonCharacters": 7335,
+          "discoveryBytes": 0,
+          "lookups": 1,
+          "hits": 0,
+          "proposals": 1,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 101
+      }
+    },
+    "interval": {
+      "handWritten": {
+        "perRead": {
+          "discoveries": 0,
+          "dispatches": 1,
+          "executions": 1,
+          "validations": 0,
+          "assisted": 0,
+          "jsonCalls": 0,
+          "jsonCharacters": 0,
+          "discoveryBytes": 0,
+          "lookups": 0,
+          "hits": 0,
+          "proposals": 0,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 0
+      },
+      "session": {
+        "perRead": {
+          "discoveries": 0,
+          "dispatches": 1,
+          "executions": 1,
+          "validations": 2,
+          "assisted": 0,
+          "jsonCalls": 64,
+          "jsonCharacters": 7319,
+          "discoveryBytes": 0,
+          "lookups": 1,
+          "hits": 0,
+          "proposals": 1,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 101
+      }
+    },
+    "station-multiple": {
+      "handWritten": {
+        "perRead": {
+          "discoveries": 0,
+          "dispatches": 1,
+          "executions": 1,
+          "validations": 0,
+          "assisted": 0,
+          "jsonCalls": 0,
+          "jsonCharacters": 0,
+          "discoveryBytes": 0,
+          "lookups": 0,
+          "hits": 0,
+          "proposals": 0,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 0
+      },
+      "session": {
+        "perRead": {
+          "discoveries": 0,
+          "dispatches": 1,
+          "executions": 1,
+          "validations": 5,
+          "assisted": 0,
+          "jsonCalls": 226,
+          "jsonCharacters": 27810,
+          "discoveryBytes": 0,
+          "lookups": 4,
+          "hits": 0,
+          "proposals": 4,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 404
+      }
+    },
+    "drift-reissued": {
+      "handWritten": {
+        "perRead": {
+          "discoveries": 0,
+          "dispatches": 2,
+          "executions": 1,
+          "validations": 0,
+          "assisted": 0,
+          "jsonCalls": 0,
+          "jsonCharacters": 0,
+          "discoveryBytes": 0,
+          "lookups": 0,
+          "hits": 0,
+          "proposals": 0,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 0
+      },
+      "session": {
+        "perRead": {
+          "discoveries": 1,
+          "dispatches": 2,
+          "executions": 1,
+          "validations": 3,
+          "assisted": 0,
+          "jsonCalls": 72,
+          "jsonCharacters": 9868.5,
+          "discoveryBytes": 991.5,
+          "lookups": 2,
+          "hits": 2,
+          "proposals": 0,
+          "revalidations": 1,
+          "evictions": 0
+        },
+        "retainedAfter": 1
+      }
+    },
+    "drift-moved": {
+      "handWritten": {
+        "perRead": {
+          "discoveries": 0,
+          "dispatches": 2,
+          "executions": 1,
+          "validations": 0,
+          "assisted": 0,
+          "jsonCalls": 0,
+          "jsonCharacters": 0,
+          "discoveryBytes": 0,
+          "lookups": 0,
+          "hits": 0,
+          "proposals": 0,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 0
+      },
+      "session": {
+        "perRead": {
+          "discoveries": 1,
+          "dispatches": 2,
+          "executions": 1,
+          "validations": 4,
+          "assisted": 0,
+          "jsonCalls": 93,
+          "jsonCharacters": 13546,
+          "discoveryBytes": 985,
+          "lookups": 2,
+          "hits": 1,
+          "proposals": 1,
+          "revalidations": 1,
+          "evictions": 1
+        },
+        "retainedAfter": 1
+      }
+    },
+    "drift-retained-100": {
+      "handWritten": {
+        "perRead": {
+          "discoveries": 0,
+          "dispatches": 2,
+          "executions": 1,
+          "validations": 0,
+          "assisted": 0,
+          "jsonCalls": 0,
+          "jsonCharacters": 0,
+          "discoveryBytes": 0,
+          "lookups": 0,
+          "hits": 0,
+          "proposals": 0,
+          "revalidations": 0,
+          "evictions": 0
+        },
+        "retainedAfter": 0
+      },
+      "session": {
+        "perRead": {
+          "discoveries": 1,
+          "dispatches": 2,
+          "executions": 1,
+          "validations": 102,
+          "assisted": 0,
+          "jsonCalls": 1953,
+          "jsonCharacters": 48478.5,
+          "discoveryBytes": 991.5,
+          "lookups": 2,
+          "hits": 2,
+          "proposals": 0,
+          "revalidations": 100,
+          "evictions": 0
+        },
+        "retainedAfter": 100
+      }
+    }
+  },
+  "nanosecondsPerStep": {
+    "control": {
+      "warmup": 30,
+      "batches": 100,
+      "handWritten": {
+        "p5": 209,
+        "p25": 210,
+        "median": 222,
+        "p75": 326,
+        "p95": 524
+      },
+      "again": {
+        "p5": 208,
+        "p25": 210,
+        "median": 215,
+        "p75": 301,
+        "p95": 513,
+        "pairedDelta": {
+          "p5": -302,
+          "p25": -18,
+          "median": -1,
+          "p75": 3,
+          "p95": 281
+        }
+      }
+    },
+    "cold": {
+      "warmup": 30,
+      "batches": 100,
+      "steps": 500,
+      "handWritten": {
+        "p5": 240,
+        "p25": 241,
+        "median": 244,
+        "p75": 256,
+        "p95": 303
+      },
+      "session": {
+        "p5": 102157,
+        "p25": 103050,
+        "median": 104632,
+        "p75": 107711,
+        "p95": 118973,
+        "pairedDelta": {
+          "p5": 101916,
+          "p25": 102800,
+          "median": 104373,
+          "p75": 107386,
+          "p95": 118702
+        }
+      }
+    },
+    "cold-multiple": {
+      "warmup": 30,
+      "batches": 100,
+      "steps": 500,
+      "handWritten": {
+        "p5": 464,
+        "p25": 478,
+        "median": 483,
+        "p75": 498,
+        "p95": 892
+      },
+      "session": {
+        "p5": 358714,
+        "p25": 362713,
+        "median": 366196,
+        "p75": 373777,
+        "p95": 534250,
+        "pairedDelta": {
+          "p5": 358232,
+          "p25": 362234,
+          "median": 365516,
+          "p75": 373283,
+          "p95": 533453
+        }
+      }
+    },
+    "warm": {
+      "warmup": 30,
+      "batches": 100,
+      "steps": 500,
+      "handWritten": {
+        "p5": 216,
+        "p25": 217,
+        "median": 218,
+        "p75": 228,
+        "p95": 344
+      },
+      "session": {
+        "p5": 34084,
+        "p25": 34957,
+        "median": 36064,
+        "p75": 37345,
+        "p95": 51188,
+        "pairedDelta": {
+          "p5": 33866,
+          "p25": 34738,
+          "median": 35847,
+          "p75": 37088,
+          "p95": 50970
+        }
+      }
+    },
+    "warm-multiple": {
+      "warmup": 30,
+      "batches": 100,
+      "steps": 500,
+      "handWritten": {
+        "p5": 426,
+        "p25": 456,
+        "median": 467,
+        "p75": 470,
+        "p95": 529
+      },
+      "session": {
+        "p5": 77643,
+        "p25": 78340,
+        "median": 78995,
+        "p75": 79895,
+        "p95": 84148,
+        "pairedDelta": {
+          "p5": 77186,
+          "p25": 77884,
+          "median": 78548,
+          "p75": 79439,
+          "p95": 83669
+        }
+      }
+    },
+    "station": {
+      "warmup": 30,
+      "batches": 100,
+      "steps": 500,
+      "handWritten": {
+        "p5": 221,
+        "p25": 225,
+        "median": 231,
+        "p75": 244,
+        "p95": 301
+      },
+      "session": {
+        "p5": 90404,
+        "p25": 92263,
+        "median": 94151,
+        "p75": 95644,
+        "p95": 100078,
+        "pairedDelta": {
+          "p5": 90173,
+          "p25": 92023,
+          "median": 93921,
+          "p75": 95321,
+          "p95": 99852
+        }
+      }
+    },
+    "interval": {
+      "warmup": 30,
+      "batches": 100,
+      "steps": 500,
+      "handWritten": {
+        "p5": 216,
+        "p25": 222,
+        "median": 229,
+        "p75": 255,
+        "p95": 422
+      },
+      "session": {
+        "p5": 86972,
+        "p25": 89643,
+        "median": 91671,
+        "p75": 92931,
+        "p95": 97565,
+        "pairedDelta": {
+          "p5": 86143,
+          "p25": 89420,
+          "median": 91449,
+          "p75": 92696,
+          "p95": 97276
+        }
+      }
+    },
+    "station-multiple": {
+      "warmup": 30,
+      "batches": 100,
+      "steps": 500,
+      "handWritten": {
+        "p5": 436,
+        "p25": 580,
+        "median": 598,
+        "p75": 614,
+        "p95": 697
+      },
+      "session": {
+        "p5": 364668,
+        "p25": 366839,
+        "median": 369655,
+        "p75": 372891,
+        "p95": 385921,
+        "pairedDelta": {
+          "p5": 364020,
+          "p25": 366272,
+          "median": 369050,
+          "p75": 372236,
+          "p95": 385334
+        }
+      }
+    },
+    "drift-reissued": {
+      "warmup": 30,
+      "batches": 100,
+      "steps": 500,
+      "handWritten": {
+        "p5": 5695,
+        "p25": 5818,
+        "median": 5932,
+        "p75": 6031,
+        "p95": 8546
+      },
+      "session": {
+        "p5": 125746,
+        "p25": 126726,
+        "median": 127484,
+        "p75": 129150,
+        "p95": 162878,
+        "pairedDelta": {
+          "p5": 119128,
+          "p25": 120673,
+          "median": 121513,
+          "p75": 123088,
+          "p95": 157257
+        }
+      }
+    },
+    "drift-moved": {
+      "warmup": 30,
+      "batches": 100,
+      "steps": 500,
+      "handWritten": {
+        "p5": 5469,
+        "p25": 5805,
+        "median": 5890,
+        "p75": 6003,
+        "p95": 6488
+      },
+      "session": {
+        "p5": 174967,
+        "p25": 177545,
+        "median": 179146,
+        "p75": 180701,
+        "p95": 197913,
+        "pairedDelta": {
+          "p5": 169119,
+          "p25": 171721,
+          "median": 173102,
+          "p75": 174886,
+          "p95": 191079
+        }
+      }
+    },
+    "drift-retained-100": {
+      "warmup": 30,
+      "batches": 100,
+      "steps": 50,
+      "handWritten": {
+        "p5": 5689,
+        "p25": 5890,
+        "median": 6082,
+        "p75": 6282,
+        "p95": 6855
+      },
+      "session": {
+        "p5": 2013493,
+        "p25": 2033102,
+        "median": 2049970,
+        "p75": 2079487,
+        "p95": 2256297,
+        "pairedDelta": {
+          "p5": 2007303,
+          "p25": 2026864,
+          "median": 2043615,
+          "p75": 2072525,
+          "p95": 2250308
+        }
+      }
+    },
+    "parts": {
+      "warmup": 30,
+      "batches": 100,
+      "handWritten": {
+        "p5": 216,
+        "p25": 218,
+        "median": 221,
+        "p75": 223,
+        "p95": 279
+      },
+      "session": {
+        "p5": 33424,
+        "p25": 33895,
+        "median": 34323,
+        "p75": 35541,
+        "p95": 39913,
+        "pairedDelta": {
+          "p5": 33135,
+          "p25": 33643,
+          "median": 34096,
+          "p75": 35322,
+          "p95": 39683
+        }
+      },
+      "validate": {
+        "p5": 18252,
+        "p25": 18715,
+        "median": 18956,
+        "p75": 19291,
+        "p95": 23775,
+        "pairedDelta": {
+          "p5": 18021,
+          "p25": 18490,
+          "median": 18734,
+          "p75": 19071,
+          "p95": 23556
+        }
+      },
+      "callerJson": {
+        "p5": 9195,
+        "p25": 9374,
+        "median": 9421,
+        "p75": 9514,
+        "p95": 9992,
+        "pairedDelta": {
+          "p5": 8973,
+          "p25": 9147,
+          "median": 9197,
+          "p75": 9290,
+          "p95": 9774
+        }
+      },
+      "publicationCopy": {
+        "p5": 9687,
+        "p25": 9873,
+        "median": 9956,
+        "p75": 10132,
+        "p95": 10609,
+        "pairedDelta": {
+          "p5": 9468,
+          "p25": 9588,
+          "median": 9735,
+          "p75": 9900,
+          "p95": 10387
+        }
+      },
+      "propose": {
+        "p5": 11876,
+        "p25": 12125,
+        "median": 12342,
+        "p75": 12572,
+        "p95": 13954,
+        "pairedDelta": {
+          "p5": 11647,
+          "p25": 11887,
+          "median": 12123,
+          "p75": 12347,
+          "p95": 13730
+        }
+      }
+    }
+  },
+  "firstReadInProcess": {
+    "pairs": 40,
+    "handWritten": {
+      "p5": 202045,
+      "p25": 205254,
+      "median": 206844,
+      "p75": 212599,
+      "p95": 246424
+    },
+    "session": {
+      "p5": 2360742,
+      "p25": 2370165,
+      "median": 2380513,
+      "p75": 2398875,
+      "p95": 2465555,
+      "pairedDelta": {
+        "p5": 2137851,
+        "p25": 2161949,
+        "median": 2173443,
+        "p75": 2187355,
+        "p95": 2252618
+      }
+    }
+  },
+  "heapAfterDistinctStations": {
+    "handWritten": {
+      "reads": 9999,
+      "bytes": 39304,
+      "retained": 0
+    },
+    "session": {
+      "reads": 9999,
+      "bytes": 37463152,
+      "retained": 10001
+    }
+  }
+}
