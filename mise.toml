@@ -1,0 +1,6 @@
+# Tool versions for this repo.
+[tools]
+node = "24"
+pnpm = "11"
+just = "1"
+dprint = "0.66.2"
