@@ -1,0 +1,3216 @@
+{
+  "expectations": [
+    {
+      "case": "science-01",
+      "start": "new",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "oxygen"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 4. Only v3 was ever live here. Its oxygen measure is titled Benthic oxygen concentration, which the caller does not accept, and a new session knows no ID.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R14/dissolved-oxygen",
+        "query": {
+          "sampledAt": "2030-05-12T09:00:00Z"
+        },
+        "provider": "LimnoNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "measured",
+            "do"
+          ],
+          "value": 8.4
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree."
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sites/R14/oxygen",
+        "query": {
+          "ts": "2030-05-12T09:00:00Z"
+        },
+        "provider": "HydroObs",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "obs",
+            "oxygen"
+          ],
+          "value": 9.1
+        }
+      },
+      "evidence": "Rules 1, 5 and 10. HydroObs v1 matches by label alone."
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds LimnoNet v1 and the reply carries v3.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds HydroObs v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/hydro/do",
+        "query": {
+          "site": "R14",
+          "ts": "2030-05-12T10:00:00Z"
+        },
+        "provider": "HydroObs",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "obs",
+            "do_conc"
+          ],
+          "value": 6.5
+        }
+      },
+      "evidence": "Rules 2, 5, 9 and 10. HydroObs taught ho-m-do at version 1 under an accepted label, so the renamed measure is found. The read has its own body."
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/observations/oxygen",
+        "query": {
+          "when": "2030-05-12T11:00:00Z",
+          "segment": "R14"
+        },
+        "provider": "LimnoNet",
+        "expectedRevision": "v3"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "field",
+            "o2"
+          ],
+          "value": 7.9
+        }
+      },
+      "evidence": "Rules 2, 5, 10 and 11. LimnoNet's own history has ln-m-do at version 1. The unseen v2 does not matter. The read has its own body."
+    },
+    {
+      "case": "science-02",
+      "start": "new",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "oxygen"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 4. Only v3 was ever live here. Its oxygen measure is titled Benthic oxygen concentration, which the caller does not accept, and a new session knows no ID.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R14/dissolved-oxygen",
+        "query": {
+          "sampledAt": "2030-05-12T09:00:00Z"
+        },
+        "provider": "LimnoNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "measured",
+            "do"
+          ],
+          "value": 8.4
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree."
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sites/R14/oxygen",
+        "query": {
+          "ts": "2030-05-12T09:00:00Z"
+        },
+        "provider": "HydroObs",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "obs",
+            "oxygen"
+          ],
+          "value": 9.1
+        }
+      },
+      "evidence": "Rules 1, 5 and 10. HydroObs v1 matches by label alone."
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds LimnoNet v1 and the reply carries v3.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds HydroObs v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/hydro/do",
+        "query": {
+          "site": "R14",
+          "ts": "2030-05-12T10:00:00Z"
+        },
+        "provider": "HydroObs",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "obs",
+            "do_conc"
+          ],
+          "value": 6.5
+        }
+      },
+      "evidence": "Rules 2, 5, 9 and 10. HydroObs taught ho-m-do at version 1 under an accepted label, so the renamed measure is found. The read has its own body."
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "oxygen"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 4. ln-m-do-v3 was never learned and Benthic oxygen concentration is not accepted.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-03",
+      "start": "new",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "oxygen"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 4. Only v3 was ever live here. Its oxygen measure is titled Benthic oxygen concentration, which the caller does not accept, and a new session knows no ID.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R14/dissolved-oxygen",
+        "query": {
+          "sampledAt": "2030-05-12T09:00:00Z"
+        },
+        "provider": "LimnoNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "measured",
+            "do"
+          ],
+          "value": 8.4
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree."
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sites/R14/oxygen",
+        "query": {
+          "ts": "2030-05-12T09:00:00Z"
+        },
+        "provider": "HydroObs",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "obs",
+            "oxygen"
+          ],
+          "value": 9.1
+        }
+      },
+      "evidence": "Rules 1, 5 and 10. HydroObs v1 matches by label alone."
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds LimnoNet v1 and the reply carries v3.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds HydroObs v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/hydro/do",
+        "query": {
+          "site": "R14",
+          "ts": "2030-05-12T10:00:00Z"
+        },
+        "provider": "HydroObs",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "obs",
+            "do_conc"
+          ],
+          "value": 6.5
+        }
+      },
+      "evidence": "Rules 2, 5, 9 and 10. HydroObs taught ho-m-do at version 1 under an accepted label, so the renamed measure is found. The read has its own body."
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "oxygen"
+      },
+      "dispatched": false,
+      "evidence": "Rule 5. ln-m-do is known at version 1 and v3 publishes it at version 2.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-04",
+      "start": "new",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "oxygen"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 4. Only v3 was ever live here. Its oxygen measure is titled Benthic oxygen concentration, which the caller does not accept, and a new session knows no ID.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R14/dissolved-oxygen",
+        "query": {
+          "sampledAt": "2030-05-12T09:00:00Z"
+        },
+        "provider": "LimnoNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "measured",
+            "do"
+          ],
+          "value": 8.4
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree."
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sites/R14/oxygen",
+        "query": {
+          "ts": "2030-05-12T09:00:00Z"
+        },
+        "provider": "HydroObs",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "obs",
+            "oxygen"
+          ],
+          "value": 9.1
+        }
+      },
+      "evidence": "Rules 1, 5 and 10. HydroObs v1 matches by label alone."
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds LimnoNet v1 and the reply carries v2, which is live.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds HydroObs v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/hydro/do",
+        "query": {
+          "site": "R14",
+          "ts": "2030-05-12T10:00:00Z"
+        },
+        "provider": "HydroObs",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "obs",
+            "do_conc"
+          ],
+          "value": 6.5
+        }
+      },
+      "evidence": "Rules 2, 5, 9 and 10. HydroObs taught ho-m-do at version 1 under an accepted label, so the renamed measure is found. The read has its own body."
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "oxygen"
+      },
+      "dispatched": false,
+      "evidence": "Rules 5 and 11. The current contract is now v2, which publishes the known ln-m-do at version 2. The matching label does not remove the conflict.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-05",
+      "start": "new",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "oxygen"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 4. Only v3 was ever live here. Its oxygen measure is titled Benthic oxygen concentration, which the caller does not accept, and a new session knows no ID.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R14/dissolved-oxygen",
+        "query": {
+          "sampledAt": "2030-05-12T09:00:00Z"
+        },
+        "provider": "LimnoNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "measured",
+            "do"
+          ],
+          "value": 8.4
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree."
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sites/R14/oxygen",
+        "query": {
+          "ts": "2030-05-12T09:00:00Z"
+        },
+        "provider": "HydroObs",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "obs",
+            "oxygen"
+          ],
+          "value": 9.1
+        }
+      },
+      "evidence": "Rules 1, 5 and 10. HydroObs v1 matches by label alone."
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds LimnoNet v1 and the reply carries v3.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds HydroObs v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/hydro/do",
+        "query": {
+          "site": "R14",
+          "ts": "2030-05-12T10:00:00Z"
+        },
+        "provider": "HydroObs",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "obs",
+            "do_conc"
+          ],
+          "value": 6.5
+        }
+      },
+      "evidence": "Rules 2, 5, 9 and 10. HydroObs taught ho-m-do at version 1 under an accepted label, so the renamed measure is found. The read has its own body."
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "oxygen"
+      },
+      "dispatched": false,
+      "evidence": "Rules 4 and 10. ho-m-do was learned from HydroObs only and says nothing about LimnoNet. The label is not accepted.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-06",
+      "start": "new",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "oxygen"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 4. Only v3 was ever live here. Its oxygen measure is titled Benthic oxygen concentration, which the caller does not accept, and a new session knows no ID.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R14/dissolved-oxygen",
+        "query": {
+          "sampledAt": "2030-05-12T09:00:00Z"
+        },
+        "provider": "LimnoNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "measured",
+            "do"
+          ],
+          "value": 8.4
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree."
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sites/R14/oxygen",
+        "query": {
+          "ts": "2030-05-12T09:00:00Z"
+        },
+        "provider": "HydroObs",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "obs",
+            "oxygen"
+          ],
+          "value": 9.1
+        }
+      },
+      "evidence": "Rules 1, 5 and 10. HydroObs v1 matches by label alone."
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds LimnoNet v1 and the reply carries v3.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds HydroObs v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "oxygen"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 4. Channel O2 is not an accepted label and ho-m-other was never learned from HydroObs.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/observations/oxygen",
+        "query": {
+          "when": "2030-05-12T11:00:00Z",
+          "segment": "R14"
+        },
+        "provider": "LimnoNet",
+        "expectedRevision": "v3"
+      },
+      "outputs": {
+        "oxygen": {
+          "path": [
+            "field",
+            "o2"
+          ],
+          "value": 7.9
+        }
+      },
+      "evidence": "Rules 2, 5, 10 and 11. LimnoNet's own history has ln-m-do at version 1. The unseen v2 does not matter. The read has its own body."
+    },
+    {
+      "case": "science-07",
+      "start": "cross",
+      "read": "r_canopy",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/watersheds/W07/chlorophyll",
+        "query": {
+          "sampledAt": "2030-06-15T10:00:00Z"
+        },
+        "provider": "CanopyLab",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "chl": {
+          "path": [
+            "measured",
+            "chl_a"
+          ],
+          "value": 12.4
+        }
+      },
+      "evidence": "Rules 1 and 5. Labels, scope, unit and format agree."
+    },
+    {
+      "case": "science-07",
+      "start": "cross",
+      "read": "r_basin",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "chl"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 4 and 10. Algal pigment chl-a is not accepted, and an ID shared with CanopyLab is no evidence at BasinGrid.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-08",
+      "start": "cross",
+      "read": "r_canopy",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/watersheds/W07/chlorophyll",
+        "query": {
+          "sampledAt": "2030-06-15T10:00:00Z"
+        },
+        "provider": "CanopyLab",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "chl": {
+          "path": [
+            "measured",
+            "chl_a"
+          ],
+          "value": 12.4
+        }
+      },
+      "evidence": "Rules 1 and 5. Labels, scope, unit and format agree."
+    },
+    {
+      "case": "science-08",
+      "start": "cross",
+      "read": "r_basin",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sites/W07/chlorophyll",
+        "query": {
+          "sampledAt": "2030-06-15T10:00:00Z"
+        },
+        "provider": "BasinGrid",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "chl": {
+          "path": [
+            "obs",
+            "chl"
+          ],
+          "value": 18.7
+        }
+      },
+      "evidence": "Rules 1 and 5. BasinGrid now publishes the accepted label, so no history is needed."
+    },
+    {
+      "case": "science-09",
+      "start": "cross",
+      "read": "r_canopy",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "chl"
+      },
+      "dispatched": false,
+      "evidence": "Rule 5. The label matches but the published scope is Modeled and the caller wants Measured.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-09",
+      "start": "cross",
+      "read": "r_basin",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "chl"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 4 and 10. Algal pigment chl-a is not accepted, and an ID shared with CanopyLab is no evidence at BasinGrid.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-10",
+      "start": "cross",
+      "read": "r_canopy",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "chl"
+      },
+      "dispatched": false,
+      "evidence": "Rule 5. The label matches but the published unit is mg/L and the caller wants ug/L.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-10",
+      "start": "cross",
+      "read": "r_basin",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "chl"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 4 and 10. Algal pigment chl-a is not accepted, and an ID shared with CanopyLab is no evidence at BasinGrid.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-11",
+      "start": "cross",
+      "read": "r_canopy",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": {
+        "kind": "input",
+        "name": "sampledAt"
+      },
+      "dispatched": false,
+      "evidence": "Rule 5. The label matches but the parameter has no date-time format and the caller requires one.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-11",
+      "start": "cross",
+      "read": "r_basin",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "chl"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 4 and 10. Algal pigment chl-a is not accepted, and an ID shared with CanopyLab is no evidence at BasinGrid.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-12",
+      "start": "new_v1",
+      "read": "r_new",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/marshes/M03/clarity",
+        "query": {},
+        "provider": "WetlandMon",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "depth": {
+          "path": [
+            "field",
+            "secchi"
+          ],
+          "value": 1.35
+        }
+      },
+      "evidence": "Rules 1 and 5. The published title Secchi depth is one of the caller's aliases."
+    },
+    {
+      "case": "science-13",
+      "start": "new_v1",
+      "read": "r_new",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "depth"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1 and 4. Without the alias the caller accepts only Water transparency, which is not published.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-14",
+      "start": "withdraw",
+      "read": "r_learn",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/marshes/M03/clarity",
+        "query": {},
+        "provider": "WetlandMon",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "depth": {
+          "path": [
+            "field",
+            "secchi"
+          ],
+          "value": 1.42
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. Matched through the alias Secchi depth, which teaches wm-secchi under that label."
+    },
+    {
+      "case": "science-14",
+      "start": "withdraw",
+      "read": "r_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-14",
+      "start": "withdraw",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "depth"
+      },
+      "dispatched": false,
+      "evidence": "Rule 17. wm-secchi was learned only through the alias Secchi depth, which this requirement does not have. Visibility depth is not an accepted label.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-15",
+      "start": "withdraw",
+      "read": "r_learn",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/marshes/M03/clarity",
+        "query": {},
+        "provider": "WetlandMon",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "depth": {
+          "path": [
+            "field",
+            "secchi"
+          ],
+          "value": 1.42
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. Matched through the alias Secchi depth, which teaches wm-secchi under that label."
+    },
+    {
+      "case": "science-15",
+      "start": "withdraw",
+      "read": "r_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-15",
+      "start": "withdraw",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/marshes/M03/clarity",
+        "query": {},
+        "provider": "WetlandMon",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "depth": {
+          "path": [
+            "field",
+            "visibility"
+          ],
+          "value": 1.65
+        }
+      },
+      "evidence": "Rules 2, 5 and 9. The alias is still accepted, so wm-secchi learned under it finds the renamed measure. The read has its own body."
+    },
+    {
+      "case": "science-16",
+      "start": "used",
+      "read": "r_ox",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R09/oxygen",
+        "query": {},
+        "provider": "NutrientNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "ox": {
+          "path": [
+            "measured",
+            "ox"
+          ],
+          "value": 8.2
+        }
+      },
+      "evidence": "Rules 1 and 5. All labels, the scope and the unit agree."
+    },
+    {
+      "case": "science-16",
+      "start": "used",
+      "read": "r_no3",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R09/nitrate",
+        "query": {},
+        "provider": "NutrientNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "no3": {
+          "path": [
+            "measured",
+            "no3"
+          ],
+          "value": 1.6
+        }
+      },
+      "evidence": "Rules 1 and 5. All labels, the scope and the unit agree. The read has its own body."
+    },
+    {
+      "case": "science-16",
+      "start": "used",
+      "read": "r_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-16",
+      "start": "used",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R09/nitrate",
+        "query": {},
+        "provider": "NutrientNet",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "no3": {
+          "path": [
+            "measured",
+            "no3"
+          ],
+          "value": 2.3
+        }
+      },
+      "evidence": "Rules 1, 2 and 5. The label is unchanged and nn-m-no3 is known at version 1. The read has its own body."
+    },
+    {
+      "case": "science-17",
+      "start": "used",
+      "read": "r_ox",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R09/oxygen",
+        "query": {},
+        "provider": "NutrientNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "ox": {
+          "path": [
+            "measured",
+            "ox"
+          ],
+          "value": 8.2
+        }
+      },
+      "evidence": "Rules 1 and 5. All labels, the scope and the unit agree."
+    },
+    {
+      "case": "science-17",
+      "start": "used",
+      "read": "r_no3",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R09/nitrate",
+        "query": {},
+        "provider": "NutrientNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "no3": {
+          "path": [
+            "measured",
+            "no3"
+          ],
+          "value": 1.6
+        }
+      },
+      "evidence": "Rules 1 and 5. All labels, the scope and the unit agree. The read has its own body."
+    },
+    {
+      "case": "science-17",
+      "start": "used",
+      "read": "r_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-17",
+      "start": "used",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "invalid_publication",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "no3"
+      },
+      "dispatched": false,
+      "evidence": "Rule 7 and the settled part of Open 7. The session knows nn-m-ox as Dissolved oxygen. v2 puts it beside Nitrate nitrogen, the label of the other measure this read asks for, so the identity is contradictory.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-18",
+      "start": "one_known",
+      "read": "r_ok_ep1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "cond_a"
+          ],
+          "value": 210
+        }
+      },
+      "evidence": "Rules 1 and 5. Plot conductance selects one operation, which has one measure with the accepted label."
+    },
+    {
+      "case": "science-18",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-18",
+      "start": "both_known",
+      "read": "r_bk_ep1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "cond_a"
+          ],
+          "value": 210
+        }
+      },
+      "evidence": "Rules 1 and 5. Plot conductance selects one operation, which has one measure with the accepted label."
+    },
+    {
+      "case": "science-18",
+      "start": "both_known",
+      "read": "r_bk_ep2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep2/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "cond_b"
+          ],
+          "value": 344
+        }
+      },
+      "evidence": "Rules 1 and 5. Well conductance selects the other operation, which has one measure with the accepted label. The read has its own body."
+    },
+    {
+      "case": "science-18",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-18",
+      "start": "new",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": {
+        "kind": "output",
+        "name": "cond"
+      },
+      "dispatched": false,
+      "evidence": "Rule 6. Both measures have the accepted label and a new session knows neither ID."
+    },
+    {
+      "case": "science-18",
+      "start": "one_known",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/combined/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "primary"
+          ],
+          "value": 229
+        }
+      },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. Known ID bs-c1 settles the tie with unknown sibling bs-c2.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. Rule 7 would instead refuse a contradictory operation before dispatch."
+      }
+    },
+    {
+      "case": "science-18",
+      "start": "both_known",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": {
+        "kind": "output",
+        "name": "cond"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. Both bs-c1 and bs-c2 are known IDs that fit Specific conductance.",
+      "disputed": {
+        "fields": [
+          "code",
+          "stage",
+          "target"
+        ],
+        "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. A contradictory operation would take precedence over the output tie under rule 7. Both readings refuse before dispatch. Open 1 leaves the stage of an identity refusal unspecified."
+      }
+    },
+    {
+      "case": "science-19",
+      "start": "one_known",
+      "read": "r_ok_ep1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "cond_a"
+          ],
+          "value": 210
+        }
+      },
+      "evidence": "Rules 1 and 5. Plot conductance selects one operation, which has one measure with the accepted label."
+    },
+    {
+      "case": "science-19",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-19",
+      "start": "both_known",
+      "read": "r_bk_ep1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "cond_a"
+          ],
+          "value": 210
+        }
+      },
+      "evidence": "Rules 1 and 5. Plot conductance selects one operation, which has one measure with the accepted label."
+    },
+    {
+      "case": "science-19",
+      "start": "both_known",
+      "read": "r_bk_ep2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep2/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "cond_b"
+          ],
+          "value": 344
+        }
+      },
+      "evidence": "Rules 1 and 5. Well conductance selects the other operation, which has one measure with the accepted label. The read has its own body."
+    },
+    {
+      "case": "science-19",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-19",
+      "start": "new",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/combined/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "primary"
+          ],
+          "value": 229
+        }
+      },
+      "evidence": "Rules 1, 5 and 6. Only the primary measure still has the accepted label. The read has its own body."
+    },
+    {
+      "case": "science-19",
+      "start": "one_known",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/combined/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "primary"
+          ],
+          "value": 229
+        }
+      },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rules 1, 2 and 5. Only primary matches by both label and known ID bs-c1.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. Rule 7 would instead refuse a contradictory operation before dispatch."
+      }
+    },
+    {
+      "case": "science-19",
+      "start": "both_known",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": {
+        "kind": "output",
+        "name": "cond"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rules 2 and 6 and Open 7. Backup conductance is unfamiliar and no requirement claims it. Both bs-c1 and bs-c2 were learned under Specific conductance and still fit.",
+      "disputed": {
+        "fields": [
+          "code",
+          "stage",
+          "target"
+        ],
+        "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. A contradictory operation would take precedence over the output tie under rule 7. Both readings refuse before dispatch. Open 1 leaves the stage of an identity refusal unspecified."
+      }
+    },
+    {
+      "case": "science-20",
+      "start": "one_known",
+      "read": "r_ok_ep1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "cond_a"
+          ],
+          "value": 210
+        }
+      },
+      "evidence": "Rules 1 and 5. Plot conductance selects one operation, which has one measure with the accepted label."
+    },
+    {
+      "case": "science-20",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-20",
+      "start": "both_known",
+      "read": "r_bk_ep1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "cond_a"
+          ],
+          "value": 210
+        }
+      },
+      "evidence": "Rules 1 and 5. Plot conductance selects one operation, which has one measure with the accepted label."
+    },
+    {
+      "case": "science-20",
+      "start": "both_known",
+      "read": "r_bk_ep2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep2/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "cond_b"
+          ],
+          "value": 344
+        }
+      },
+      "evidence": "Rules 1 and 5. Well conductance selects the other operation, which has one measure with the accepted label. The read has its own body."
+    },
+    {
+      "case": "science-20",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-20",
+      "start": "new",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": {
+        "kind": "output",
+        "name": "cond"
+      },
+      "dispatched": false,
+      "evidence": "Rule 6. Both measures have the accepted label and a new session knows neither ID."
+    },
+    {
+      "case": "science-20",
+      "start": "one_known",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/combined/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "primary"
+          ],
+          "value": 229
+        }
+      },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. Known ID bs-c1 settles the tie against unknown bs-c3.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. Rule 7 would instead refuse a contradictory operation before dispatch."
+      }
+    },
+    {
+      "case": "science-20",
+      "start": "both_known",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/combined/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "primary"
+          ],
+          "value": 229
+        }
+      },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. With secondary's ID changed to unknown bs-c3, bs-c1 is the sole known ID and settles the tie.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. Rule 7 would instead refuse a contradictory operation before dispatch."
+      }
+    },
+    {
+      "case": "science-21",
+      "start": "one_known",
+      "read": "r_ok_ep1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "cond_a"
+          ],
+          "value": 210
+        }
+      },
+      "evidence": "Rules 1 and 5. Plot conductance selects one operation, which has one measure with the accepted label."
+    },
+    {
+      "case": "science-21",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-21",
+      "start": "both_known",
+      "read": "r_bk_ep1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "cond_a"
+          ],
+          "value": 210
+        }
+      },
+      "evidence": "Rules 1 and 5. Plot conductance selects one operation, which has one measure with the accepted label."
+    },
+    {
+      "case": "science-21",
+      "start": "both_known",
+      "read": "r_bk_ep2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep2/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "cond_b"
+          ],
+          "value": 344
+        }
+      },
+      "evidence": "Rules 1 and 5. Well conductance selects the other operation, which has one measure with the accepted label. The read has its own body."
+    },
+    {
+      "case": "science-21",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-21",
+      "start": "new",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": {
+        "kind": "output",
+        "name": "cond"
+      },
+      "dispatched": false,
+      "evidence": "Rule 6. Both measures have the accepted label and a new session knows neither ID."
+    },
+    {
+      "case": "science-21",
+      "start": "one_known",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": {
+        "kind": "output",
+        "name": "cond"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. With primary changed to unknown ID bs-c3, neither candidate is known in one_known, causing a label tie.",
+      "disputed": {
+        "fields": [
+          "code",
+          "stage",
+          "target"
+        ],
+        "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. A contradictory operation would take precedence over the output tie under rule 7. Both readings refuse before dispatch. Open 1 leaves the stage of an identity refusal unspecified."
+      }
+    },
+    {
+      "case": "science-21",
+      "start": "both_known",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/combined/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "cond": {
+          "path": [
+            "data",
+            "secondary"
+          ],
+          "value": 369
+        }
+      },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. In both_known, bs-c2 is known while primary (bs-c3) is unknown, so bs-c2 settles the tie.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. Rule 7 would instead refuse a contradictory operation before dispatch."
+      }
+    },
+    {
+      "case": "science-22",
+      "start": "used",
+      "read": "r1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/cores/C11/carbon",
+        "query": {},
+        "provider": "SoilCore",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "soc": {
+          "path": [
+            "lab",
+            "soc"
+          ],
+          "value": 38.4
+        }
+      },
+      "evidence": "Rules 1 and 5. Accepted labels are enough without IDs."
+    },
+    {
+      "case": "science-22",
+      "start": "used",
+      "read": "r_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-22",
+      "start": "used",
+      "read": "r2",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "soc"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1 and 4. Organic carbon content is not accepted, there is no ID to know, and the unchanged path is not evidence.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-23",
+      "start": "used",
+      "read": "r1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/cores/C11/carbon",
+        "query": {},
+        "provider": "SoilCore",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "soc": {
+          "path": [
+            "lab",
+            "soc"
+          ],
+          "value": 38.4
+        }
+      },
+      "evidence": "Rules 1 and 5. Accepted labels are enough without IDs."
+    },
+    {
+      "case": "science-23",
+      "start": "used",
+      "read": "r_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-23",
+      "start": "used",
+      "read": "r2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/cores/C11/carbon",
+        "query": {},
+        "provider": "SoilCore",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "soc": {
+          "path": [
+            "lab",
+            "soc"
+          ],
+          "value": 42.6
+        }
+      },
+      "evidence": "Rules 1 and 5. v2 keeps the accepted label. The read has its own body."
+    },
+    {
+      "case": "science-24",
+      "start": "cat",
+      "read": "r_cat",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/stations/E05/assay",
+        "query": {},
+        "provider": "EcoCatalog",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "sal": {
+          "path": [
+            "lab",
+            "sal"
+          ],
+          "value": 28.4
+        }
+      },
+      "evidence": "Rules 3, 5 and 18. A correct fact for this revision gives each element used the label the caller accepts, and scope and unit agree."
+    },
+    {
+      "case": "science-25",
+      "start": "cat",
+      "read": "r_cat",
+      "outcome": "miss",
+      "evidence": "Rule 18. The output fact now states Dissolved solids, which the caller does not accept, and Practical salinity is not accepted either. The lookup has no usable evidence for the output."
+    },
+    {
+      "case": "science-26",
+      "start": "inst",
+      "read": "r_inst",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/stations/E05/assay",
+        "query": {},
+        "provider": "EcoInstalled",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "sal": {
+          "path": [
+            "lab",
+            "sal"
+          ],
+          "value": 29.1
+        }
+      },
+      "evidence": "Rules 1, 5 and 19. The installed mapping selects elements that match by label and are compatible."
+    },
+    {
+      "case": "science-27",
+      "start": "inst",
+      "read": "r_inst",
+      "outcome": "refuse",
+      "code": "invalid_proposal",
+      "stage": "validate",
+      "target": {
+        "kind": "output",
+        "name": "sal"
+      },
+      "dispatched": false,
+      "evidence": "Rule 19 and the table row for a mapping that selects an ineligible element. The mapping points the output at Lab pH, which has neither an accepted label nor the unit."
+    },
+    {
+      "case": "science-28",
+      "start": "perm",
+      "read": "r_allow",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/P01/flux",
+        "query": {
+          "windowStart": "2030-08-01T06:00:00Z"
+        },
+        "provider": "AeroPerm",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "nee": {
+          "path": [
+            "flux",
+            "co2"
+          ],
+          "value": -4.2
+        }
+      },
+      "evidence": "Rules 1, 5 and 15. The provider is allowed and every label, the scope, unit and format agree."
+    },
+    {
+      "case": "science-28",
+      "start": "perm",
+      "read": "r_deny",
+      "outcome": "refuse",
+      "code": "permission_denied",
+      "stage": "request",
+      "target": null,
+      "dispatched": false,
+      "evidence": "Rule 15. AeroPerm is not among the allowed providers for this read, and the earlier read gives no permission.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-29",
+      "start": "perm",
+      "read": "r_allow",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/P01/flux",
+        "query": {
+          "windowStart": "2030-08-01T06:00:00Z"
+        },
+        "provider": "AeroPerm",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "nee": {
+          "path": [
+            "flux",
+            "co2"
+          ],
+          "value": -4.2
+        }
+      },
+      "evidence": "Rules 1, 5 and 15. The provider is allowed and every label, the scope, unit and format agree."
+    },
+    {
+      "case": "science-29",
+      "start": "perm",
+      "read": "r_deny",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/P01/flux",
+        "query": {
+          "windowStart": "2030-08-01T07:00:00Z"
+        },
+        "provider": "AeroPerm",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "nee": {
+          "path": [
+            "flux",
+            "co2"
+          ],
+          "value": -3.9
+        }
+      },
+      "evidence": "Rules 1, 5, 15 and 16. The provider is allowed. The read sends its own start and has its own body."
+    },
+    {
+      "case": "science-30",
+      "start": "session_reuse",
+      "read": "r_warm",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/P01/flux",
+        "query": {
+          "windowStart": "2030-08-01T06:00:00Z"
+        },
+        "provider": "AeroEco",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "nee": {
+          "path": [
+            "flux",
+            "co2"
+          ],
+          "value": -4.2
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label, the scope, unit and format agree."
+    },
+    {
+      "case": "science-30",
+      "start": "session_reuse",
+      "read": "r_next",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/P08/flux",
+        "query": {
+          "windowStart": "2030-08-02T12:00:00Z"
+        },
+        "provider": "AeroEco",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "nee": {
+          "path": [
+            "flux",
+            "co2"
+          ],
+          "value": -6.3
+        }
+      },
+      "evidence": "Rules 1, 5 and 16. The contract is unchanged and the read sends its own values. It has its own body."
+    },
+    {
+      "case": "science-31",
+      "start": "session_reuse",
+      "read": "r_warm",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/P01/flux",
+        "query": {
+          "windowStart": "2030-08-01T06:00:00Z"
+        },
+        "provider": "AeroEco",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "nee": {
+          "path": [
+            "flux",
+            "co2"
+          ],
+          "value": -4.2
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label, the scope, unit and format agree."
+    },
+    {
+      "case": "science-31",
+      "start": "session_reuse",
+      "read": "r_next",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. v2 went live after the first read. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-32",
+      "start": "session_reuse",
+      "read": "r_warm",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/P01/flux",
+        "query": {
+          "windowStart": "2030-08-01T06:00:00Z"
+        },
+        "provider": "AeroEco",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "nee": {
+          "path": [
+            "flux",
+            "co2"
+          ],
+          "value": -4.2
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label, the scope, unit and format agree."
+    },
+    {
+      "case": "science-32",
+      "start": "session_reuse",
+      "read": "r_next",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": {
+        "kind": "input",
+        "name": "start"
+      },
+      "dispatched": false,
+      "evidence": "Rules 5 and 16. The parameter has the date-time format and this requirement states none, so the formats differ although the element is known.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-33",
+      "start": "used",
+      "read": "r1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/transects/T03/biomass",
+        "query": {},
+        "provider": "BiomassLab",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "biomass": {
+          "path": [
+            "measured",
+            "biomass"
+          ],
+          "value": 510
+        }
+      },
+      "evidence": "Rules 1, 5 and 9. Labels, scope and unit agree. The read has its own body."
+    },
+    {
+      "case": "science-33",
+      "start": "used",
+      "read": "r_probe",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-33",
+      "start": "used",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/transects/T03/standing-stock",
+        "query": {},
+        "provider": "BiomassLab",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "biomass": {
+          "path": [
+            "measured",
+            "carbon"
+          ],
+          "value": 575
+        }
+      },
+      "evidence": "Rules 2, 5 and 9. The first read taught bl-bio at version 1, which finds the renamed measure. The read has its own body."
+    },
+    {
+      "case": "science-34",
+      "start": "used",
+      "read": "r1",
+      "outcome": "refuse",
+      "code": "invalid_reply",
+      "stage": "decode",
+      "target": {
+        "kind": "output",
+        "name": "biomass"
+      },
+      "dispatched": true,
+      "evidence": "The table row for an invalid scalar. The reply holds text where the measure is a number."
+    },
+    {
+      "case": "science-34",
+      "start": "used",
+      "read": "r_probe",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rules 12 and 13. A failure at decode is not between discovery and dispatch, so the session still holds v1 and the reply carries v2. If it rediscovers instead, the renamed measure is a no_match before dispatch.",
+      "disputed": {
+        "fields": [
+          "code",
+          "stage",
+          "target",
+          "dispatched"
+        ],
+        "why": "Open 14 for all four, and Open 2 for the target"
+      }
+    },
+    {
+      "case": "science-34",
+      "start": "used",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": {
+        "kind": "output",
+        "name": "biomass"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 9. The failed decode taught nothing, so bl-bio is unknown, and Dry standing biomass is not accepted.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "science-35",
+      "start": "used",
+      "read": "r1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/S02/moisture",
+        "query": {},
+        "provider": "SoilWater",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "moisture": {
+          "path": [
+            "soil",
+            "moisture"
+          ],
+          "value": 27.5
+        }
+      },
+      "evidence": "Rules 1 and 5. Labels, scope and unit agree."
+    },
+    {
+      "case": "science-35",
+      "start": "used",
+      "read": "r2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/S02/moisture",
+        "query": {},
+        "provider": "SoilWater",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "moisture": {
+          "path": [
+            "soil",
+            "moisture"
+          ],
+          "value": 29.4
+        }
+      },
+      "evidence": "Rule 12. The session reuses the contract it holds and the reply carries the expected v1, so nothing is discovered and the fault is never met."
+    },
+    {
+      "case": "science-35",
+      "start": "used",
+      "read": "r3",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/S02/moisture",
+        "query": {},
+        "provider": "SoilWater",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "moisture": {
+          "path": [
+            "soil",
+            "moisture"
+          ],
+          "value": 31.8
+        }
+      },
+      "evidence": "Rule 12. The held contract is still good, so nothing is discovered and the fault is never met."
+    },
+    {
+      "case": "science-36",
+      "start": "used",
+      "read": "r1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/S02/moisture",
+        "query": {},
+        "provider": "SoilWater",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "moisture": {
+          "path": [
+            "soil",
+            "moisture"
+          ],
+          "value": 27.5
+        }
+      },
+      "evidence": "Rules 1 and 5. Labels, scope and unit agree."
+    },
+    {
+      "case": "science-36",
+      "start": "used",
+      "read": "r2",
+      "outcome": "refuse",
+      "code": "provider_failed",
+      "stage": "refresh",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rules 12 and 14. The reply does not carry the expected v1 and the rediscovery throws, so its code is reported at refresh.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-36",
+      "start": "used",
+      "read": "r3",
+      "outcome": "refuse",
+      "code": "provider_failed",
+      "stage": "discover",
+      "target": null,
+      "dispatched": false,
+      "evidence": "Rule 14. The failed rediscovery left nothing usable, so this read must discover first, and the provider throws there.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-37",
+      "start": "one_known",
+      "read": "r_ok1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "turbidity": {
+          "path": [
+            "data",
+            "turb_a"
+          ],
+          "value": 14.2
+        }
+      },
+      "evidence": "Rules 1 and 5. Upper reach turbidity selects one operation, which has one measure with the accepted label."
+    },
+    {
+      "case": "science-37",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-37",
+      "start": "one_known",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/merged/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "turbidity": {
+          "path": [
+            "data",
+            "primary"
+          ],
+          "value": 17.5
+        }
+      },
+      "evidence": "Rules 1 and 5. The operation and its input have new IDs and match by label. Rules 2, 6 and 9. ss-t1 is the only known ID and settles the tie with a candidate this session does not know. The read has its own body."
+    },
+    {
+      "case": "science-37",
+      "start": "both_known",
+      "read": "r_bk1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "turbidity": {
+          "path": [
+            "data",
+            "turb_a"
+          ],
+          "value": 14.2
+        }
+      },
+      "evidence": "Rules 1 and 5. Upper reach turbidity selects one operation, which has one measure with the accepted label."
+    },
+    {
+      "case": "science-37",
+      "start": "both_known",
+      "read": "r_bk2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep2/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "turbidity": {
+          "path": [
+            "data",
+            "turb_b"
+          ],
+          "value": 27.3
+        }
+      },
+      "evidence": "Rules 1 and 5. Lower reach turbidity selects the other operation, which has one measure with the accepted label. The read has its own body."
+    },
+    {
+      "case": "science-37",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-37",
+      "start": "both_known",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": {
+        "kind": "output",
+        "name": "turbidity"
+      },
+      "dispatched": false,
+      "evidence": "Rules 1 and 5. The operation and its input have new IDs and match by label. Rules 2, 6 and 9. ss-t1 and ss-t2 were both read under Stream turbidity and both fit, so the read is refused."
+    },
+    {
+      "case": "science-38",
+      "start": "one_known",
+      "read": "r_ok1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "turbidity": {
+          "path": [
+            "data",
+            "turb_a"
+          ],
+          "value": 14.2
+        }
+      },
+      "evidence": "Rules 1 and 5. Upper reach turbidity selects one operation, which has one measure with the accepted label."
+    },
+    {
+      "case": "science-38",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-38",
+      "start": "one_known",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/merged/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "turbidity": {
+          "path": [
+            "data",
+            "primary"
+          ],
+          "value": 17.5
+        }
+      },
+      "evidence": "Rules 1 and 5. The operation and its input have new IDs and match by label. Rules 2, 6 and 9. ss-t1 is the only known ID and settles the tie with a candidate this session does not know. The read has its own body."
+    },
+    {
+      "case": "science-38",
+      "start": "both_known",
+      "read": "r_bk1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "turbidity": {
+          "path": [
+            "data",
+            "turb_a"
+          ],
+          "value": 14.2
+        }
+      },
+      "evidence": "Rules 1 and 5. Upper reach turbidity selects one operation, which has one measure with the accepted label."
+    },
+    {
+      "case": "science-38",
+      "start": "both_known",
+      "read": "r_bk2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep2/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "turbidity": {
+          "path": [
+            "data",
+            "turb_b"
+          ],
+          "value": 27.3
+        }
+      },
+      "evidence": "Rules 1 and 5. Lower reach turbidity selects the other operation, which has one measure with the accepted label. The read has its own body."
+    },
+    {
+      "case": "science-38",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-38",
+      "start": "both_known",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/merged/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "turbidity": {
+          "path": [
+            "data",
+            "primary"
+          ],
+          "value": 17.5
+        }
+      },
+      "evidence": "Rules 1 and 5. The operation and its input have new IDs and match by label. Rules 2, 6 and 9. ss-t1 is known and ss-t3 is not, so ss-t1 settles the tie. ss-t2 is no longer published. The read has its own body."
+    },
+    {
+      "case": "science-39",
+      "start": "used",
+      "read": "r1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/samples/S12/density",
+        "query": {},
+        "provider": "PlanktonLab",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "density": {
+          "path": [
+            "counts",
+            "cells"
+          ],
+          "value": 4200
+        }
+      },
+      "evidence": "Rules 1 and 5. Labels, scope and unit agree."
+    },
+    {
+      "case": "science-39",
+      "start": "used",
+      "read": "r_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-39",
+      "start": "used",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/samples/S12/density",
+        "query": {},
+        "provider": "PlanktonLab",
+        "expectedRevision": "v2"
+      },
+      "outputs": {
+        "density": {
+          "path": [
+            "counts",
+            "cells"
+          ],
+          "value": 4620
+        }
+      },
+      "evidence": "Rules 2, 5, 6 and 9. pl-cells is known and settles the tie with the new sibling. The read has its own body."
+    },
+    {
+      "case": "science-40",
+      "start": "used",
+      "read": "r1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/samples/S12/density",
+        "query": {},
+        "provider": "PlanktonLab",
+        "expectedRevision": "v1"
+      },
+      "outputs": {
+        "density": {
+          "path": [
+            "counts",
+            "cells"
+          ],
+          "value": 4200
+        }
+      },
+      "evidence": "Rules 1 and 5. Labels, scope and unit agree."
+    },
+    {
+      "case": "science-40",
+      "start": "used",
+      "read": "r_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds v1 and the reply carries v2.",
+      "disputed": {
+        "fields": [
+          "target"
+        ],
+        "why": "Open 2"
+      }
+    },
+    {
+      "case": "science-40",
+      "start": "used",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": {
+        "kind": "output",
+        "name": "density"
+      },
+      "dispatched": false,
+      "evidence": "Rules 4 and 6. Both measures have the accepted label, and the session knows neither pl-cells-alt nor pl-cells-new. The unchanged path is not evidence."
+    }
+  ]
+}

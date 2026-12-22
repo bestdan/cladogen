@@ -1,0 +1,2058 @@
+{
+  "expectations": [
+    {
+      "case": "science-01",
+      "start": "new",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "oxygen" },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 4. The caller does not accept Benthic oxygen concentration and this session has never learned ln-m-do.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R14/dissolved-oxygen",
+        "query": { "sampledAt": "2030-05-12T09:00:00Z" },
+        "provider": "LimnoNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "oxygen": { "path": ["measured", "do"], "value": 8.4 } },
+      "evidence": "Rules 1 and 5. All labels, scope, unit and format match LimnoNet v1, teaching ln-m-do at version 1."
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sites/R14/oxygen",
+        "query": { "ts": "2030-05-12T09:00:00Z" },
+        "provider": "HydroObs",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "oxygen": { "path": ["obs", "oxygen"], "value": 9.1 } },
+      "evidence": "Rules 1, 5 and 10. All labels, scope, unit and format match HydroObs v1, teaching ho-m-do separately for HydroObs."
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds LimnoNet v1 while the reply carries v3, triggering refresh to v3.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. The session holds HydroObs v1 while the reply carries v2, triggering refresh to v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/hydro/do",
+        "query": { "site": "R14", "ts": "2030-05-12T10:00:00Z" },
+        "provider": "HydroObs",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "oxygen": { "path": ["obs", "do_conc"], "value": 6.5 } },
+      "evidence": "Rules 2, 5, 9 and 10. HydroObs's own history includes ho-m-do at version 1, matching the renamed measure in v2."
+    },
+    {
+      "case": "science-01",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/observations/oxygen",
+        "query": { "when": "2030-05-12T11:00:00Z", "segment": "R14" },
+        "provider": "LimnoNet",
+        "expectedRevision": "v3"
+      },
+      "outputs": { "oxygen": { "path": ["field", "o2"], "value": 7.9 } },
+      "evidence": "Rules 2, 5, 10 and 11. Returning to LimnoNet uses LimnoNet's history (ln-m-do version 1) directly on v3, ignoring unread v2."
+    },
+    {
+      "case": "science-02",
+      "start": "new",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "oxygen" },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 4. Unread session cannot match Benthic oxygen concentration.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R14/dissolved-oxygen",
+        "query": { "sampledAt": "2030-05-12T09:00:00Z" },
+        "provider": "LimnoNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "oxygen": { "path": ["measured", "do"], "value": 8.4 } },
+      "evidence": "Rules 1 and 5. LimnoNet v1 is unchanged."
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sites/R14/oxygen",
+        "query": { "ts": "2030-05-12T09:00:00Z" },
+        "provider": "HydroObs",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "oxygen": { "path": ["obs", "oxygen"], "value": 9.1 } },
+      "evidence": "Rules 1 and 5. HydroObs v1 is unchanged."
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 and reply carries v3.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds HydroObs v1 and reply carries v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/hydro/do",
+        "query": { "site": "R14", "ts": "2030-05-12T10:00:00Z" },
+        "provider": "HydroObs",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "oxygen": { "path": ["obs", "do_conc"], "value": 6.5 } },
+      "evidence": "Rules 2, 5 and 10. HydroObs v2 is unchanged."
+    },
+    {
+      "case": "science-02",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "oxygen" },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 4. LimnoNet v3 now uses unknown ID ln-m-do-v3 with an unaccepted title.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-03",
+      "start": "new",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "oxygen" },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 4. Unread session cannot match Benthic oxygen concentration.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R14/dissolved-oxygen",
+        "query": { "sampledAt": "2030-05-12T09:00:00Z" },
+        "provider": "LimnoNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "oxygen": { "path": ["measured", "do"], "value": 8.4 } },
+      "evidence": "Rules 1 and 5. LimnoNet v1 is unchanged."
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sites/R14/oxygen",
+        "query": { "ts": "2030-05-12T09:00:00Z" },
+        "provider": "HydroObs",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "oxygen": { "path": ["obs", "oxygen"], "value": 9.1 } },
+      "evidence": "Rules 1 and 5. HydroObs v1 is unchanged."
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 and reply carries v3.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds HydroObs v1 and reply carries v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/hydro/do",
+        "query": { "site": "R14", "ts": "2030-05-12T10:00:00Z" },
+        "provider": "HydroObs",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "oxygen": { "path": ["obs", "do_conc"], "value": 6.5 } },
+      "evidence": "Rules 2, 5 and 10. HydroObs v2 is unchanged."
+    },
+    {
+      "case": "science-03",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "oxygen" },
+      "dispatched": false,
+      "evidence": "Rule 5. Session knows ln-m-do at version 1 while LimnoNet v3 publishes it at version 2.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-04",
+      "start": "new",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "oxygen" },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 4. Starts[0] is unchanged and still publishes LimnoNet v3.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R14/dissolved-oxygen",
+        "query": { "sampledAt": "2030-05-12T09:00:00Z" },
+        "provider": "LimnoNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "oxygen": { "path": ["measured", "do"], "value": 8.4 } },
+      "evidence": "Rules 1 and 5. LimnoNet v1 is unchanged."
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sites/R14/oxygen",
+        "query": { "ts": "2030-05-12T09:00:00Z" },
+        "provider": "HydroObs",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "oxygen": { "path": ["obs", "oxygen"], "value": 9.1 } },
+      "evidence": "Rules 1 and 5. HydroObs v1 is unchanged."
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while live LimnoNet v2 carries v2, triggering refresh to v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds HydroObs v1 and reply carries v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/hydro/do",
+        "query": { "site": "R14", "ts": "2030-05-12T10:00:00Z" },
+        "provider": "HydroObs",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "oxygen": { "path": ["obs", "do_conc"], "value": 6.5 } },
+      "evidence": "Rules 2, 5 and 10. HydroObs v2 is unchanged."
+    },
+    {
+      "case": "science-04",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "oxygen" },
+      "dispatched": false,
+      "evidence": "Rules 5 and 11. LimnoNet v2 is now the live contract and publishes ln-m-do at version 2 instead of version 1.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-05",
+      "start": "new",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "oxygen" },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 4. Unread session cannot match Benthic oxygen concentration.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R14/dissolved-oxygen",
+        "query": { "sampledAt": "2030-05-12T09:00:00Z" },
+        "provider": "LimnoNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "oxygen": { "path": ["measured", "do"], "value": 8.4 } },
+      "evidence": "Rules 1 and 5. LimnoNet v1 is unchanged."
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sites/R14/oxygen",
+        "query": { "ts": "2030-05-12T09:00:00Z" },
+        "provider": "HydroObs",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "oxygen": { "path": ["obs", "oxygen"], "value": 9.1 } },
+      "evidence": "Rules 1 and 5. HydroObs v1 is unchanged."
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 and reply carries v3.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds HydroObs v1 and reply carries v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/hydro/do",
+        "query": { "site": "R14", "ts": "2030-05-12T10:00:00Z" },
+        "provider": "HydroObs",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "oxygen": { "path": ["obs", "do_conc"], "value": 6.5 } },
+      "evidence": "Rules 2, 5 and 10. HydroObs v2 is unchanged."
+    },
+    {
+      "case": "science-05",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "oxygen" },
+      "dispatched": false,
+      "evidence": "Rules 4 and 10. ho-m-do was learned from HydroObs, not LimnoNet, so it gives no evidence for LimnoNet v3.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-06",
+      "start": "new",
+      "read": "after_ln",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "oxygen" },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 4. Unread session cannot match Benthic oxygen concentration.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "r_ln1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R14/dissolved-oxygen",
+        "query": { "sampledAt": "2030-05-12T09:00:00Z" },
+        "provider": "LimnoNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "oxygen": { "path": ["measured", "do"], "value": 8.4 } },
+      "evidence": "Rules 1 and 5. LimnoNet v1 is unchanged."
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "r_ho1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sites/R14/oxygen",
+        "query": { "ts": "2030-05-12T09:00:00Z" },
+        "provider": "HydroObs",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "oxygen": { "path": ["obs", "oxygen"], "value": 9.1 } },
+      "evidence": "Rules 1 and 5. HydroObs v1 is unchanged."
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "r_ln_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds LimnoNet v1 and reply carries v3.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "r_ho_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds HydroObs v1 and reply carries v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "r_ho2",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "oxygen" },
+      "dispatched": false,
+      "evidence": "Rules 2 and 10. HydroObs v2 renamed the output to Channel O2 with unknown ID ho-m-other.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-06",
+      "start": "skip_and_return",
+      "read": "after_ln",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/observations/oxygen",
+        "query": { "when": "2030-05-12T11:00:00Z", "segment": "R14" },
+        "provider": "LimnoNet",
+        "expectedRevision": "v3"
+      },
+      "outputs": { "oxygen": { "path": ["field", "o2"], "value": 7.9 } },
+      "evidence": "Rules 2, 10 and 11. HydroObs failure does not affect LimnoNet's separate history."
+    },
+    {
+      "case": "science-07",
+      "start": "cross",
+      "read": "r_canopy",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/watersheds/W07/chlorophyll",
+        "query": { "sampledAt": "2030-06-15T10:00:00Z" },
+        "provider": "CanopyLab",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "chl": { "path": ["measured", "chl_a"], "value": 12.4 } },
+      "evidence": "Rules 1 and 5. CanopyLab v1 matches labels, unit, scope and date-time format, teaching chl-shared for CanopyLab."
+    },
+    {
+      "case": "science-07",
+      "start": "cross",
+      "read": "r_basin",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "chl" },
+      "dispatched": false,
+      "evidence": "Rules 4 and 10. chl-shared learned from CanopyLab is not evidence for BasinGrid, and Algal pigment chl-a is unaccepted.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-08",
+      "start": "cross",
+      "read": "r_canopy",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/watersheds/W07/chlorophyll",
+        "query": { "sampledAt": "2030-06-15T10:00:00Z" },
+        "provider": "CanopyLab",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "chl": { "path": ["measured", "chl_a"], "value": 12.4 } },
+      "evidence": "Rules 1 and 5. CanopyLab v1 is unchanged."
+    },
+    {
+      "case": "science-08",
+      "start": "cross",
+      "read": "r_basin",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/sites/W07/chlorophyll",
+        "query": { "sampledAt": "2030-06-15T10:00:00Z" },
+        "provider": "BasinGrid",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "chl": { "path": ["obs", "chl"], "value": 18.7 } },
+      "evidence": "Rules 1 and 5. BasinGrid v1 now publishes the accepted label Chlorophyll a with matching unit, scope and format."
+    },
+    {
+      "case": "science-09",
+      "start": "cross",
+      "read": "r_canopy",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "chl" },
+      "dispatched": false,
+      "evidence": "Rule 5. CanopyLab v1 publishes x-scope Modeled while the caller requires Measured.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-09",
+      "start": "cross",
+      "read": "r_basin",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "chl" },
+      "dispatched": false,
+      "evidence": "Rules 1, 4 and 10. BasinGrid v1 output title is unaccepted and this session has no BasinGrid history.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-10",
+      "start": "cross",
+      "read": "r_canopy",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "chl" },
+      "dispatched": false,
+      "evidence": "Rule 5. CanopyLab v1 states Unit: mg/L while the caller requires ug/L.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-10",
+      "start": "cross",
+      "read": "r_basin",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "chl" },
+      "dispatched": false,
+      "evidence": "Rules 1, 4 and 10. BasinGrid v1 output title is unaccepted.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-11",
+      "start": "cross",
+      "read": "r_canopy",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": { "kind": "input", "name": "sampledAt" },
+      "dispatched": false,
+      "evidence": "Rule 5. CanopyLab v1 lacks format date-time on parameter sampledAt while the caller requires format date-time.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-11",
+      "start": "cross",
+      "read": "r_basin",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "chl" },
+      "dispatched": false,
+      "evidence": "Rules 1, 4 and 10. BasinGrid v1 output title is unaccepted.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-12",
+      "start": "new_v1",
+      "read": "r_new",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/marshes/M03/clarity",
+        "query": {},
+        "provider": "WetlandMon",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "depth": { "path": ["field", "secchi"], "value": 1.35 } },
+      "evidence": "Rules 1 and 5. clarityForNew accepts Secchi depth via its output aliases list."
+    },
+    {
+      "case": "science-13",
+      "start": "new_v1",
+      "read": "r_new",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "depth" },
+      "dispatched": false,
+      "evidence": "Rule 1. Without the Secchi depth alias in clarityForNew, the caller only accepts Water transparency.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-14",
+      "start": "withdraw",
+      "read": "r_learn",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/marshes/M03/clarity",
+        "query": {},
+        "provider": "WetlandMon",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "depth": { "path": ["field", "secchi"], "value": 1.42 } },
+      "evidence": "Rules 1, 5 and 9. clarityWithAlias accepts Secchi depth, teaching wm-secchi exclusively under that alias."
+    },
+    {
+      "case": "science-14",
+      "start": "withdraw",
+      "read": "r_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds WetlandMon v1 while reply carries v2, triggering refresh to v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-14",
+      "start": "withdraw",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "depth" },
+      "dispatched": false,
+      "evidence": "Rule 17. wm-secchi was learned only via Secchi depth, which clarityNoAlias withdrew, and Visibility depth is unaccepted.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-15",
+      "start": "withdraw",
+      "read": "r_learn",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/marshes/M03/clarity",
+        "query": {},
+        "provider": "WetlandMon",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "depth": { "path": ["field", "secchi"], "value": 1.42 } },
+      "evidence": "Rules 1 and 5. Teaches wm-secchi under Secchi depth."
+    },
+    {
+      "case": "science-15",
+      "start": "withdraw",
+      "read": "r_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 and reply carries v2, refreshing v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-15",
+      "start": "withdraw",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/marshes/M03/clarity",
+        "query": {},
+        "provider": "WetlandMon",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "depth": { "path": ["field", "visibility"], "value": 1.65 } },
+      "evidence": "Rules 2 and 17. r_after still uses clarityWithAlias, so wm-secchi remains authorized and resolves Visibility depth in v2."
+    },
+    {
+      "case": "science-16",
+      "start": "used",
+      "read": "r_ox",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R09/oxygen",
+        "query": {},
+        "provider": "NutrientNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "ox": { "path": ["measured", "ox"], "value": 8.2 } },
+      "evidence": "Rules 1, 5 and 9. Teaches nn-m-ox under Dissolved oxygen."
+    },
+    {
+      "case": "science-16",
+      "start": "used",
+      "read": "r_no3",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R09/nitrate",
+        "query": {},
+        "provider": "NutrientNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "no3": { "path": ["measured", "no3"], "value": 1.6 } },
+      "evidence": "Rules 1, 5 and 9. Teaches nn-m-no3 under Nitrate nitrogen."
+    },
+    {
+      "case": "science-16",
+      "start": "used",
+      "read": "r_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds NutrientNet v1 while reply carries v2, refreshing v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-16",
+      "start": "used",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R09/nitrate",
+        "query": {},
+        "provider": "NutrientNet",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "no3": { "path": ["measured", "no3"], "value": 2.3 } },
+      "evidence": "Rules 1, 2 and 5. NutrientNet v2 preserves nn-m-no3 under Nitrate nitrogen."
+    },
+    {
+      "case": "science-17",
+      "start": "used",
+      "read": "r_ox",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R09/oxygen",
+        "query": {},
+        "provider": "NutrientNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "ox": { "path": ["measured", "ox"], "value": 8.2 } },
+      "evidence": "Rules 1, 5 and 9. Teaches nn-m-ox under Dissolved oxygen."
+    },
+    {
+      "case": "science-17",
+      "start": "used",
+      "read": "r_no3",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/reaches/R09/nitrate",
+        "query": {},
+        "provider": "NutrientNet",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "no3": { "path": ["measured", "no3"], "value": 1.6 } },
+      "evidence": "Rules 1, 5 and 9. Teaches nn-m-no3 under Nitrate nitrogen."
+    },
+    {
+      "case": "science-17",
+      "start": "used",
+      "read": "r_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2, refreshing v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-17",
+      "start": "used",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "invalid_publication",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "no3" },
+      "dispatched": false,
+      "evidence": "Rule 7 and Open 7. Known ID nn-m-ox (learned as Dissolved oxygen) is published in v2 beside Nitrate nitrogen, which belongs to the nitrate requirement being read.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-18",
+      "start": "new",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": { "kind": "output", "name": "cond" },
+      "dispatched": false,
+      "evidence": "Rule 6. In BioSurvey v2, two unknown outputs both have title Specific conductance, unit uS/cm and scope Measured."
+    },
+    {
+      "case": "science-18",
+      "start": "one_known",
+      "read": "r_ok_ep1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "cond": { "path": ["data", "cond_a"], "value": 210 } },
+      "evidence": "Rules 1, 5 and 9. Teaches bs-c1 under Specific conductance."
+    },
+    {
+      "case": "science-18",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2, refreshing v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-18",
+      "start": "one_known",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/combined/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "cond": { "path": ["data", "primary"], "value": 229 } },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. Known ID bs-c1 settles the tie with unknown sibling bs-c2.",
+      "disputed": { "fields": ["outcome"], "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. Rule 7 would instead refuse a contradictory operation before dispatch." }
+    },
+    {
+      "case": "science-18",
+      "start": "both_known",
+      "read": "r_bk_ep1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "cond": { "path": ["data", "cond_a"], "value": 210 } },
+      "evidence": "Rules 1, 5 and 9. Teaches bs-c1 under Specific conductance."
+    },
+    {
+      "case": "science-18",
+      "start": "both_known",
+      "read": "r_bk_ep2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep2/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "cond": { "path": ["data", "cond_b"], "value": 344 } },
+      "evidence": "Rules 1, 5 and 9. Teaches bs-c2 under Specific conductance."
+    },
+    {
+      "case": "science-18",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2, refreshing v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-18",
+      "start": "both_known",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": { "kind": "output", "name": "cond" },
+      "dispatched": false,
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. Both bs-c1 and bs-c2 are known IDs that fit Specific conductance.",
+      "disputed": { "fields": ["code", "stage", "target"], "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. A contradictory operation would take precedence over the output tie under rule 7. Both readings refuse before dispatch. Open 1 leaves the stage of an identity refusal unspecified." }
+    },
+    {
+      "case": "science-19",
+      "start": "new",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/combined/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "cond": { "path": ["data", "primary"], "value": 229 } },
+      "evidence": "Rules 1, 5 and 6. With secondary retitled to Backup conductance, only primary matches Specific conductance."
+    },
+    {
+      "case": "science-19",
+      "start": "one_known",
+      "read": "r_ok_ep1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "cond": { "path": ["data", "cond_a"], "value": 210 } },
+      "evidence": "Rules 1 and 5. BioSurvey v1 is unchanged."
+    },
+    {
+      "case": "science-19",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-19",
+      "start": "one_known",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/combined/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "cond": { "path": ["data", "primary"], "value": 229 } },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rules 1, 2 and 5. Only primary matches by both label and known ID bs-c1.",
+      "disputed": { "fields": ["outcome"], "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. Rule 7 would instead refuse a contradictory operation before dispatch." }
+    },
+    {
+      "case": "science-19",
+      "start": "both_known",
+      "read": "r_bk_ep1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "cond": { "path": ["data", "cond_a"], "value": 210 } },
+      "evidence": "Rules 1 and 5. BioSurvey v1 is unchanged."
+    },
+    {
+      "case": "science-19",
+      "start": "both_known",
+      "read": "r_bk_ep2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep2/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "cond": { "path": ["data", "cond_b"], "value": 344 } },
+      "evidence": "Rules 1 and 5. BioSurvey v1 is unchanged."
+    },
+    {
+      "case": "science-19",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-19",
+      "start": "both_known",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": { "kind": "output", "name": "cond" },
+      "dispatched": false,
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rules 2 and 6 and Open 7. Backup conductance is unfamiliar and no requirement claims it. Both bs-c1 and bs-c2 were learned under Specific conductance and still fit.",
+      "disputed": { "fields": ["code", "stage", "target"], "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. A contradictory operation would take precedence over the output tie under rule 7. Both readings refuse before dispatch. Open 1 leaves the stage of an identity refusal unspecified." }
+    },
+    {
+      "case": "science-20",
+      "start": "new",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": { "kind": "output", "name": "cond" },
+      "dispatched": false,
+      "evidence": "Rule 6. Two unknown outputs in v2 share Specific conductance."
+    },
+    {
+      "case": "science-20",
+      "start": "one_known",
+      "read": "r_ok_ep1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "cond": { "path": ["data", "cond_a"], "value": 210 } },
+      "evidence": "Rules 1 and 5. BioSurvey v1 is unchanged."
+    },
+    {
+      "case": "science-20",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-20",
+      "start": "one_known",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/combined/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "cond": { "path": ["data", "primary"], "value": 229 } },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. Known ID bs-c1 settles the tie against unknown bs-c3.",
+      "disputed": { "fields": ["outcome"], "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. Rule 7 would instead refuse a contradictory operation before dispatch." }
+    },
+    {
+      "case": "science-20",
+      "start": "both_known",
+      "read": "r_bk_ep1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "cond": { "path": ["data", "cond_a"], "value": 210 } },
+      "evidence": "Rules 1 and 5. BioSurvey v1 is unchanged."
+    },
+    {
+      "case": "science-20",
+      "start": "both_known",
+      "read": "r_bk_ep2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep2/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "cond": { "path": ["data", "cond_b"], "value": 344 } },
+      "evidence": "Rules 1 and 5. BioSurvey v1 is unchanged."
+    },
+    {
+      "case": "science-20",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-20",
+      "start": "both_known",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/combined/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "cond": { "path": ["data", "primary"], "value": 229 } },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. With secondary's ID changed to unknown bs-c3, bs-c1 is the sole known ID and settles the tie.",
+      "disputed": { "fields": ["outcome"], "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. Rule 7 would instead refuse a contradictory operation before dispatch." }
+    },
+    {
+      "case": "science-21",
+      "start": "new",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": { "kind": "output", "name": "cond" },
+      "dispatched": false,
+      "evidence": "Rule 6. Two unknown outputs in v2 share Specific conductance."
+    },
+    {
+      "case": "science-21",
+      "start": "one_known",
+      "read": "r_ok_ep1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "cond": { "path": ["data", "cond_a"], "value": 210 } },
+      "evidence": "Rules 1 and 5. BioSurvey v1 is unchanged."
+    },
+    {
+      "case": "science-21",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-21",
+      "start": "one_known",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": { "kind": "output", "name": "cond" },
+      "dispatched": false,
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. With primary changed to unknown ID bs-c3, neither candidate is known in one_known, causing a label tie.",
+      "disputed": { "fields": ["code", "stage", "target"], "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. A contradictory operation would take precedence over the output tie under rule 7. Both readings refuse before dispatch. Open 1 leaves the stage of an identity refusal unspecified." }
+    },
+    {
+      "case": "science-21",
+      "start": "both_known",
+      "read": "r_bk_ep1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "cond": { "path": ["data", "cond_a"], "value": 210 } },
+      "evidence": "Rules 1 and 5. BioSurvey v1 is unchanged."
+    },
+    {
+      "case": "science-21",
+      "start": "both_known",
+      "read": "r_bk_ep2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep2/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "cond": { "path": ["data", "cond_b"], "value": 344 } },
+      "evidence": "Rules 1 and 5. BioSurvey v1 is unchanged."
+    },
+    {
+      "case": "science-21",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-21",
+      "start": "both_known",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/combined/P04",
+        "query": {},
+        "provider": "BioSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "cond": { "path": ["data", "secondary"], "value": 369 } },
+      "evidence": "Rules 1 and 9. Site conductance matches the requested operation and has no earlier association with another ID in this session. Treating bs-op1 as renamed, the operation matches. Rule 6. In both_known, bs-c2 is known while primary (bs-c3) is unknown, so bs-c2 settles the tie.",
+      "disputed": { "fields": ["outcome"], "why": "Open 7 does not say whether a new operation label first requested on this read counts as another requirement in use. Its explicit contradiction test refers to another measure. Rule 7 would instead refuse a contradictory operation before dispatch." }
+    },
+    {
+      "case": "science-22",
+      "start": "used",
+      "read": "r1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/cores/C11/carbon",
+        "query": {},
+        "provider": "SoilCore",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "soc": { "path": ["lab", "soc"], "value": 38.4 } },
+      "evidence": "Rules 1 and 5. SoilCore v1 matches by label despite omitting all x-identity metadata."
+    },
+    {
+      "case": "science-22",
+      "start": "used",
+      "read": "r_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2, refreshing v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-22",
+      "start": "used",
+      "read": "r2",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "soc" },
+      "dispatched": false,
+      "evidence": "Rules 1 and 4. Because v1 had no x-identity, no ID was learned, and Organic carbon content is not accepted.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-23",
+      "start": "used",
+      "read": "r1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/cores/C11/carbon",
+        "query": {},
+        "provider": "SoilCore",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "soc": { "path": ["lab", "soc"], "value": 38.4 } },
+      "evidence": "Rules 1 and 5. SoilCore v1 is unchanged."
+    },
+    {
+      "case": "science-23",
+      "start": "used",
+      "read": "r_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-23",
+      "start": "used",
+      "read": "r2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/cores/C11/carbon",
+        "query": {},
+        "provider": "SoilCore",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "soc": { "path": ["lab", "soc"], "value": 42.6 } },
+      "evidence": "Rules 1 and 5. SoilCore v2 restores the accepted title Soil organic carbon."
+    },
+    {
+      "case": "science-24",
+      "start": "cat",
+      "read": "r_cat",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/stations/E05/assay",
+        "query": {},
+        "provider": "EcoCatalog",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "sal": { "path": ["lab", "sal"], "value": 28.4 } },
+      "evidence": "Rules 3 and 18. Catalog facts supply the accepted aliases for operation, input and output on EcoCatalog v1."
+    },
+    {
+      "case": "science-25",
+      "start": "cat",
+      "read": "r_cat",
+      "outcome": "miss",
+      "evidence": "Rules 3 and 18. Changing the output catalog fact alias to Dissolved solids removes authorization for Salinity."
+    },
+    {
+      "case": "science-26",
+      "start": "inst",
+      "read": "r_inst",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/stations/E05/assay",
+        "query": {},
+        "provider": "EcoInstalled",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "sal": { "path": ["lab", "sal"], "value": 29.1 } },
+      "evidence": "Rules 1, 5 and 19. Installed mapping points to the eligible element in EcoInstalled v1."
+    },
+    {
+      "case": "science-27",
+      "start": "inst",
+      "read": "r_inst",
+      "outcome": "refuse",
+      "code": "invalid_proposal",
+      "stage": "validate",
+      "target": { "kind": "output", "name": "sal" },
+      "dispatched": false,
+      "evidence": "Rule 19. Installed mapping points output sal to lab.ph (Lab pH, Unit: pH), an ineligible element."
+    },
+    {
+      "case": "science-28",
+      "start": "perm",
+      "read": "r_allow",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/P01/flux",
+        "query": { "windowStart": "2030-08-01T06:00:00Z" },
+        "provider": "AeroPerm",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "nee": { "path": ["flux", "co2"], "value": -4.2 } },
+      "evidence": "Rules 1, 5 and 15. AeroPerm is allowed and matches fluxReq."
+    },
+    {
+      "case": "science-28",
+      "start": "perm",
+      "read": "r_deny",
+      "outcome": "refuse",
+      "code": "permission_denied",
+      "stage": "request",
+      "target": null,
+      "dispatched": false,
+      "evidence": "Rule 15. Earlier reads grant no permission; AeroPerm is not in allowedProviders.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-29",
+      "start": "perm",
+      "read": "r_allow",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/P01/flux",
+        "query": { "windowStart": "2030-08-01T06:00:00Z" },
+        "provider": "AeroPerm",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "nee": { "path": ["flux", "co2"], "value": -4.2 } },
+      "evidence": "Rules 1 and 5. First read succeeds."
+    },
+    {
+      "case": "science-29",
+      "start": "perm",
+      "read": "r_deny",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/P01/flux",
+        "query": { "windowStart": "2030-08-01T07:00:00Z" },
+        "provider": "AeroPerm",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "nee": { "path": ["flux", "co2"], "value": -3.9 } },
+      "evidence": "Rules 15 and 16. With AeroPerm restored to allowedProviders, the read proceeds and returns the new reply."
+    },
+    {
+      "case": "science-30",
+      "start": "session_reuse",
+      "read": "r_warm",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/P01/flux",
+        "query": { "windowStart": "2030-08-01T06:00:00Z" },
+        "provider": "AeroEco",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "nee": { "path": ["flux", "co2"], "value": -4.2 } },
+      "evidence": "Rules 1 and 5. Warms the session on AeroEco v1."
+    },
+    {
+      "case": "science-30",
+      "start": "session_reuse",
+      "read": "r_next",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/P08/flux",
+        "query": { "windowStart": "2030-08-02T12:00:00Z" },
+        "provider": "AeroEco",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "nee": { "path": ["flux", "co2"], "value": -6.3 } },
+      "evidence": "Rule 16. Used session validates fluxReq2 and sends the new input values P08 and 2030-08-02T12:00:00Z."
+    },
+    {
+      "case": "science-31",
+      "start": "session_reuse",
+      "read": "r_warm",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/P01/flux",
+        "query": { "windowStart": "2030-08-01T06:00:00Z" },
+        "provider": "AeroEco",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "nee": { "path": ["flux", "co2"], "value": -4.2 } },
+      "evidence": "Rules 1 and 5. Warms the session on AeroEco v1."
+    },
+    {
+      "case": "science-31",
+      "start": "session_reuse",
+      "read": "r_next",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. With v2 published before r_next, the reply carries v2 while the session expects v1.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-32",
+      "start": "session_reuse",
+      "read": "r_warm",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/P01/flux",
+        "query": { "windowStart": "2030-08-01T06:00:00Z" },
+        "provider": "AeroEco",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "nee": { "path": ["flux", "co2"], "value": -4.2 } },
+      "evidence": "Rules 1 and 5. r_warm uses fluxReq1 and warms the session on v1."
+    },
+    {
+      "case": "science-32",
+      "start": "session_reuse",
+      "read": "r_next",
+      "outcome": "refuse",
+      "code": "incompatible_definition",
+      "stage": "propose",
+      "target": { "kind": "input", "name": "start" },
+      "dispatched": false,
+      "evidence": "Rules 5 and 16. Used session validates fluxReq2 and refuses because start lacks format date-time.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-33",
+      "start": "used",
+      "read": "r1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/transects/T03/biomass",
+        "query": {},
+        "provider": "BiomassLab",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "biomass": { "path": ["measured", "biomass"], "value": 510 } },
+      "evidence": "Rules 1, 5 and 9. Successful decode teaches bl-bio."
+    },
+    {
+      "case": "science-33",
+      "start": "used",
+      "read": "r_probe",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2, refreshing v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-33",
+      "start": "used",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/transects/T03/standing-stock",
+        "query": {},
+        "provider": "BiomassLab",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "biomass": { "path": ["measured", "carbon"], "value": 575 } },
+      "evidence": "Rules 2 and 9. Known ID bl-bio resolves Dry standing biomass in v2."
+    },
+    {
+      "case": "science-34",
+      "start": "used",
+      "read": "r1",
+      "outcome": "refuse",
+      "code": "invalid_reply",
+      "stage": "decode",
+      "target": { "kind": "output", "name": "biomass" },
+      "dispatched": true,
+      "evidence": "Rule 9. Non-numeric scalar sensor_error in biomass fails at decode and teaches nothing."
+    },
+    {
+      "case": "science-34",
+      "start": "used",
+      "read": "r_probe",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rules 12 and 14, Open 14. Either r1 left v1 cached (giving stale_reply at dispatch and refreshing v2) or forced rediscovery of v2 (giving no_match before dispatch).",
+      "disputed": { "fields": ["code", "stage", "target", "dispatched"], "why": "Open 14" }
+    },
+    {
+      "case": "science-34",
+      "start": "used",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "no_match",
+      "stage": "propose",
+      "target": { "kind": "output", "name": "biomass" },
+      "dispatched": false,
+      "evidence": "Rules 1, 2 and 9. r1 failed to decode and r_probe was refused, so bl-bio was never learned and Dry standing biomass is unaccepted.",
+      "disputed": { "fields": ["stage"], "why": "Open 1" }
+    },
+    {
+      "case": "science-35",
+      "start": "used",
+      "read": "r1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/S02/moisture",
+        "query": {},
+        "provider": "SoilWater",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "moisture": { "path": ["soil", "moisture"], "value": 27.5 } },
+      "evidence": "Rules 1 and 5. Discovers SoilWater v1 and caches it."
+    },
+    {
+      "case": "science-35",
+      "start": "used",
+      "read": "r2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/S02/moisture",
+        "query": {},
+        "provider": "SoilWater",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "moisture": { "path": ["soil", "moisture"], "value": 29.4 } },
+      "evidence": "Rule 12. Session uses cached v1 without discovering, and reply carries v1 so refresh is not triggered."
+    },
+    {
+      "case": "science-35",
+      "start": "used",
+      "read": "r3",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/S02/moisture",
+        "query": {},
+        "provider": "SoilWater",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "moisture": { "path": ["soil", "moisture"], "value": 31.8 } },
+      "evidence": "Rule 12. Session still holds v1, so r3 dispatches without running discovery."
+    },
+    {
+      "case": "science-36",
+      "start": "used",
+      "read": "r1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/plots/S02/moisture",
+        "query": {},
+        "provider": "SoilWater",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "moisture": { "path": ["soil", "moisture"], "value": 27.5 } },
+      "evidence": "Rules 1 and 5. Discovers SoilWater v1 and caches it."
+    },
+    {
+      "case": "science-36",
+      "start": "used",
+      "read": "r2",
+      "outcome": "refuse",
+      "code": "provider_failed",
+      "stage": "refresh",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 14. Reply carries v2 instead of expected v1, and rediscovery throws at refresh, leaving nothing usable.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-36",
+      "start": "used",
+      "read": "r3",
+      "outcome": "refuse",
+      "code": "provider_failed",
+      "stage": "discover",
+      "target": null,
+      "dispatched": false,
+      "evidence": "Rule 14. Because r2's failed rediscovery cleared the cached contract, r3 must discover again and hits the discover fault.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-37",
+      "start": "one_known",
+      "read": "r_ok1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "turbidity": { "path": ["data", "turb_a"], "value": 14.2 } },
+      "evidence": "Rules 1, 5 and 9. Teaches ss-t1 under Stream turbidity."
+    },
+    {
+      "case": "science-37",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2, refreshing v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-37",
+      "start": "one_known",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/merged/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "turbidity": { "path": ["data", "primary"], "value": 17.5 } },
+      "evidence": "Rules 1, 5 and 6. Operation ss-op-merged and parameter ss-in-merged are fresh and match by label; known output ID ss-t1 settles the tie with unknown sibling ss-t2."
+    },
+    {
+      "case": "science-37",
+      "start": "both_known",
+      "read": "r_bk1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "turbidity": { "path": ["data", "turb_a"], "value": 14.2 } },
+      "evidence": "Rules 1, 5 and 9. Teaches ss-t1 under Stream turbidity."
+    },
+    {
+      "case": "science-37",
+      "start": "both_known",
+      "read": "r_bk2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep2/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "turbidity": { "path": ["data", "turb_b"], "value": 27.3 } },
+      "evidence": "Rules 1, 5 and 9. Teaches ss-t2 under Stream turbidity."
+    },
+    {
+      "case": "science-37",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2, refreshing v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-37",
+      "start": "both_known",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": { "kind": "output", "name": "turbidity" },
+      "dispatched": false,
+      "evidence": "Rule 6. Operation ss-op-merged and parameter ss-in-merged are fresh and match by label; both ss-t1 and ss-t2 are known output IDs fitting Stream turbidity."
+    },
+    {
+      "case": "science-38",
+      "start": "one_known",
+      "read": "r_ok1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "turbidity": { "path": ["data", "turb_a"], "value": 14.2 } },
+      "evidence": "Rules 1 and 5. StreamSurvey v1 is unchanged."
+    },
+    {
+      "case": "science-38",
+      "start": "one_known",
+      "read": "r_ok_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2, refreshing v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-38",
+      "start": "one_known",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/merged/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "turbidity": { "path": ["data", "primary"], "value": 17.5 } },
+      "evidence": "Rules 1, 5 and 6. Known output ID ss-t1 settles the tie against unknown ss-t3."
+    },
+    {
+      "case": "science-38",
+      "start": "both_known",
+      "read": "r_bk1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep1/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "turbidity": { "path": ["data", "turb_a"], "value": 14.2 } },
+      "evidence": "Rules 1 and 5. StreamSurvey v1 is unchanged."
+    },
+    {
+      "case": "science-38",
+      "start": "both_known",
+      "read": "r_bk2",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/ep2/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "turbidity": { "path": ["data", "turb_b"], "value": 27.3 } },
+      "evidence": "Rules 1 and 5. StreamSurvey v1 is unchanged."
+    },
+    {
+      "case": "science-38",
+      "start": "both_known",
+      "read": "r_bk_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2, refreshing v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-38",
+      "start": "both_known",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/merged/T05",
+        "query": {},
+        "provider": "StreamSurvey",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "turbidity": { "path": ["data", "primary"], "value": 17.5 } },
+      "evidence": "Rule 6. With secondary's ID changed to unknown ss-t3, ss-t1 is the sole known output ID and settles the tie."
+    },
+    {
+      "case": "science-39",
+      "start": "used",
+      "read": "r1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/samples/S12/density",
+        "query": {},
+        "provider": "PlanktonLab",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "density": { "path": ["counts", "cells"], "value": 4200 } },
+      "evidence": "Rules 1, 5 and 9. Teaches pl-op, pl-in and pl-cells."
+    },
+    {
+      "case": "science-39",
+      "start": "used",
+      "read": "r_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2, refreshing v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-39",
+      "start": "used",
+      "read": "r_after",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/samples/S12/density",
+        "query": {},
+        "provider": "PlanktonLab",
+        "expectedRevision": "v2"
+      },
+      "outputs": { "density": { "path": ["counts", "cells"], "value": 4620 } },
+      "evidence": "Rules 1, 2 and 6. Known ID pl-cells settles the tie with the new sibling pl-cells-new."
+    },
+    {
+      "case": "science-40",
+      "start": "used",
+      "read": "r1",
+      "outcome": "accept",
+      "request": {
+        "method": "GET",
+        "path": "/samples/S12/density",
+        "query": {},
+        "provider": "PlanktonLab",
+        "expectedRevision": "v1"
+      },
+      "outputs": { "density": { "path": ["counts", "cells"], "value": 4200 } },
+      "evidence": "Rules 1, 5 and 9. PlanktonLab v1 is unchanged."
+    },
+    {
+      "case": "science-40",
+      "start": "used",
+      "read": "r_drift",
+      "outcome": "refuse",
+      "code": "stale_reply",
+      "stage": "dispatch",
+      "target": null,
+      "dispatched": true,
+      "evidence": "Rule 12. Session holds v1 while reply carries v2, refreshing v2.",
+      "disputed": { "fields": ["target"], "why": "Open 2" }
+    },
+    {
+      "case": "science-40",
+      "start": "used",
+      "read": "r_after",
+      "outcome": "refuse",
+      "code": "ambiguous_match",
+      "stage": "validate",
+      "target": { "kind": "output", "name": "density" },
+      "dispatched": false,
+      "evidence": "Rule 6. With counts.cells changed to unknown ID pl-cells-alt, neither candidate is known, resulting in a label tie."
+    }
+  ]
+}

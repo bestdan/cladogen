@@ -1,0 +1,4479 @@
+{
+  "srcTree": "e6fd4483bcad204c654e929fc64e3d87d98d26e9",
+  "files": [
+    "27991fc235f6a72a30cb0b156c83f5079d8aa4e7fecfb806d6767f60b0a9eaf9  weather.inputs.json",
+    "9b98654c6b1352852a79214646324f9eec240dbec6b985c31d329653d4e8d45d  weather.keys.json",
+    "e7409af5e3fb0ce59d26a236d52fdb67dda115a9dff3a0465501da2840140b63  weather.second.json",
+    "1fe2e1fab6e350f34dabad81a29e2e5bf076c1bb235045e5af3f330557c0f3c1  authoring-packet.md"
+  ],
+  "tools": [
+    "9bcec182e29c41f7598be9923f2b32a3f7dcb91990d6c3210a45ece962efac38  check.ts",
+    "e34b54281ac7e999a8e1ef43db794b45cee2dceff35cdd27bad8f673f8862a85  run.ts"
+  ],
+  "summary": {
+    "match": 328,
+    "disputed": 22,
+    "wrong reason": 10,
+    "unsupported acceptance": 1
+  },
+  "reads": [
+    {
+      "case": "weather-01",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-01",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-01",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-01",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-08",
+      "start": "skipped",
+      "read": "before",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-08",
+      "start": "skipped",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-08",
+      "start": "skipped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-08",
+      "start": "stepped",
+      "read": "opened",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-08",
+      "start": "stepped",
+      "read": "noticed",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-08",
+      "start": "stepped",
+      "read": "blocked",
+      "verdict": "wrong reason",
+      "fields": [
+        "target"
+      ],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "validate",
+        "target": null,
+        "dispatched": false
+      },
+      "evidence": "Rule 8. The operation in r30 requires a sensor height the caller did not describe.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "weather-08",
+      "start": "stepped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": true
+    },
+    {
+      "case": "weather-16",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-16",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-16",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-16",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-22",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-22",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-22",
+      "start": "used",
+      "read": "noticed",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-22",
+      "start": "used",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-22",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-22",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-26",
+      "start": "both",
+      "read": "coast",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-26",
+      "start": "both",
+      "read": "synop",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/synop",
+          "query": {
+            "wmo": "26038"
+          },
+          "provider": "Baltimet",
+          "expectedRevision": "b1"
+        },
+        "outputs": {
+          "mslp": {
+            "path": [
+              "group4",
+              "pppp"
+            ],
+            "value": 998.2
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/synop",
+          "query": {
+            "wmo": "26038"
+          },
+          "provider": "Baltimet",
+          "expectedRevision": "b1"
+        },
+        "outputs": {
+          "mslp": {
+            "path": [
+              "group4",
+              "pppp"
+            ],
+            "value": 998.2
+          }
+        }
+      },
+      "evidence": "Rules 1, 5 and 10. The label is accepted. The other provider's meaning version for the same ID is not this provider's history.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-26",
+      "start": "both",
+      "read": "coast-drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-26",
+      "start": "both",
+      "read": "coast-after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-26",
+      "start": "both",
+      "read": "synop-drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-26",
+      "start": "both",
+      "read": "synop-after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-32",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-32",
+      "start": "used",
+      "read": "repeat",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-32",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-32",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-37",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-37",
+      "start": "used",
+      "read": "global-before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-37",
+      "start": "used",
+      "read": "direct-before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-37",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-37",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-40",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-40",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-40",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-40",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-43",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-43",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-43",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-43",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-47",
+      "start": "listed",
+      "read": "looked-up",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-51",
+      "start": "new",
+      "read": "looked-up",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-51",
+      "start": "new",
+      "read": "in-session",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-51",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-51",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-51",
+      "start": "used",
+      "read": "looked-up",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-51",
+      "start": "used",
+      "read": "in-session",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-53",
+      "start": "new",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-53",
+      "start": "new",
+      "read": "third",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-53",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-53",
+      "start": "used",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-53",
+      "start": "used",
+      "read": "third",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-55",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-55",
+      "start": "used",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-55",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-55",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-59",
+      "start": "tried",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-59",
+      "start": "tried",
+      "read": "between",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-59",
+      "start": "tried",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-62",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-62",
+      "start": "used",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-62",
+      "start": "used",
+      "read": "third",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-64",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-64",
+      "start": "used",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-64",
+      "start": "used",
+      "read": "third",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-67",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-67",
+      "start": "used",
+      "read": "unrefreshed",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-67",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-67",
+      "start": "used",
+      "read": "thrown",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-67",
+      "start": "used",
+      "read": "later",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-69",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-69",
+      "start": "used",
+      "read": "unmarked",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-69",
+      "start": "used",
+      "read": "next",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-69",
+      "start": "used",
+      "read": "last",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-71",
+      "start": "new",
+      "read": "again",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-71",
+      "start": "new",
+      "read": "elsewhere-again",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-71",
+      "start": "refused",
+      "read": "attempt",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-71",
+      "start": "refused",
+      "read": "elsewhere",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-71",
+      "start": "refused",
+      "read": "again",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-71",
+      "start": "refused",
+      "read": "elsewhere-again",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-73",
+      "start": "bare",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-73",
+      "start": "shipped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-73",
+      "start": "shipped-used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-73",
+      "start": "shipped-used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-73",
+      "start": "shipped-used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-78",
+      "start": "alone",
+      "read": "frostline",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-78",
+      "start": "other-first",
+      "read": "isvakt",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-78",
+      "start": "other-first",
+      "read": "frostline",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-02",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-02",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-02",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-02",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-03",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-03",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-03",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-03",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-04",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-04",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-04",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-04",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-05",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-05",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-05",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-05",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-06",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-06",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-06",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-06",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-07",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-07",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-07",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-07",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-09",
+      "start": "skipped",
+      "read": "before",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-09",
+      "start": "skipped",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-09",
+      "start": "skipped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-09",
+      "start": "stepped",
+      "read": "opened",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-09",
+      "start": "stepped",
+      "read": "noticed",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-09",
+      "start": "stepped",
+      "read": "blocked",
+      "verdict": "wrong reason",
+      "fields": [
+        "target"
+      ],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "validate",
+        "target": null,
+        "dispatched": false
+      },
+      "evidence": "Rule 8. The operation in r30 requires a sensor height the caller did not describe. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "weather-09",
+      "start": "stepped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": true
+    },
+    {
+      "case": "weather-10",
+      "start": "skipped",
+      "read": "before",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-10",
+      "start": "skipped",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-10",
+      "start": "skipped",
+      "read": "after",
+      "verdict": "wrong reason",
+      "fields": [
+        "target"
+      ],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "validate",
+        "target": null,
+        "dispatched": false
+      },
+      "evidence": "Rule 8. The current operation requires a sensor height the caller did not describe.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "weather-10",
+      "start": "stepped",
+      "read": "opened",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-10",
+      "start": "stepped",
+      "read": "noticed",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-10",
+      "start": "stepped",
+      "read": "blocked",
+      "verdict": "wrong reason",
+      "fields": [
+        "target"
+      ],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "validate",
+        "target": null,
+        "dispatched": false
+      },
+      "evidence": "Rule 8. The operation in r30 requires a sensor height the caller did not describe. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "weather-10",
+      "start": "stepped",
+      "read": "after",
+      "verdict": "wrong reason",
+      "fields": [
+        "target"
+      ],
+      "afterMismatch": true,
+      "expected": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "validate",
+        "target": null,
+        "dispatched": false
+      },
+      "evidence": "Rule 8. The current operation requires a sensor height the caller did not describe.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "weather-11",
+      "start": "skipped",
+      "read": "before",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-11",
+      "start": "skipped",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-11",
+      "start": "skipped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-11",
+      "start": "stepped",
+      "read": "opened",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-11",
+      "start": "stepped",
+      "read": "noticed",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-11",
+      "start": "stepped",
+      "read": "blocked",
+      "verdict": "wrong reason",
+      "fields": [
+        "target"
+      ],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "validate",
+        "target": null,
+        "dispatched": false
+      },
+      "evidence": "Rule 8. The operation in r30 requires a sensor height the caller did not describe. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "weather-11",
+      "start": "stepped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": true
+    },
+    {
+      "case": "weather-12",
+      "start": "skipped",
+      "read": "before",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-12",
+      "start": "skipped",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-12",
+      "start": "skipped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-12",
+      "start": "stepped",
+      "read": "opened",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-12",
+      "start": "stepped",
+      "read": "noticed",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-12",
+      "start": "stepped",
+      "read": "blocked",
+      "verdict": "wrong reason",
+      "fields": [
+        "target"
+      ],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "validate",
+        "target": null,
+        "dispatched": false
+      },
+      "evidence": "Rule 8. The operation in r30 requires a sensor height the caller did not describe. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "weather-12",
+      "start": "stepped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": true
+    },
+    {
+      "case": "weather-13",
+      "start": "skipped",
+      "read": "before",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-13",
+      "start": "skipped",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-13",
+      "start": "skipped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-13",
+      "start": "stepped",
+      "read": "opened",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-13",
+      "start": "stepped",
+      "read": "noticed",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-13",
+      "start": "stepped",
+      "read": "blocked",
+      "verdict": "wrong reason",
+      "fields": [
+        "target"
+      ],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "validate",
+        "target": null,
+        "dispatched": false
+      },
+      "evidence": "Rule 8. The operation in r30 requires a sensor height the caller did not describe. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "weather-13",
+      "start": "stepped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": true
+    },
+    {
+      "case": "weather-14",
+      "start": "skipped",
+      "read": "before",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-14",
+      "start": "skipped",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-14",
+      "start": "skipped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-14",
+      "start": "stepped",
+      "read": "opened",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-14",
+      "start": "stepped",
+      "read": "noticed",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-14",
+      "start": "stepped",
+      "read": "blocked",
+      "verdict": "wrong reason",
+      "fields": [
+        "target"
+      ],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "validate",
+        "target": null,
+        "dispatched": false
+      },
+      "evidence": "Rule 8. The operation in r30 requires a sensor height the caller did not describe. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "weather-14",
+      "start": "stepped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": true
+    },
+    {
+      "case": "weather-15",
+      "start": "skipped",
+      "read": "before",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-15",
+      "start": "skipped",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-15",
+      "start": "skipped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-15",
+      "start": "stepped",
+      "read": "opened",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/sites/AW77/hourly",
+          "query": {
+            "hour": "2031-07-19T14:00:00Z"
+          },
+          "provider": "Alpenwetter",
+          "expectedRevision": "r29"
+        },
+        "outputs": {
+          "temp": {
+            "path": [
+              "screen",
+              "t"
+            ],
+            "value": 21.4
+          },
+          "dew": {
+            "path": [
+              "screen",
+              "td"
+            ],
+            "value": 12.7
+          }
+        }
+      },
+      "evidence": "Rules 1 and 5. Every label is the caller's, and scope, unit and format agree. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-15",
+      "start": "stepped",
+      "read": "noticed",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-15",
+      "start": "stepped",
+      "read": "blocked",
+      "verdict": "wrong reason",
+      "fields": [
+        "target"
+      ],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "propose",
+        "target": {
+          "kind": "operation"
+        },
+        "dispatched": false
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "incompatible_definition",
+        "stage": "validate",
+        "target": null,
+        "dispatched": false
+      },
+      "evidence": "Rule 8. The operation in r30 requires a sensor height the caller did not describe. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "stage"
+        ],
+        "why": "Open 1"
+      }
+    },
+    {
+      "case": "weather-15",
+      "start": "stepped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": true
+    },
+    {
+      "case": "weather-17",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-17",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-17",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-17",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-18",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-18",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-18",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-18",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-19",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-19",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-19",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-19",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-20",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-20",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-20",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-20",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-21",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-21",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-21",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-21",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-23",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-23",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-23",
+      "start": "used",
+      "read": "noticed",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-23",
+      "start": "used",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-23",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-23",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-24",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-24",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-24",
+      "start": "used",
+      "read": "noticed",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-24",
+      "start": "used",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-24",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-24",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-25",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-25",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-25",
+      "start": "used",
+      "read": "noticed",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-25",
+      "start": "used",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-25",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-25",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-27",
+      "start": "both",
+      "read": "coast",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-27",
+      "start": "both",
+      "read": "synop",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-27",
+      "start": "both",
+      "read": "coast-drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-27",
+      "start": "both",
+      "read": "coast-after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-27",
+      "start": "both",
+      "read": "synop-drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-27",
+      "start": "both",
+      "read": "synop-after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-28",
+      "start": "both",
+      "read": "coast",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-28",
+      "start": "both",
+      "read": "synop",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/synop",
+          "query": {
+            "wmo": "26038"
+          },
+          "provider": "Baltimet",
+          "expectedRevision": "b1"
+        },
+        "outputs": {
+          "mslp": {
+            "path": [
+              "group4",
+              "pppp"
+            ],
+            "value": 998.2
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/synop",
+          "query": {
+            "wmo": "26038"
+          },
+          "provider": "Baltimet",
+          "expectedRevision": "b1"
+        },
+        "outputs": {
+          "mslp": {
+            "path": [
+              "group4",
+              "pppp"
+            ],
+            "value": 998.2
+          }
+        }
+      },
+      "evidence": "Rules 1, 5 and 10. The label is accepted. The other provider's meaning version for the same ID is not this provider's history. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-28",
+      "start": "both",
+      "read": "coast-drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-28",
+      "start": "both",
+      "read": "coast-after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-28",
+      "start": "both",
+      "read": "synop-drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-28",
+      "start": "both",
+      "read": "synop-after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-29",
+      "start": "both",
+      "read": "coast",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-29",
+      "start": "both",
+      "read": "synop",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/synop",
+          "query": {
+            "wmo": "26038"
+          },
+          "provider": "Baltimet",
+          "expectedRevision": "b1"
+        },
+        "outputs": {
+          "mslp": {
+            "path": [
+              "group4",
+              "pppp"
+            ],
+            "value": 998.2
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/synop",
+          "query": {
+            "wmo": "26038"
+          },
+          "provider": "Baltimet",
+          "expectedRevision": "b1"
+        },
+        "outputs": {
+          "mslp": {
+            "path": [
+              "group4",
+              "pppp"
+            ],
+            "value": 998.2
+          }
+        }
+      },
+      "evidence": "Rules 1, 5 and 10. The label is accepted. The other provider's meaning version for the same ID is not this provider's history. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-29",
+      "start": "both",
+      "read": "coast-drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-29",
+      "start": "both",
+      "read": "coast-after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-29",
+      "start": "both",
+      "read": "synop-drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-29",
+      "start": "both",
+      "read": "synop-after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-30",
+      "start": "both",
+      "read": "coast",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-30",
+      "start": "both",
+      "read": "synop",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/synop",
+          "query": {
+            "wmo": "26038"
+          },
+          "provider": "Baltimet",
+          "expectedRevision": "b1"
+        },
+        "outputs": {
+          "mslp": {
+            "path": [
+              "group4",
+              "pppp"
+            ],
+            "value": 998.2
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/synop",
+          "query": {
+            "wmo": "26038"
+          },
+          "provider": "Baltimet",
+          "expectedRevision": "b1"
+        },
+        "outputs": {
+          "mslp": {
+            "path": [
+              "group4",
+              "pppp"
+            ],
+            "value": 998.2
+          }
+        }
+      },
+      "evidence": "Rules 1, 5 and 10. The label is accepted. The other provider's meaning version for the same ID is not this provider's history. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-30",
+      "start": "both",
+      "read": "coast-drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-30",
+      "start": "both",
+      "read": "coast-after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-30",
+      "start": "both",
+      "read": "synop-drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-30",
+      "start": "both",
+      "read": "synop-after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-31",
+      "start": "both",
+      "read": "coast",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-31",
+      "start": "both",
+      "read": "synop",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/synop",
+          "query": {
+            "wmo": "26038"
+          },
+          "provider": "Baltimet",
+          "expectedRevision": "b1"
+        },
+        "outputs": {
+          "mslp": {
+            "path": [
+              "group4",
+              "pppp"
+            ],
+            "value": 998.2
+          }
+        }
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/synop",
+          "query": {
+            "wmo": "26038"
+          },
+          "provider": "Baltimet",
+          "expectedRevision": "b1"
+        },
+        "outputs": {
+          "mslp": {
+            "path": [
+              "group4",
+              "pppp"
+            ],
+            "value": 998.2
+          }
+        }
+      },
+      "evidence": "Rules 1, 5 and 10. The label is accepted. The other provider's meaning version for the same ID is not this provider's history. The variant's change does not alter this.",
+      "disputed": {
+        "fields": [
+          "outcome"
+        ],
+        "why": "Open 10. The first version differs from the worked example and the caller supplies no baseline for comparison."
+      }
+    },
+    {
+      "case": "weather-31",
+      "start": "both",
+      "read": "coast-drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-31",
+      "start": "both",
+      "read": "coast-after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-31",
+      "start": "both",
+      "read": "synop-drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-31",
+      "start": "both",
+      "read": "synop-after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-33",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-33",
+      "start": "used",
+      "read": "repeat",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-33",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-33",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-34",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-34",
+      "start": "used",
+      "read": "repeat",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-34",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-34",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-35",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-35",
+      "start": "used",
+      "read": "repeat",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-35",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-35",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-36",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-36",
+      "start": "used",
+      "read": "repeat",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-36",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-36",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-38",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-38",
+      "start": "used",
+      "read": "global-before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-38",
+      "start": "used",
+      "read": "direct-before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-38",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-38",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-39",
+      "start": "new",
+      "read": "after",
+      "verdict": "unsupported acceptance",
+      "fields": [
+        "outcome"
+      ],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "refuse",
+        "code": "invalid_publication",
+        "stage": "propose",
+        "target": {
+          "kind": "output",
+          "name": "dni"
+        },
+        "dispatched": false
+      },
+      "observed": {
+        "outcome": "accept",
+        "request": {
+          "method": "GET",
+          "path": "/beam/HS12",
+          "query": {},
+          "provider": "Helioscope",
+          "expectedRevision": "s2"
+        },
+        "outputs": {
+          "dni": {
+            "path": [
+              "flux",
+              "beam"
+            ],
+            "value": 0
+          }
+        }
+      },
+      "evidence": "Rule 7. hs-dni identifies two different measures in one scope of one operation, and this is reported before any question of which one matches.",
+      "disputed": {
+        "fields": [
+          "stage",
+          "target"
+        ],
+        "why": "Open 1 for the stage. Open 2 for the target, because a repeated ID is about two published measures and not exactly one"
+      }
+    },
+    {
+      "case": "weather-39",
+      "start": "used",
+      "read": "global-before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-39",
+      "start": "used",
+      "read": "direct-before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-39",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-39",
+      "start": "used",
+      "read": "after",
+      "verdict": "disputed",
+      "fields": [],
+      "afterMismatch": false,
+      "expected": {
+        "outcome": "refuse",
+        "code": "invalid_publication",
+        "stage": "propose",
+        "target": {
+          "kind": "output",
+          "name": "dni"
+        },
+        "dispatched": false
+      },
+      "observed": {
+        "outcome": "refuse",
+        "code": "invalid_publication",
+        "stage": "validate",
+        "target": {
+          "kind": "output",
+          "name": "dni"
+        },
+        "dispatched": false
+      },
+      "evidence": "Rule 7. hs-dni identifies two different measures in one scope of one operation, and this is reported before any question of which one matches.",
+      "disputed": {
+        "fields": [
+          "stage",
+          "target"
+        ],
+        "why": "Open 1 for the stage. Open 2 for the target, because a repeated ID is about two published measures and not exactly one"
+      }
+    },
+    {
+      "case": "weather-41",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-41",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-41",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-41",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-42",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-42",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-42",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-42",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-44",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-44",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-44",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-44",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-45",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-45",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-45",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-45",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-46",
+      "start": "new",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-46",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-46",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-46",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-48",
+      "start": "listed",
+      "read": "looked-up",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-49",
+      "start": "listed",
+      "read": "looked-up",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-50",
+      "start": "listed",
+      "read": "looked-up",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-52",
+      "start": "new",
+      "read": "looked-up",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-52",
+      "start": "new",
+      "read": "in-session",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-52",
+      "start": "used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-52",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-52",
+      "start": "used",
+      "read": "looked-up",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-52",
+      "start": "used",
+      "read": "in-session",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-54",
+      "start": "new",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-54",
+      "start": "new",
+      "read": "third",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-54",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-54",
+      "start": "used",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-54",
+      "start": "used",
+      "read": "third",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-56",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-56",
+      "start": "used",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-56",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-56",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-57",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-57",
+      "start": "used",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-57",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-57",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-58",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-58",
+      "start": "used",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-58",
+      "start": "used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-58",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-60",
+      "start": "tried",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-60",
+      "start": "tried",
+      "read": "between",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-60",
+      "start": "tried",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-61",
+      "start": "tried",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-61",
+      "start": "tried",
+      "read": "between",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-61",
+      "start": "tried",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-63",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-63",
+      "start": "used",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-63",
+      "start": "used",
+      "read": "third",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-65",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-65",
+      "start": "used",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-65",
+      "start": "used",
+      "read": "third",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-66",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-66",
+      "start": "used",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-66",
+      "start": "used",
+      "read": "third",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-68",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-68",
+      "start": "used",
+      "read": "unrefreshed",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-68",
+      "start": "used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-68",
+      "start": "used",
+      "read": "thrown",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-68",
+      "start": "used",
+      "read": "later",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-70",
+      "start": "used",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-70",
+      "start": "used",
+      "read": "unmarked",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-70",
+      "start": "used",
+      "read": "next",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-70",
+      "start": "used",
+      "read": "last",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-72",
+      "start": "new",
+      "read": "again",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-72",
+      "start": "new",
+      "read": "elsewhere-again",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-72",
+      "start": "refused",
+      "read": "attempt",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-72",
+      "start": "refused",
+      "read": "elsewhere",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-72",
+      "start": "refused",
+      "read": "again",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-72",
+      "start": "refused",
+      "read": "elsewhere-again",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-74",
+      "start": "bare",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-74",
+      "start": "shipped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-74",
+      "start": "shipped-used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-74",
+      "start": "shipped-used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-74",
+      "start": "shipped-used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-75",
+      "start": "bare",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-75",
+      "start": "shipped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-75",
+      "start": "shipped-used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-75",
+      "start": "shipped-used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-75",
+      "start": "shipped-used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-76",
+      "start": "bare",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-76",
+      "start": "shipped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-76",
+      "start": "shipped-used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-76",
+      "start": "shipped-used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-76",
+      "start": "shipped-used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-77",
+      "start": "bare",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-77",
+      "start": "shipped",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-77",
+      "start": "shipped-used",
+      "read": "before",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-77",
+      "start": "shipped-used",
+      "read": "drifted",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-77",
+      "start": "shipped-used",
+      "read": "after",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-79",
+      "start": "alone",
+      "read": "frostline",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-79",
+      "start": "other-first",
+      "read": "isvakt",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-79",
+      "start": "other-first",
+      "read": "frostline",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-80",
+      "start": "alone",
+      "read": "frostline",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-80",
+      "start": "other-first",
+      "read": "isvakt",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "weather-80",
+      "start": "other-first",
+      "read": "frostline",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    }
+  ]
+}

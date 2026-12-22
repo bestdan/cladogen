@@ -19,7 +19,8 @@
     "android/**",
     "coverage/**",
     "test-results/**",
-    "dev_docs/.handoffs/**"
+    "dev_docs/.handoffs/**",
+    "dev_docs/research/2026-12-22-independent-run/references/*.json"
   ],
   "plugins": [
     "https://github.com/dprint/dprint-plugin-markdown/releases/download/0.20.0/plugin.wasm@5eb4e23248231ce0fc6b6379229b3bf7e0f649b337eacf47764ee8fe2c062257",

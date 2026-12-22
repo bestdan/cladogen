@@ -1,0 +1,1146 @@
+{
+  "srcTree": "e6fd4483bcad204c654e929fc64e3d87d98d26e9",
+  "files": [
+    "93478dff63a1dffca01977ed9c8b664330a9df11c180ab487a6706d8e2bf4cd7  infra.inputs.json",
+    "418cba7f380be7ea8ea5bff2d51b550d9e1b0fc201e15bb765c762144bd3174b  infra.keys.json",
+    "88529fdb79793bd2a1c4aa97ef4a72825c3c483aea5370a1b008985543efef78  infra.second.json",
+    "1fe2e1fab6e350f34dabad81a29e2e5bf076c1bb235045e5af3f330557c0f3c1  authoring-packet.md"
+  ],
+  "tools": [
+    "9bcec182e29c41f7598be9923f2b32a3f7dcb91990d6c3210a45ece962efac38  check.ts",
+    "e34b54281ac7e999a8e1ef43db794b45cee2dceff35cdd27bad8f673f8862a85  run.ts"
+  ],
+  "summary": {
+    "match": 141
+  },
+  "reads": [
+    {
+      "case": "infra-01",
+      "start": "both",
+      "read": "west",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-01",
+      "start": "both",
+      "read": "east",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-01",
+      "start": "both",
+      "read": "westChange",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-01",
+      "start": "both",
+      "read": "westCurrent",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-01",
+      "start": "both",
+      "read": "eastChange",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-01",
+      "start": "both",
+      "read": "eastCurrent",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-07",
+      "start": "route",
+      "read": "initial",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-07",
+      "start": "route",
+      "read": "neighbor",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-07",
+      "start": "route",
+      "read": "transition",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-07",
+      "start": "route",
+      "read": "updated",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-13",
+      "start": "regular",
+      "read": "baseline",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-13",
+      "start": "regular",
+      "read": "notice",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-13",
+      "start": "regular",
+      "read": "summerLoad",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-16",
+      "start": "observer",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-16",
+      "start": "observer",
+      "read": "swap",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-16",
+      "start": "observer",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-16",
+      "start": "observer",
+      "read": "combined",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-16",
+      "start": "observer",
+      "read": "compare",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-16",
+      "start": "visitor",
+      "read": "compare",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-20",
+      "start": "crew",
+      "read": "pair",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-20",
+      "start": "crew",
+      "read": "alignmentOnly",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-20",
+      "start": "crew",
+      "read": "upgrade",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-20",
+      "start": "crew",
+      "read": "wearNow",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-20",
+      "start": "crew",
+      "read": "jointNow",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-22",
+      "start": "planner",
+      "read": "complete",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-22",
+      "start": "planner",
+      "read": "transition",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-22",
+      "start": "planner",
+      "read": "traction",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-24",
+      "start": "transit",
+      "read": "lookup",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-24",
+      "start": "transit",
+      "read": "ordinary",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-28",
+      "start": "installed",
+      "read": "check",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-30",
+      "start": "reader",
+      "read": "open",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-30",
+      "start": "reader",
+      "read": "repeat",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-30",
+      "start": "reader",
+      "read": "outage",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-30",
+      "start": "reader",
+      "read": "again",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-32",
+      "start": "desk",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-32",
+      "start": "desk",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-36",
+      "start": "commuter",
+      "read": "initial",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-36",
+      "start": "commuter",
+      "read": "enquiry",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-36",
+      "start": "commuter",
+      "read": "retry",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-02",
+      "start": "both",
+      "read": "west",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-02",
+      "start": "both",
+      "read": "east",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-02",
+      "start": "both",
+      "read": "westChange",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-02",
+      "start": "both",
+      "read": "westCurrent",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-02",
+      "start": "both",
+      "read": "eastChange",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-02",
+      "start": "both",
+      "read": "eastCurrent",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-03",
+      "start": "both",
+      "read": "west",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-03",
+      "start": "both",
+      "read": "east",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-03",
+      "start": "both",
+      "read": "westChange",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-03",
+      "start": "both",
+      "read": "westCurrent",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-03",
+      "start": "both",
+      "read": "eastChange",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-03",
+      "start": "both",
+      "read": "eastCurrent",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-04",
+      "start": "both",
+      "read": "west",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-04",
+      "start": "both",
+      "read": "east",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-04",
+      "start": "both",
+      "read": "westChange",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-04",
+      "start": "both",
+      "read": "westCurrent",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-04",
+      "start": "both",
+      "read": "eastChange",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-04",
+      "start": "both",
+      "read": "eastCurrent",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-05",
+      "start": "both",
+      "read": "west",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-05",
+      "start": "both",
+      "read": "east",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-05",
+      "start": "both",
+      "read": "westChange",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-05",
+      "start": "both",
+      "read": "westCurrent",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-05",
+      "start": "both",
+      "read": "eastChange",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-05",
+      "start": "both",
+      "read": "eastCurrent",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-06",
+      "start": "both",
+      "read": "west",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-06",
+      "start": "both",
+      "read": "east",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-06",
+      "start": "both",
+      "read": "westChange",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-06",
+      "start": "both",
+      "read": "westCurrent",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-06",
+      "start": "both",
+      "read": "eastChange",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-06",
+      "start": "both",
+      "read": "eastCurrent",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-08",
+      "start": "route",
+      "read": "initial",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-08",
+      "start": "route",
+      "read": "neighbor",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-08",
+      "start": "route",
+      "read": "transition",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-08",
+      "start": "route",
+      "read": "updated",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-09",
+      "start": "route",
+      "read": "initial",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-09",
+      "start": "route",
+      "read": "neighbor",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-09",
+      "start": "route",
+      "read": "transition",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-09",
+      "start": "route",
+      "read": "updated",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-10",
+      "start": "route",
+      "read": "initial",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-10",
+      "start": "route",
+      "read": "neighbor",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-10",
+      "start": "route",
+      "read": "transition",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-10",
+      "start": "route",
+      "read": "updated",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-11",
+      "start": "route",
+      "read": "initial",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-11",
+      "start": "route",
+      "read": "neighbor",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-11",
+      "start": "route",
+      "read": "transition",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-11",
+      "start": "route",
+      "read": "updated",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-12",
+      "start": "route",
+      "read": "initial",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-12",
+      "start": "route",
+      "read": "neighbor",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-12",
+      "start": "route",
+      "read": "transition",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-12",
+      "start": "route",
+      "read": "updated",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-14",
+      "start": "regular",
+      "read": "baseline",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-14",
+      "start": "regular",
+      "read": "notice",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-14",
+      "start": "regular",
+      "read": "summerLoad",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-15",
+      "start": "regular",
+      "read": "baseline",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-15",
+      "start": "regular",
+      "read": "notice",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-15",
+      "start": "regular",
+      "read": "summerLoad",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-17",
+      "start": "observer",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-17",
+      "start": "observer",
+      "read": "swap",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-17",
+      "start": "observer",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-17",
+      "start": "observer",
+      "read": "combined",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-17",
+      "start": "observer",
+      "read": "compare",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-17",
+      "start": "visitor",
+      "read": "compare",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-18",
+      "start": "observer",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-18",
+      "start": "observer",
+      "read": "swap",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-18",
+      "start": "observer",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-18",
+      "start": "observer",
+      "read": "combined",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-18",
+      "start": "observer",
+      "read": "compare",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-18",
+      "start": "visitor",
+      "read": "compare",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-19",
+      "start": "observer",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-19",
+      "start": "observer",
+      "read": "swap",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-19",
+      "start": "observer",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-19",
+      "start": "observer",
+      "read": "combined",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-19",
+      "start": "observer",
+      "read": "compare",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-19",
+      "start": "visitor",
+      "read": "compare",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-21",
+      "start": "crew",
+      "read": "pair",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-21",
+      "start": "crew",
+      "read": "alignmentOnly",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-21",
+      "start": "crew",
+      "read": "upgrade",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-21",
+      "start": "crew",
+      "read": "wearNow",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-21",
+      "start": "crew",
+      "read": "jointNow",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-23",
+      "start": "planner",
+      "read": "complete",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-23",
+      "start": "planner",
+      "read": "transition",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-23",
+      "start": "planner",
+      "read": "traction",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-25",
+      "start": "transit",
+      "read": "lookup",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-25",
+      "start": "transit",
+      "read": "ordinary",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-26",
+      "start": "transit",
+      "read": "lookup",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-26",
+      "start": "transit",
+      "read": "ordinary",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-27",
+      "start": "transit",
+      "read": "lookup",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-27",
+      "start": "transit",
+      "read": "ordinary",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-29",
+      "start": "installed",
+      "read": "check",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-31",
+      "start": "reader",
+      "read": "open",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-31",
+      "start": "reader",
+      "read": "repeat",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-31",
+      "start": "reader",
+      "read": "outage",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-31",
+      "start": "reader",
+      "read": "again",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-33",
+      "start": "desk",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-33",
+      "start": "desk",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-34",
+      "start": "desk",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-34",
+      "start": "desk",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-35",
+      "start": "desk",
+      "read": "first",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-35",
+      "start": "desk",
+      "read": "second",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-37",
+      "start": "commuter",
+      "read": "initial",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-37",
+      "start": "commuter",
+      "read": "enquiry",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    },
+    {
+      "case": "infra-37",
+      "start": "commuter",
+      "read": "retry",
+      "verdict": "match",
+      "fields": [],
+      "afterMismatch": false
+    }
+  ]
+}
