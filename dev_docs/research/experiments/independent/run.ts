@@ -1,6 +1,7 @@
 // Runs one frozen, checked case set against the frozen runtime and prints the comparison as JSON.
 //   node --no-warnings dev_docs/research/experiments/independent/run.ts <inputs> <keys> <second keys> <manifest>
-// It refuses unless the checker passes, every file is in the manifest and src is the frozen tree.
+// It refuses unless the checker passes, the manifest lists every file and the authoring packet as they
+// are now, and src is the frozen tree.
 // Exits 0 if every scored read matched its key, 1 if any did not, and 2 if it refused to run.
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -19,6 +20,7 @@ import {
   type Field,
   leaves,
   manifestLine,
+  packet,
   type Published,
   type Read,
   type Result,
@@ -71,7 +73,9 @@ export function prepare(
   if (checked.problems.length) reasons.push('the checker reports problems');
   files.forEach(({ path, content }, i) => {
     if (!lines.includes(manifestLine(path, content))) {
-      reasons.push(['inputs', 'keys', 'second keys'][i] + ' differ from the manifest');
+      reasons.push(
+        ['inputs', 'keys', 'second keys', 'packet rules'][i] + ' differ from the manifest',
+      );
     }
   });
   if (treeHash(src) !== expected) reasons.push('src is not the frozen tree');
@@ -200,6 +204,15 @@ function lookUp(
   return checked.decode(reply.body);
 }
 
+// Whether the session is still in the state its key assumes. A disputed target, or a dispute over
+// which step before dispatch refused, teaches the session nothing either way.
+function onTrack(verdict: Verdict, key: Expectation, seen: Seen) {
+  if (verdict !== 'disputed') return verdict === 'match';
+  if (key.outcome !== 'refuse' || seen.outcome !== 'refuse') return false;
+  const early = [key.stage, seen.stage].every(s => s === 'propose' || s === 'validate');
+  return differences(key, seen).every(field => field === 'target' || (field === 'stage' && early));
+}
+
 export function run(library: typeof Library, { cases, keys }: Checked) {
   const seen = new Map<string, Map<string, Seen>>();
   const strayed = new Set<string>();
@@ -220,7 +233,7 @@ export function run(library: typeof Library, { cases, keys }: Checked) {
     summary[verdict] = (summary[verdict] ?? 0) + 1;
     // One mistake can change what the session learned, so later reads are not separate evidence.
     const afterMismatch = strayed.has(state);
-    if (verdict !== 'match') strayed.add(state);
+    if (!onTrack(verdict, key, observed)) strayed.add(state);
     const { case: id, start, read, evidence, disputed, ...expected } = key;
     return {
       case: id,
@@ -239,7 +252,9 @@ async function main() {
   const [manifest, ...paths] = process.argv.slice(2).reverse();
   if (paths.length !== 3) throw Error('usage: run.ts <inputs> <keys> <second keys> <manifest>');
   const src = resolve(process.argv[1], '../../../../../src');
-  const files = paths.reverse().map(path => ({ path, content: readFileSync(path) }));
+  const beside = (name: string) => resolve(process.argv[1], '..', name);
+  const load = (path: string) => ({ path, content: readFileSync(path) });
+  const files = [...paths.reverse(), beside(packet)].map(load);
   const lines = readFileSync(manifest, 'utf8');
   const { reasons, checked } = prepare(files, lines, src);
   if (reasons.length) throw Error('Refused to run: ' + reasons.join(', '));
@@ -250,8 +265,9 @@ async function main() {
   });
   const library: typeof Library = await import(pathToFileURL(join(src, 'index.ts')).href);
   const result = run(library, checked);
-  const hashes = files.map(({ path, content }) => manifestLine(path, content));
-  console.log(JSON.stringify({ srcTree: frozen, files: hashes, ...result }, null, 2));
+  const hashes = (all: Files) => all.map(({ path, content }) => manifestLine(path, content));
+  const tools = hashes(['check.ts', 'run.ts'].map(beside).map(load));
+  console.log(JSON.stringify({ srcTree: frozen, files: hashes(files), tools, ...result }, null, 2));
   const unscored = ['match', 'disputed'];
   process.exitCode = Object.keys(result.summary).every(v => unscored.includes(v)) ? 0 : 1;
 }

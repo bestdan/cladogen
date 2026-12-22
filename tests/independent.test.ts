@@ -15,9 +15,11 @@ import {
   type Case,
   check,
   type Expectation,
+  type Field,
   kind,
   manifestLine,
   mechanisms,
+  packet,
   type Reply,
   type Result,
   type Step,
@@ -60,23 +62,24 @@ it('checks and runs a complete exposed set covering every mechanism', () => {
 });
 
 it('gives authors a worked example that runs, and the coverage the checker enforces', () => {
-  const packet = readFileSync(kit + 'authoring-packet.md', 'utf8');
-  const blocks = Array.from(packet.matchAll(/^```json\n(.*?)^```$/gms), match => match[1]);
+  const rules = readFileSync(kit + packet, 'utf8');
+  const blocks = Array.from(rules.matchAll(/^```json\n(.*?)^```$/gms), match => match[1]);
   const [inputs, keys] = blocks.slice(-2);
   const checked = check({ inputs, keys, second: keys });
   const uncovered = Object.keys(mechanisms).filter(name => name !== 'meaning-version');
   expect(checked.problems).toEqual(
-    uncovered.map(name => name + ' has no undisputed pair of acceptance and refusal'),
+    uncovered.map(name => name + ' has no undisputed pair of acceptance and refusal or miss'),
   );
   // Its disputed stages are the documentation's own gap, so only those may differ.
   const { reads } = run(library, checked);
   expect(reads.filter(r => r.fields.length)).toEqual([]);
   expect(reads).toHaveLength(8);
-  const listed = Array.from(packet.matchAll(/^\| `([a-z-]+)` +\|/gm), match => match[1]);
+  const listed = Array.from(rules.matchAll(/^\| `([a-z-]+)` +\|/gm), match => match[1]);
   expect(listed).toEqual(Object.keys(mechanisms));
 });
 
-const uncovered = (name: string) => name + ' has no undisputed pair of acceptance and refusal';
+const uncovered = (name: string) =>
+  name + ' has no undisputed pair of acceptance and refusal or miss';
 const repeats = 'publication 1 reply repeats a value, so a value cannot identify its path';
 const incomplete: [string, (s: Set) => void, string[]][] = [
   ['a read without an expectation in one start', ({ keys }) => {
@@ -124,12 +127,21 @@ const incomplete: [string, (s: Set) => void, string[]][] = [
   ['a pair without an acceptance', ({ keys }) => {
     predict(keyed(keys, 'weather-80', 'lookup', 'new'), { outcome: 'miss' });
   }, [
-    'weather-81 and weather-80 must pair one acceptance with one refusal',
+    'weather-81 and weather-80 must pair one acceptance with one refusal or miss',
     uncovered('catalog'),
   ]],
   ['a pair that varies other evidence than its mechanism', s => {
     variant(s, 'weather-04').mechanism = 'unit-conflict';
   }, ['weather-04 must vary unit to test unit-conflict', uncovered('scope-conflict')]],
+  [
+    'a catalog read of a provider it does not allow',
+    s => {
+      Object.assign(whole(s, 'weather-80').steps[0], { allowedProviders: ['A'] });
+    },
+    ['weather-80', 'weather-81'].map(id =>
+      id + ' start 1 read 1 uses a catalog, so it must allow its provider'
+    ),
+  ],
   ['a change to a whole structure', s => {
     variant(s, 'weather-81').change = { op: 'set', at: ['steps'], value: [] };
   }, ['weather-81 change must replace one plain value, not a whole structure']],
@@ -223,7 +235,7 @@ it('reports a file that does not parse without quoting it', () => {
   ]);
 });
 
-const dispute = (...fields: ('stage' | 'code')[]) => ({ fields, why: 'Open 1' });
+const dispute = (...fields: Field[]) => ({ fields, why: 'Open 1' });
 const disagreements: [string, (s: Set) => void, string[]][] = [
   ['a missing expectation', ({ second }) => {
     second.expectations.shift();
@@ -359,6 +371,36 @@ it('marks what follows a mismatch in the same session as no separate evidence', 
   ]);
 });
 
+const drift: [string, string] = ['weather-01', 'drifted'];
+it.each<[string, boolean, [string, string], (e: Expectation) => void]>([
+  ['target', false, drift, e => {
+    Object.assign(e, { target: { kind: 'operation' }, disputed: dispute('target') });
+  }],
+  ['stage before dispatch', false, ['weather-41', 'first'], e => {
+    Object.assign(e, { stage: 'validate', disputed: dispute('stage') });
+  }],
+  ['stage after dispatch', true, drift, e => {
+    Object.assign(e, { stage: 'refresh', disputed: dispute('stage') });
+  }],
+  ['code', true, drift, e => {
+    Object.assign(e, { code: 'no_match', disputed: dispute('code') });
+  }],
+  ['outcome', true, drift, e => {
+    predict(e, { outcome: 'accept', ...right });
+    e.disputed = dispute('outcome');
+  }],
+])('after a disputed %s, sets afterMismatch to %s on the next read', (
+  _,
+  marked,
+  place,
+  change,
+) => {
+  const reads = judge(place, change).filter(r => r.start === 'used');
+  const at = reads.findIndex(r => r.read === place[1]);
+  expect(reads[at]).toMatchObject({ verdict: 'disputed', afterMismatch: false });
+  expect(reads[at + 1]).toMatchObject({ verdict: 'match', afterMismatch: marked });
+});
+
 // A runtime that reads correctly, then does something else.
 type Client = ReturnType<typeof library.session>;
 function altered(finish: (again: () => ReturnType<Client['read']>) => Record<string, number>) {
@@ -438,6 +480,7 @@ function frozenSet() {
     path: `/anywhere/${name}.json`,
     content: Buffer.from(text(data)),
   }));
+  files.push({ path: kit + packet, content: readFileSync(kit + packet) });
   return { files, manifest: files.map(f => manifestLine(f.path, f.content)).join('\n') + '\n' };
 }
 
@@ -463,7 +506,7 @@ it('refuses a changed file, missing second keys and a set with problems', () => 
   const src = sources('unchanged');
   const { files, manifest } = frozenSet();
   // A trailing space changes no case, so only the manifest can notice it.
-  ['inputs', 'keys', 'second keys'].forEach((name, i) => {
+  ['inputs', 'keys', 'second keys', 'packet rules'].forEach((name, i) => {
     const changed = files.map((f, j) =>
       i === j ? { ...f, content: Buffer.concat([f.content, Buffer.from(' ')]) } : f
     );
@@ -486,7 +529,7 @@ it('refuses a changed file, missing second keys and a set with problems', () => 
 
 it('runs both commands from the source files', () => {
   const { files, manifest } = frozenSet();
-  const paths = files.map(({ path, content }) => {
+  const paths = files.slice(0, 3).map(({ path, content }) => {
     const file = join(temp, path.split('/').at(-1)!);
     writeFileSync(file, content);
     return file;
@@ -494,10 +537,13 @@ it('runs both commands from the source files', () => {
   const node = (script: string, ...args: string[]) =>
     spawnSync(process.execPath, ['--no-warnings', kit + script, ...args], { encoding: 'utf8' });
   expect(node('check.ts', ...paths)).toMatchObject({ status: 0, stdout: manifest });
+  // One reader's file given twice would agree with itself.
+  expect(node('check.ts', ...paths.slice(0, 2), paths[1])).toMatchObject({ status: 2, stdout: '' });
   // An empty manifest stops the run whatever src holds, so this survives later changes to it.
   const empty = join(temp, 'empty.sha256');
   writeFileSync(empty, '');
   const refused = node('run.ts', ...paths, empty);
   expect(refused).toMatchObject({ status: 2, stdout: '' });
   expect(refused.stderr).toContain('inputs differ from the manifest');
+  expect(refused.stderr).toContain('packet rules differ from the manifest');
 });

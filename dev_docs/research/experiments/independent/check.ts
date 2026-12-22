@@ -4,7 +4,7 @@
 // It knows the case format and never loads the library, so it cannot leak behaviour into a key.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { Alias, Binding, Capability, Publication } from '../../../../src';
 
@@ -510,6 +510,10 @@ function checkCase(c: Case, report: Report) {
       if (read.catalog && (read.reply?.fault || read.reply?.revision !== undefined)) {
         report(`${at} uses a catalog, so its reply may only replace the body`);
       }
+      // Permission is a session's check, and a catalog read has no session.
+      if (read.catalog && !read.allowedProviders.includes(read.provider)) {
+        report(`${at} uses a catalog, so it must allow its provider`);
+      }
       const wanted = Object.hasOwn(c.requirements, read.requirement)
         && c.requirements[read.requirement];
       if (!wanted) return report(`${at} names no requirement`);
@@ -582,11 +586,13 @@ function checkCoverage(inputs: Inputs, keys: Map<string, Expectation>, report: R
     if (pair.some(e => !e)) report(`${v.id} tests a read that is not keyed in both cases`);
     else if (pair.some(e => e!.disputed?.fields.includes('outcome'))) continue;
     else if (pair.filter(e => e!.outcome === 'accept').length !== 1) {
-      report(`${v.id} and ${v.variantOf} must pair one acceptance with one refusal`);
+      report(`${v.id} and ${v.variantOf} must pair one acceptance with one refusal or miss`);
     } else covered.add(v.mechanism);
   }
   for (const name of Object.keys(mechanisms)) {
-    if (!covered.has(name)) report(`${name} has no undisputed pair of acceptance and refusal`);
+    if (!covered.has(name)) {
+      report(`${name} has no undisputed pair of acceptance and refusal or miss`);
+    }
   }
 }
 
@@ -695,6 +701,9 @@ export function check(sources: { inputs: string; keys: string; second?: string }
   return result;
 }
 
+// What the keys were predicted from. A set is frozen with it.
+export const packet = 'authoring-packet.md';
+
 // The format `sha256sum --check` reads. The runner looks for the same lines.
 export function manifestLine(path: string, content: Buffer) {
   return createHash('sha256').update(content).digest('hex') + '  ' + basename(path);
@@ -704,6 +713,11 @@ if (/[\\/]independent[\\/]check\.ts$/.test(process.argv[1] ?? '')) {
   const paths = process.argv.slice(2);
   if (paths.length < 2 || paths.length > 3) {
     console.error('usage: check.ts <inputs> <keys> [second keys]');
+    process.exit(2);
+  }
+  // A manifest tells files apart by name, and one file given twice would always agree with itself.
+  if (new Set(paths.map(path => basename(path))).size !== paths.length) {
+    console.error('Give each file a different name.');
     process.exit(2);
   }
   const contents = paths.map(path => readFileSync(path));
@@ -725,6 +739,10 @@ if (/[\\/]independent[\\/]check\.ts$/.test(process.argv[1] ?? '')) {
   if (second === undefined) {
     console.error('Agreement was not checked. Give the second keys to get a manifest.');
   } else {
-    console.log(contents.map((content, i) => manifestLine(paths[i], content)).join('\n'));
+    const rules = resolve(process.argv[1], '..', packet);
+    console.log(
+      [...paths, rules].map((path, i) => manifestLine(path, contents[i] ?? readFileSync(path)))
+        .join('\n'),
+    );
   }
 }

@@ -25,12 +25,13 @@ checks completeness before anything runs.
 4. **Settle.** Run the checker on all three files. Settle each disagreement from the packet alone, before
    any run. Record every gap in the packet that caused one. If the packet does not decide, both files
    mark the field disputed.
-5. **Freeze.** The checker prints a manifest once both key files agree. Commit the manifest. Keep the case
-   files private and outside the repository.
-6. **Run once.** The runner refuses if the checker finds a problem, a file differs from the manifest, or
-   `src` is not tree `e6fd4483bcad204c654e929fc64e3d87d98d26e9`. Record its full output, whatever it says,
-   in a dated research record, and publish the case files with it. From then on they are regression
-   tests and can never be independent evidence again.
+5. **Freeze.** The checker prints a manifest once both key files agree. It covers the three case files and
+   the packet. Commit the manifest. Keep the case files private and outside the repository.
+6. **Run once.** The runner refuses if the checker finds a problem, a case file or the packet differs from
+   the manifest, or `src` is not tree `e6fd4483bcad204c654e929fc64e3d87d98d26e9`. Its output includes the
+   hashes of the checker and the runner, which may be repaired after the freeze. Record its full output,
+   whatever it says, in a dated research record, and publish the case files with it. From then on they are
+   regression tests and can never be independent evidence again.
 
 A runtime or packet that changes after step 5 needs new cases.
 
@@ -69,19 +70,20 @@ Each read is compared by its request, then the response path of each output, the
 compared by code, stage, target and dispatch. The library does not report which path it read, so
 the checker requires every value in a reply to be different and the runner finds the path from the value.
 
-| Verdict                  | Meaning                                                                              |
-| ------------------------ | ------------------------------------------------------------------------------------ |
-| `match`                  | Everything the key states was observed                                               |
-| `wrong acceptance`       | Both accept, but the request, a path or a value differs                              |
-| `unsupported acceptance` | The runtime accepted a read that the key says must be refused                        |
-| `unnecessary refusal`    | The runtime refused a read that the key says must succeed                            |
-| `wrong reason`           | Both refuse, but the code, stage, target or an expected dispatch differs             |
-| `dispatched refusal`     | The runtime sent a request for a read that the key says must be refused without one  |
-| `unexpected exception`   | Something other than a `ReadError` was thrown                                        |
-| `disputed`               | It differs only where the documentation does not settle the answer. It is not scored |
+| Verdict                  | Meaning                                                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `match`                  | Everything the key states was observed                                                                      |
+| `wrong acceptance`       | Both accept, but the request, a path or a value differs                                                     |
+| `unsupported acceptance` | The runtime accepted a read that the key says must be refused                                               |
+| `unnecessary refusal`    | The runtime refused a read that the key says must succeed                                                   |
+| `wrong reason`           | Both refuse, but the code, stage, target or an expected dispatch differs                                    |
+| `dispatched refusal`     | The runtime sent a request for a read that the key says must be refused without one, whatever happened next |
+| `unexpected exception`   | Something other than a `ReadError` was thrown                                                               |
+| `disputed`               | It differs only where the documentation does not settle the answer. It is not scored                        |
 
-`afterMismatch` marks a read that follows a mismatch in the same session. It is not separate evidence,
-because the session's history may already differ from the one the key assumes.
+`afterMismatch` marks a read that is not separate evidence, because the session's history may already differ
+from the one the key assumes. It follows any earlier difference in the same session, disputed ones
+included, except a refusal that differs only in its target or in whether `propose` or `validate` refused.
 
 ## Limits
 

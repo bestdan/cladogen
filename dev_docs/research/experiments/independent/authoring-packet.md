@@ -206,7 +206,8 @@ A read can also hold:
   `"discover"` or `"dispatch"` if the provider throws there.
 - `catalog`: a list of facts, which makes it a catalog read. Its `reply` may only hold a `body`. A fact is
   `{ "provider", "revision", "operationId", "kind", "id", "version", "alias" }`, where `kind` is
-  `operation`, `input` or `output`. An output fact also has a `scope`.
+  `operation`, `input` or `output`. An output fact also has a `scope`. A catalog read must allow its
+  provider. Test permission with a session read.
 
 **All values in one reply must differ**, including text and null. A read's result does not say which
 field it came from, so the value has to. When a contract is read twice, give the second read its own
@@ -216,7 +217,7 @@ field it came from, so the value has to. When a contract is read twice, give the
 with one change, and the two form a pair for one mechanism.
 
 - `tests` is `{ "start", "read" }`. That read must be accepted in one case of the pair and refused in the
-  other. Either can be the accepted one.
+  other. Either can be the accepted one. For a catalog read, a `miss` counts as the refusal.
 - `change` is `{ "op", "at", "value" }`. `at` is a list of names and zero-based positions leading into the
   full case. `set` replaces one plain value or adds a missing key, `remove` deletes a key or a list
   element, and `insert` adds a list element at that position.
@@ -588,8 +589,8 @@ Keys:
 ## Coverage
 
 Each author covers every mechanism with at least one pair whose tested read is accepted in one case and
-refused in the other, with neither outcome disputed. _Varies_ is what `change` must touch. Where it
-says "any", choose the piece of evidence that tests the claim best.
+refused in the other (or a `miss`, for a catalog read), with neither outcome disputed. _Varies_ is what
+`change` must touch. Where it says "any", choose the piece of evidence that tests the claim best.
 
 | Mechanism                 | Claim to test                                                                            | Varies                                   |
 | ------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------- |
@@ -622,8 +623,8 @@ differ in two of them. Use realistic names from your domain, not the ones in thi
 some elements the caller did not ask for.
 
 Before you hand in, check that every read has an expectation in every start, that every reply's values
-differ, and that every pair has one acceptance and one refusal. A checker repeats this and will report
-problems by case ID.
+differ, and that every pair has one acceptance and one refusal or miss. A checker repeats this and will
+report problems by case ID.
 
 ## Open in the documentation
 
