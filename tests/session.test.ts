@@ -912,4 +912,8 @@ it('rediscovers after 1,000 distinct refused reads, so a repaired contract is no
   caller.inputs.station.value = 'S1000';
   expect(read()).toEqual({ amount: 13 });
   expect(client.counts.discoveries).toBe(2);
+  // That discovery cleared them, so the next read does not pay for another.
+  caller.inputs.station.value = 'S1001';
+  read();
+  expect(client.counts.discoveries).toBe(2);
 });
