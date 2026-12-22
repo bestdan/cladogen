@@ -1,4 +1,5 @@
 import type { Binding, Identity, Publication } from './contract';
+import { ReadError } from './errors';
 import type { Capability, Requirement } from './evidence';
 import { normalize } from './evidence';
 import { assemble } from './propose';
@@ -56,8 +57,9 @@ export function catalog(doc: Publication, definitions: Alias[]): Catalog {
       if (!facts.length) return null;
       const binding = assemble(query, doc, new Map(), facts);
       return { binding, facts };
-    } catch {
-      return null;
+    } catch (error) {
+      if (error instanceof ReadError) return null;
+      throw error;
     }
   };
 }

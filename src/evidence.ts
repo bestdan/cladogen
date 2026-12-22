@@ -1,5 +1,6 @@
 import type { Alias } from './catalog';
 import type { Binding, Identity, Publication } from './contract';
+import { type FailureStage, type FailureTarget, ReadError } from './errors';
 
 type Label = { label: string; aliases?: string[] };
 export type Requirement = {
@@ -37,16 +38,12 @@ export function normalize(label: string) {
   return label.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-export function only<T>(items: T[], reason: string) {
-  if (items.length !== 1) throw new Error(reason);
-  return items[0];
-}
-
 // A known ID belongs to one role within its provider and element kind.
 // A compatible ID takes precedence over coincidental label matches.
 function candidates<T>(
+  stage: FailureStage,
+  target: FailureTarget,
   prior: Prior,
-  kind: string,
   role: string,
   wanted: Label,
   items: T[],
@@ -56,6 +53,7 @@ function candidates<T>(
   operationId: (item: T) => string = () => '',
   scope?: string,
 ) {
+  const { kind } = target;
   const labels = [wanted.label, ...wanted.aliases ?? []].map(normalize);
   const matches = items.flatMap(item => {
     const [identity, label] = describe(item);
@@ -70,7 +68,16 @@ function candidates<T>(
       );
     if (known && known.role !== role) {
       if (inScope(item) && (supported || labels.includes(normalize(label)))) {
-        throw new Error('conflicting ' + kind + ' identity');
+        const current = normalize(label);
+        // The caller claims this wording for two roles. Otherwise the
+        // publication has attached a known ID to another meaning.
+        const claimedTwice = labels.includes(current) && known.labels.includes(current);
+        throw new ReadError(
+          claimedTwice ? 'invalid_request' : 'invalid_publication',
+          stage,
+          'conflicting ' + kind + ' identity',
+          { target },
+        );
       }
       return [];
     }
@@ -79,7 +86,12 @@ function candidates<T>(
       known && known.version !== identity?.version
       && (inScope(item) || (scope !== undefined && known.scopes.has(scope)))
     ) {
-      throw new Error('incompatible meaning version');
+      throw new ReadError(
+        'incompatible_definition',
+        stage,
+        'incompatible meaning version',
+        { target },
+      );
     }
     // Keep conflict history even when a caller withdraws the only alias
     // that authorized this ID. Independent label evidence can still qualify.
@@ -105,14 +117,22 @@ function candidates<T>(
       labels: [...evidence],
     }];
   });
+  if (!matches.length) throw new ReadError('no_match', stage, 'unresolved ' + kind, { target });
   const stable = matches.filter(m => inScope(m.item) && m.basis === 'id');
   return stable.length ? stable : matches;
 }
 
-export function operations(c: Capability, doc: Publication, prior: Prior, facts: Alias[] = []) {
+export function operations(
+  stage: FailureStage,
+  c: Capability,
+  doc: Publication,
+  prior: Prior,
+  facts: Alias[] = [],
+) {
   return candidates(
+    stage,
+    { kind: 'operation' },
     prior,
-    'operation',
     normalize(c.operation),
     { label: c.operation, aliases: c.operationAliases },
     Object.entries(doc.paths),
@@ -133,6 +153,7 @@ export function declaredRole(c: Capability, description: string) {
 }
 
 export function parameters(
+  stage: FailureStage,
   c: Capability,
   get: Operation,
   role: string,
@@ -140,9 +161,11 @@ export function parameters(
   facts: Alias[] = [],
 ) {
   const input = c.inputs[role];
-  return candidates(
+  const target: FailureTarget = { kind: 'input', name: role };
+  const eligible = candidates(
+    stage,
+    target,
     prior,
-    'input',
     JSON.stringify([role, normalize(input.label)]),
     input,
     get.parameters,
@@ -155,6 +178,10 @@ export function parameters(
       (!facts.length || (declaredRole(c, p.description) ?? role) === role) && p.required
       && p.schema.type === input.type && p.schema.format === input.format
     );
+  if (!eligible.length) {
+    throw new ReadError('incompatible_definition', stage, 'incompatible input', { target });
+  }
+  return eligible;
 }
 
 // Ordinary operation descriptions and immediate parent names have meaning
@@ -180,7 +207,9 @@ export function context(c: Capability, get: Operation, field: Field) {
   return scopes.size === 1 ? [...scopes][0] : undefined;
 }
 
-export function namedOutputs(
+function namedOutputs(
+  stage: FailureStage,
+  target: FailureTarget,
   c: Capability,
   get: Operation,
   wanted: Requirement['outputs'][number],
@@ -188,13 +217,18 @@ export function namedOutputs(
   facts: Alias[] = [],
 ) {
   if (c.mediaType !== 'application/json' || wanted.type !== 'number') {
-    throw new Error('unsupported representation');
+    throw new ReadError('invalid_request', stage, 'unsupported representation', { target });
   }
   const schema = get.responses['200'].content['application/json']?.schema;
-  if (!schema) throw new Error('unsupported representation');
+  if (!schema) {
+    throw new ReadError('incompatible_definition', stage, 'unsupported representation', {
+      target,
+    });
+  }
   return candidates(
+    stage,
+    target,
     prior,
-    'output',
     normalize(wanted.label),
     wanted,
     fields(schema),
@@ -207,17 +241,26 @@ export function namedOutputs(
 }
 
 export function outputs(
+  stage: FailureStage,
   c: Capability,
   get: Operation,
   wanted: Requirement['outputs'][number],
   prior: Prior,
   facts: Alias[] = [],
 ) {
-  const named = namedOutputs(c, get, wanted, prior, facts);
-  if (!named.length) throw new Error('unresolved output');
+  const target: FailureTarget = { kind: 'output', name: wanted.name };
+  const named = namedOutputs(stage, target, c, get, wanted, prior, facts);
   const scoped = named.filter(({ item }) => context(c, get, item) === wanted.scope);
-  if (!scoped.length) throw new Error('incompatible scope');
-  return scoped.filter(({ item }) =>
+  if (!scoped.length) {
+    throw new ReadError('incompatible_definition', stage, 'incompatible scope', { target });
+  }
+  const eligible = scoped.filter(({ item }) =>
     item.leaf.type === wanted.type && item.leaf.description === 'Unit: ' + wanted.unit
   );
+  if (!eligible.length) {
+    throw new ReadError('incompatible_definition', stage, 'incompatible representation', {
+      target,
+    });
+  }
+  return eligible;
 }

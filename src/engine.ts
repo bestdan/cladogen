@@ -1,13 +1,19 @@
 import type { Alias } from './catalog';
 import type { Binding, Publication } from './contract';
-import { only, operations, outputs, parameters, type Prior, type Requirement } from './evidence';
+import { type FailureCode, type FailureTarget, ReadError } from './errors';
+import { operations, outputs, parameters, type Prior, type Requirement } from './evidence';
 
 type Request = { method: 'GET'; path: string; query: Record<string, string> };
 
-function exact(value: object, keys: string[], reason: string) {
-  if (Object.keys(value).length !== keys.length || keys.some(k => !Object.hasOwn(value, k))) {
-    throw new Error(reason);
-  }
+function refuse(code: FailureCode, reason: string, target?: FailureTarget): never {
+  throw new ReadError(code, 'validate', reason, { target });
+}
+
+function exact(value: object, keys: string[], reason: string, target?: FailureTarget) {
+  if (
+    !value || typeof value !== 'object' || Object.keys(value).length !== keys.length
+    || keys.some(k => !Object.hasOwn(value, k))
+  ) refuse('invalid_proposal', reason, target);
 }
 
 // A proposed reference must itself be eligible. Labels can authorize a
@@ -15,12 +21,16 @@ function exact(value: object, keys: string[], reason: string) {
 function authorize<T extends { basis: string; key?: string }>(
   choices: T[],
   pointsTo: (candidate: T) => boolean,
-  reason: string,
+  target: FailureTarget,
 ) {
-  const selected = only(choices.filter(pointsTo), reason);
-  if (selected.basis !== 'id' && choices.length !== 1) throw new Error('ambiguous ' + reason);
+  const [selected, ...repeated] = choices.filter(pointsTo);
+  if (!selected) refuse('invalid_proposal', 'ineligible ' + target.kind, target);
+  if (repeated.length) refuse('invalid_publication', 'duplicate ' + target.kind, target);
   if (selected.key && choices.some(other => other !== selected && other.key === selected.key)) {
-    throw new Error('duplicate identity');
+    refuse('invalid_publication', 'duplicate identity', target);
+  }
+  if (selected.basis !== 'id' && choices.length !== 1) {
+    refuse('ambiguous_match', 'ambiguous ' + target.kind, target);
   }
   return selected;
 }
@@ -34,26 +44,30 @@ export function validate(
   b: Binding,
   facts: Alias[] = [],
 ) {
-  if (!c.allowedProviders.includes(doc.info.title)) throw new Error('unauthorized provider');
-  if (facts.some(f => f.provider !== doc.info.title || f.revision !== doc.info.version)) {
-    throw new Error('invalid catalog publication');
+  const { title, version } = doc.info;
+  if (!c.allowedProviders.includes(title)) refuse('permission_denied', 'unauthorized provider');
+  exact(b, ['provider', 'revision', 'operationId', 'inputs', 'outputs'], 'malformed binding');
+  if (b.provider !== title || facts.some(f => f.provider !== title)) {
+    refuse('invalid_proposal', 'binding or catalog facts name another provider');
   }
-  exact(b, ['provider', 'revision', 'operationId', 'inputs', 'outputs'], 'invalid binding');
-  if (b.provider !== doc.info.title) throw new Error('unauthorized provider');
+  if (!version) refuse('invalid_publication', 'missing publication revision');
+  if (b.revision !== version || facts.some(f => f.revision !== version)) {
+    refuse('stale_binding', 'binding or catalog facts name another revision');
+  }
   const op = authorize(
-    operations(c, doc, prior, facts),
+    operations('validate', c, doc, prior, facts),
     ({ item }) => item[1].get.operationId === b.operationId,
-    'unauthorized operation',
+    { kind: 'operation' },
   );
   const [route, { get }] = op.item;
-  if (
-    !doc.info.version || b.revision !== doc.info.version
-    || Object.values(doc.paths).filter(p => p.get.operationId === b.operationId).length !== 1
-  ) throw new Error('unauthorized operation');
+  if (Object.values(doc.paths).filter(p => p.get.operationId === b.operationId).length !== 1) {
+    refuse('invalid_publication', 'duplicate operation ID', { kind: 'operation' });
+  }
 
   const identities: Prior = new Map();
   const placements = new Set<string>();
   function record(
+    target: FailureTarget,
     { key, identity, role, labels }: {
       key?: string;
       identity?: { version: string };
@@ -64,12 +78,22 @@ export function validate(
   ) {
     if (key && identity) {
       const placement = JSON.stringify([key, scope]);
-      if (placements.has(placement)) throw new Error('duplicate identity');
+      if (placements.has(placement)) refuse('invalid_publication', 'duplicate identity', target);
       placements.add(placement);
       const previous = identities.get(key);
       if (previous) {
-        if (previous.role !== role) throw new Error('conflicting output identity');
-        if (previous.version !== identity.version) throw new Error('incompatible meaning version');
+        if (previous.role !== role) {
+          // Shared wording means the caller claims one meaning under two labels.
+          const claimedTwice = labels.some(label => previous.labels.includes(label));
+          refuse(
+            claimedTwice ? 'invalid_request' : 'invalid_publication',
+            'conflicting output identity',
+            target,
+          );
+        }
+        if (previous.version !== identity.version) {
+          refuse('invalid_publication', 'conflicting meaning versions', target);
+        }
         labels = [...new Set([...previous.labels, ...labels])];
       }
       // Build a fresh history so failed validation or decoding cannot teach a scope.
@@ -78,58 +102,80 @@ export function validate(
       identities.set(key, { role, version: identity.version, labels, scopes });
     }
   }
-  record(op);
+  record({ kind: 'operation' }, op);
   const roles = Object.keys(c.inputs);
-  exact(b.inputs, roles, 'invalid inputs');
+  exact(b.inputs, roles, 'malformed inputs');
   const used = new Set();
   const query = new Map<string, string>();
   let path = route;
   const proofs = roles.map(role => {
+    const target: FailureTarget = { kind: 'input', name: role };
     const location = b.inputs[role];
-    exact(location, ['name', 'in'], 'invalid inputs');
+    exact(location, ['name', 'in'], 'malformed input', target);
     const choice = authorize(
-      parameters(c, get, role, prior, facts),
+      parameters('validate', c, get, role, prior, facts),
       ({ item }) => item.name === location.name && item.in === location.in,
-      'invalid inputs',
+      target,
     );
     const p = choice.item;
     const value = c.inputs[role].value;
-    if (typeof value !== 'string' || used.has(p)) throw new Error('invalid inputs');
+    if (typeof value !== 'string') refuse('invalid_request', 'input is not a string', target);
+    // Only overlapping caller labels make one parameter eligible for two roles.
+    if (used.has(p)) refuse('invalid_request', 'two inputs select one parameter', target);
     used.add(p);
-    record(choice);
-    if (p.in === 'query' && !query.has(p.name)) query.set(p.name, value);
-    else if (
-      p.in === 'path' && path.includes('{' + p.name + '}') && value && value !== '.'
-      && value !== '..'
-    ) {
+    record(target, choice);
+    if (p.in === 'query') {
+      if (query.has(p.name)) refuse('invalid_publication', 'duplicate query parameter', target);
+      query.set(p.name, value);
+    } else {
+      if (p.in !== 'path' || !path.includes('{' + p.name + '}')) {
+        refuse('invalid_publication', 'parameter is not in the route', target);
+      }
+      if (!value || value === '.' || value === '..') {
+        refuse('invalid_request', 'unsafe path input', target);
+      }
       path = path.replace('{' + p.name + '}', encodeURIComponent(value));
-    } else throw new Error('invalid inputs');
+    }
     return [role, choice.basis];
   });
-  if (used.size !== get.parameters.length || /[{}]/.test(path)) {
-    throw new Error('incomplete input mapping');
+  if (used.size !== get.parameters.length) {
+    refuse('incompatible_definition', 'operation requires another input');
   }
+  if (/[{}]/.test(path)) refuse('invalid_publication', 'undeclared route parameter');
 
-  if (
-    !Array.isArray(b.outputs) || !c.outputs.length || b.outputs.length !== c.outputs.length
-    || new Set(c.outputs.map(w => w.name)).size !== c.outputs.length
-  ) throw new Error('invalid output');
-  exact(b.outputs, c.outputs.map((_, i) => String(i)), 'invalid output');
+  if (!c.outputs.length || new Set(c.outputs.map(w => w.name)).size !== c.outputs.length) {
+    refuse('invalid_request', 'missing or repeated output names');
+  }
+  if (!Array.isArray(b.outputs) || b.outputs.length !== c.outputs.length) {
+    refuse('invalid_proposal', 'malformed outputs');
+  }
+  exact(b.outputs, c.outputs.map((_, i) => String(i)), 'malformed outputs');
+  const measured = new Set<string>();
   const selections = c.outputs.map(w => {
-    const selected = only(b.outputs.filter(o => o.name === w.name), 'invalid output');
-    exact(selected, ['name', 'scope', 'path'], 'invalid output');
+    const target: FailureTarget = { kind: 'output', name: w.name };
+    const [selected, ...repeated] = b.outputs.filter(o => o?.name === w.name);
+    if (repeated.length) refuse('invalid_proposal', 'malformed output', target);
+    exact(selected, ['name', 'scope', 'path'], 'malformed output', target);
     const path = selected.path;
-    if (
-      !Array.isArray(path) || selected.scope !== w.scope
-      || path.some(k => !k || ['__proto__', 'constructor', 'prototype'].includes(k))
-    ) throw new Error('invalid output');
-    exact(path, Array.from(path.keys(), String), 'invalid output');
+    if (!Array.isArray(path) || selected.scope !== w.scope) {
+      refuse('invalid_proposal', 'malformed output', target);
+    }
+    exact(path, Array.from(path.keys(), String), 'malformed output', target);
     const choice = authorize(
-      outputs(c, get, w, prior, facts),
+      outputs('validate', c, get, w, prior, facts),
       ({ item }) => item.path.length === path.length && item.path.every((k, i) => k === path[i]),
-      'invalid output',
+      target,
     );
-    record(choice, w.scope);
+    // An authorized path is the publication's own, so the publisher owns this name.
+    if (path.some(k => !k || ['__proto__', 'constructor', 'prototype'].includes(k))) {
+      refuse('invalid_publication', 'unsafe output path', target);
+    }
+    const place = JSON.stringify(path);
+    if (choice.key && measured.has(place)) {
+      refuse('invalid_request', 'measurement requested twice', target);
+    }
+    measured.add(place);
+    record(target, choice, w.scope);
     return { name: w.name, path: choice.item.path, basis: choice.basis };
   });
   const request: Request = { method: 'GET', path, query: Object.fromEntries(query) };
@@ -149,11 +195,17 @@ export function validate(
         for (const k of path) {
           if (
             !value || typeof value !== 'object' || Array.isArray(value) || !Object.hasOwn(value, k)
-          ) throw new Error('missing output');
+          ) {
+            throw new ReadError('invalid_reply', 'decode', 'missing output', {
+              target: { kind: 'output', name },
+            });
+          }
           value = (value as Record<string, unknown>)[k];
         }
         if (value !== null && (typeof value !== 'number' || !Number.isFinite(value))) {
-          throw new Error('invalid scalar');
+          throw new ReadError('invalid_reply', 'decode', 'invalid scalar', {
+            target: { kind: 'output', name },
+          });
         }
         return [name, value];
       }));
