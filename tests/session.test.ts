@@ -1,0 +1,611 @@
+import { expect, it, jest } from '@jest/globals';
+import { amount } from '../dev_docs/research/experiments/weather/builders';
+import { binding, original } from '../dev_docs/research/experiments/weather/client/installed';
+import { requirement } from '../dev_docs/research/experiments/weather/client/requirement';
+import { interpretive, ordinary } from '../dev_docs/research/experiments/weather/publications';
+import type { Binding } from '../src/contract';
+import { validate } from '../src/engine';
+import type { Requirement } from '../src/evidence';
+import { propose } from '../src/propose';
+import { offline, session } from '../src/session';
+import { originalKey, responses } from './keys';
+
+const route = '/stations/{code}/rain';
+function fixture() {
+  const doc = structuredClone(original);
+  const get = doc.paths[route].get;
+  const schema = get.responses['200'].content['application/json'].schema;
+  const observed = schema.properties.observed;
+  if (observed.type !== 'object' || observed.properties.rain.type !== 'number') {
+    throw Error('fixture');
+  }
+  const rain = observed.properties.rain;
+  const caller: Requirement = structuredClone(requirement);
+  const execute = jest.fn<(request: { path: string }) => unknown>(() => responses.original);
+  const source = offline(() => doc, execute);
+  const client = session();
+  const read = () => client.read('A', source, caller);
+  return { doc, get, schema, observed, rain, caller, execute, source, client, read };
+}
+
+it('reads fresh zero and null with one discovery and one proposal', () => {
+  const { doc } = fixture();
+  const execute = jest.fn<() => unknown>().mockReturnValueOnce({ observed: { rain: 0 } })
+    .mockReturnValueOnce({ observed: { rain: null } });
+  const source = offline(() => doc, execute);
+  const client = session();
+  expect(client.read('A', source, requirement)).toEqual({ amount: 0 });
+  expect(client.read('A', source, requirement)).toEqual({ amount: null });
+  expect(execute.mock.calls).toEqual(
+    Array(2).fill([{ ...originalKey.request, provider: 'A', expectedRevision: 'v1' }]),
+  );
+  expect(client.counts).toEqual({
+    discoveries: 1,
+    discoveryBytes: new TextEncoder().encode(JSON.stringify(doc)).length,
+    lookups: 2,
+    hits: 1,
+    proposals: 1,
+    revalidations: 0,
+    evictions: 0,
+    dispatches: 2,
+  });
+  expect(source.executions).toBe(2);
+});
+
+it('withholds a result when the contract changes after discovery, then retries separately', () => {
+  const current = structuredClone(original);
+  const client = session((...args) => {
+    current.info.version = 'v2';
+    return propose(...args);
+  });
+  const provider = offline(() => current, () => responses.original);
+  expect(() => client.read('A', provider, requirement)).toThrow('stale');
+  expect(client.counts).toMatchObject({ discoveries: 2, dispatches: 1 });
+  expect(provider.executions).toBe(0);
+  expect(client.read('A', provider, requirement)).toEqual({ amount: 13 });
+  expect(client.counts.dispatches).toBe(2);
+});
+
+it.each([undefined, 'unexpected'])(
+  'rejects reply revision %s before accessing the body',
+  revision => {
+    const { source, client, read } = fixture();
+    read();
+    const body = jest.fn(() => responses.original);
+    const dispatch = jest.fn(() => ({
+      revision,
+      get body() {
+        return body();
+      },
+    }));
+    expect(() => client.read('A', { ...source, dispatch }, requirement)).toThrow('stale');
+    expect(body).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(client.counts).toMatchObject({ discoveries: 2, dispatches: 2, revalidations: 1 });
+  },
+);
+
+it('isolates policy and context, copies current inputs and checks revocation on every use', () => {
+  const { caller, read, execute, client } = fixture();
+  read();
+  caller.allowedProviders = ['A'];
+  read();
+  caller.inputs.station.value = 'A/B';
+  read();
+  expect(execute).toHaveBeenLastCalledWith(
+    expect.objectContaining({ path: '/stations/A%2FB/rain' }),
+  );
+  caller.inputs.station.value = 'S17';
+  read();
+  caller.allowedProviders = ['B'];
+  expect(read).toThrow('unauthorized provider');
+  expect(client.counts).toMatchObject({ hits: 1, proposals: 3, dispatches: 4 });
+  caller.allowedProviders = ['A'];
+  caller.outputs[0].scope = 'Forecast';
+  expect(read).toThrow();
+  caller.outputs[0].scope = 'Observed';
+  caller.mediaType = 'text/plain';
+  expect(read).toThrow('representation');
+  expect(execute).toHaveBeenCalledTimes(4);
+});
+
+it('uses B’s own prior after a switch, retaining A even when B moves its output', () => {
+  const { read, client } = fixture();
+  read();
+  const doc = structuredClone(ordinary);
+  const provider = offline(() => doc, () => ({ observed: { total: 38, 'new-total': 49 } }));
+  const other = () => client.read('B', provider, requirement);
+  expect(other()).toEqual({ amount: 38 });
+  Object.assign(doc, structuredClone(interpretive));
+  const get = doc.paths['/totals/{sensor}'].get;
+  get.summary = 'Reworded';
+  get.parameters.forEach(p => p.description = 'Reworded');
+  const parent = get.responses['200'].content['application/json'].schema.properties.observed;
+  if (parent.type !== 'object') throw Error('fixture');
+  parent.properties['new-total'] = parent.properties.total;
+  delete parent.properties.total;
+  expect(other).toThrow('stale');
+  expect(other()).toEqual({ amount: 49 });
+  expect(read()).toEqual({ amount: 13 });
+  expect(client.counts).toMatchObject({
+    discoveries: 3,
+    proposals: 3,
+    evictions: 1,
+    hits: 2,
+    dispatches: 5,
+  });
+});
+
+it('repairs only the moved selection and keeps the other operation and scoped sibling', () => {
+  const { doc, get, schema, observed, rain, caller } = fixture();
+  Object.assign(
+    schema.properties,
+    amount('next-hour', 'rain', 'Precipitation amount', 'Forecast', { id: 'f', version: '1' })
+      .properties,
+  );
+  caller.outputs.push({ ...caller.outputs[0], name: 'next', scope: 'Forecast' });
+  const second = structuredClone(get);
+  second.operationId = 'archive';
+  second.summary = 'Archive';
+  second['x-identity'] = { id: 'archive', version: '1' };
+  doc.paths['/history/{code}'] = { get: second };
+  const archive = { ...requirement, operation: 'Archive' };
+  const generate = jest.fn(propose);
+  const client = session(generate);
+  const source = offline(() => doc, r =>
+    r.path.startsWith('/history/')
+      ? responses.original
+      : { observed: { rain: 1, 'rain-mm': 3 }, 'next-hour': { rain: 2 } });
+  const read = () => client.read('A', source, caller);
+  const history = () => client.read('A', source, archive);
+  const reversed = propose(caller, doc, new Map());
+  reversed.outputs.reverse();
+  expect(
+    validate(caller, doc, new Map(), reversed).decode({
+      observed: { rain: 0 },
+      'next-hour': { rain: 8 },
+    }),
+  ).toEqual({ amount: 0, next: 8 });
+  expect(read()).toEqual({ amount: 1, next: 2 });
+  expect(history()).toEqual({ amount: 13 });
+  expect(generate).toHaveBeenCalledTimes(3);
+  generate.mockClear();
+  doc.info.version = '2';
+  observed.properties['rain-mm'] = rain;
+  delete observed.properties.rain;
+  expect(read).toThrow('stale');
+  expect(source.executions).toBe(2);
+  expect(client.counts).toMatchObject({ revalidations: 3, evictions: 1, dispatches: 3 });
+  expect(read()).toEqual({ amount: 3, next: 2 });
+  history();
+  expect(generate).toHaveBeenCalledTimes(1);
+  expect(generate.mock.calls[0][0].outputs).toEqual([caller.outputs[0]]);
+  doc.info.version = '3';
+  get.summary = 'New prose';
+  rain.title = 'New prose';
+  observed.properties.extra = { ...rain, 'x-identity': { id: 'extra', version: '1' } };
+  expect(read).toThrow('stale');
+  expect(read()).toEqual({ amount: 3, next: 2 });
+  expect(generate).toHaveBeenCalledTimes(1);
+  expect(client.counts).toMatchObject({ revalidations: 6, evictions: 1 });
+});
+
+const forgeries: Record<string, (b: Binding) => void> = {
+  operation: b => {
+    b.operationId = 'archive';
+  },
+  revision: b => {
+    b.revision = 'v2';
+  },
+  roles: b => {
+    [b.inputs.start, b.inputs.end] = [b.inputs.end, b.inputs.start];
+  },
+  literal: b => {
+    Object.assign(b.inputs.start, { value: 'changed' });
+  },
+  transform: b => {
+    Object.assign(b.inputs.station, { transform: 'uppercase' });
+  },
+  parent: b => {
+    b.outputs[0].path[0] = 'forecast';
+  },
+  scope: b => {
+    b.outputs[0].scope = 'Forecast';
+  },
+  representation: b => {
+    Object.assign(b.outputs[0], { unit: 'cm' });
+  },
+  path: b => {
+    Object.assign(b.outputs[0].path, { extra: 'rain' });
+  },
+  extra: b => {
+    b.inputs.extra = b.inputs.end;
+  },
+};
+it.each(Object.keys(forgeries))('refuses injected %s forgery before dispatch', name => {
+  const { source, doc, get } = fixture();
+  doc.paths['/archive/{code}'] = {
+    get: {
+      ...get,
+      operationId: 'archive',
+      summary: 'Archive',
+      'x-identity': { id: 'other', version: '1' },
+    },
+  };
+  const client = session(() => {
+    const b = structuredClone(binding);
+    forgeries[name](b);
+    return b;
+  });
+  expect(() => client.read('A', source, requirement)).toThrow();
+  expect(client.counts.dispatches).toBe(0);
+  expect(source.executions).toBe(0);
+});
+
+it.each(['missing', 'unseen'])('allows normalized labels and caller aliases with %s IDs', mode => {
+  const { read, doc, get, rain, caller } = fixture();
+  read();
+  doc.info.version = '2';
+  for (const [i, item] of [get, ...get.parameters, rain].entries()) {
+    if (mode === 'missing') delete item['x-identity'];
+    else item['x-identity'] = { id: 'new' + i, version: '4' };
+  }
+  get.summary = '  HOURLY   precipitation ';
+  get.parameters[0].description = ' Sensor ';
+  caller.inputs.station.aliases = ['sensor'];
+  rain.title = ' Gauge   CATCH ';
+  caller.outputs[0].aliases = ['gauge catch'];
+  expect(read).toThrow('stale');
+  expect(read()).toEqual({ amount: 13 });
+});
+
+it.each(['alias', 'ambiguous', 'role', 'unit', 'type', 'scope', 'format'])(
+  'blocks fallback for %s',
+  problem => {
+    const { read, observed, rain, get, caller, client } = fixture();
+    delete rain['x-identity'];
+    if (problem === 'alias') rain.title = 'Gauge catch';
+    if (problem === 'ambiguous') observed.properties.second = { ...rain };
+    if (problem === 'role') get.parameters[1].description = 'Interval end';
+    if (problem === 'unit') rain.description = 'Unit: cm';
+    if (problem === 'type') caller.outputs[0].type = 'string';
+    if (problem === 'scope') rain['x-scope'] = 'Forecast';
+    if (problem === 'format') delete get.parameters[1].schema.format;
+    expect(read).toThrow();
+    expect(client.counts.dispatches).toBe(0);
+  },
+);
+
+it.each(['role', 'version'])('evicts a known %s conflict despite an exact label', problem => {
+  const { read, doc, get, rain, client } = fixture();
+  read();
+  doc.info.version = '2';
+  if (problem === 'role') {
+    delete get.parameters[1]['x-identity'];
+    get.parameters[2]['x-identity'] = { id: 'a12', version: '1' };
+  } else rain['x-identity']!.version = '2';
+  expect(read).toThrow('stale');
+  expect(read).toThrow();
+  expect(client.counts).toMatchObject({ evictions: 1, dispatches: 2 });
+});
+
+it('rejects a plausible first proposal when another compatible label exists', () => {
+  const { read, observed, rain, client } = fixture();
+  observed.properties.other = { ...rain, 'x-identity': { id: 'other', version: '1' } };
+  expect(read).toThrow('ambiguous');
+  expect(client.counts).toMatchObject({ proposals: 1, dispatches: 0 });
+});
+
+it('keeps an inherited result and prototype segments out of decoding', () => {
+  const { read, execute, observed, rain, doc, client } = fixture();
+  execute.mockReturnValueOnce({ observed: Object.create({ rain: 8 }) });
+  expect(read).toThrow('missing output');
+  doc.info.version = 'v2';
+  Object.defineProperty(observed.properties, 'constructor', { value: rain, enumerable: true });
+  delete observed.properties.rain;
+  expect(read).toThrow('stale');
+  expect(read).toThrow('invalid output');
+  expect(client.counts.dispatches).toBe(2);
+});
+
+it('refuses swapped known IDs even if both interval labels still match', () => {
+  const { read, doc, get, source } = fixture();
+  read();
+  doc.info.version = '2';
+  const [, start, end] = get.parameters;
+  [start['x-identity'], end['x-identity']] = [end['x-identity'], start['x-identity']];
+  expect(read).toThrow('stale');
+  expect(read).toThrow('conflicting input identity');
+  expect(source.executions).toBe(1);
+});
+
+it('isolates proposal data and refuses an input change during generation', () => {
+  const { caller, source } = fixture();
+  const client = session((copy, doc, prior) => {
+    copy.inputs.station.value = 'ignored';
+    caller.inputs.end.value = 'changed';
+    return propose(copy, doc, prior);
+  });
+  expect(() => client.read('A', source, caller)).toThrow('caller changed');
+  expect(caller.inputs.station.value).toBe('S17');
+  expect(client.counts.dispatches).toBe(0);
+});
+
+it('keeps version evidence through a discovery outage without dispatching stale mappings', () => {
+  const { doc, source, client, caller, rain } = fixture();
+  const discover = jest.fn(source.discover);
+  const read = () => client.read('A', { ...source, discover }, caller);
+  read();
+  doc.info.version = '2';
+  rain['x-identity']!.version = '2';
+  discover.mockImplementationOnce(() => {
+    throw Error('outage');
+  });
+  expect(read).toThrow('outage');
+  expect(read).toThrow('meaning version');
+  expect(discover).toHaveBeenCalledTimes(3);
+  expect(client.counts).toMatchObject({ dispatches: 2, evictions: 1 });
+  expect(source.executions).toBe(1);
+});
+
+it('rediscovers on a later rejected lookup while unrelated reads keep their entries', () => {
+  const { doc, read, client, source, schema, rain } = fixture();
+  Object.assign(
+    schema.properties,
+    amount('next-hour', 'rain', 'Precipitation amount', 'Forecast', { id: 'f', version: '1' })
+      .properties,
+  );
+  const provider = {
+    ...source,
+    dispatch: offline(() => doc, () => ({ 'next-hour': { rain: 5 } })).dispatch,
+  };
+  const next = () =>
+    client.read('A', provider, {
+      ...requirement,
+      outputs: [{ ...requirement.outputs[0], scope: 'Forecast' }],
+    });
+  read();
+  next();
+  doc.info.version = '2';
+  rain['x-identity']!.version = '2';
+  expect(read).toThrow('stale');
+  expect(read).toThrow('meaning version');
+  expect(client.counts.dispatches).toBe(3);
+  expect(next()).toEqual({ amount: 5 });
+  expect(client.counts).toMatchObject({ discoveries: 2, hits: 2, evictions: 1 });
+  doc.info.version = '3';
+  rain['x-identity']!.version = '1';
+  expect(read()).toEqual({ amount: 13 });
+  expect(client.counts).toMatchObject({ discoveries: 3, dispatches: 5, evictions: 1 });
+});
+
+it.each(['operation', 'output'])(
+  'rejects a matching fallback beside a known conflicting %s',
+  kind => {
+    const { doc, get, read, observed, rain, caller, client } = fixture();
+    read();
+    doc.info.version = '2';
+    if (kind === 'operation') {
+      caller.operation = 'Archive';
+      get.summary = 'Archive';
+      doc.paths['/archive/{code}'] = {
+        get: { ...get, operationId: 'archive', 'x-identity': { id: 'other', version: '1' } },
+      };
+    } else {
+      caller.outputs[0].label = 'Snow';
+      rain.title = 'Snow';
+      observed.properties.snow = { ...rain, 'x-identity': { id: 'other', version: '1' } };
+    }
+    expect(() => client.read('A', offline(() => doc, () => responses.original), requirement))
+      .toThrow('stale');
+    expect(read).toThrow('conflicting ' + kind);
+    expect(client.counts.dispatches).toBe(2);
+  },
+);
+
+it('keeps stable meaning when a result is renamed and provider wording changes', () => {
+  const { read, caller, doc, rain } = fixture();
+  read();
+  doc.info.version = '2';
+  rain.title = 'New prose';
+  expect(read).toThrow('stale');
+  caller.outputs[0].name = 'daily';
+  expect(read()).toEqual({ daily: 13 });
+});
+
+it.each(['operation', 'input', 'output'])(
+  'requires current permission for an alias-only %s identity',
+  kind => {
+    const { read, caller, get, rain, client, doc } = fixture();
+    const aliases = ['alternate'];
+    if (kind === 'operation') {
+      caller.operationAliases = aliases;
+      get.summary = 'Alternate';
+    }
+    if (kind === 'input') {
+      caller.inputs.station.aliases = aliases;
+      get.parameters[0].description = 'Alternate';
+    }
+    if (kind === 'output') {
+      caller.outputs[0].aliases = aliases;
+      rain.title = 'Alternate';
+    }
+    read();
+    aliases.length = 0;
+    expect(read).toThrow();
+    expect(client.counts.dispatches).toBe(1);
+    doc.info.version = '2';
+    get.summary = requirement.operation;
+    get.parameters[0].description = 'Station';
+    rain.title = 'Precipitation amount';
+    expect(read()).toEqual({ amount: 13 });
+    doc.info.version = '3';
+    get.summary = get.parameters[0].description = rain.title = 'New prose';
+    expect(read).toThrow('stale');
+    expect(read()).toEqual({ amount: 13 });
+  },
+);
+
+it('keeps the alias history for conflict checks after withdrawal', () => {
+  const { read, caller, rain, doc, client } = fixture();
+  caller.outputs[0].aliases = ['gauge catch'];
+  rain.title = 'Gauge catch';
+  read();
+  delete caller.outputs[0].aliases;
+  expect(read).toThrow();
+  doc.info.version = '2';
+  rain.title = 'Precipitation amount';
+  rain['x-identity']!.version = '2';
+  expect(read).toThrow('meaning version');
+  expect(client.counts.dispatches).toBe(1);
+});
+
+it.each(['', '.', '..'])('refuses unsafe station segment %j', value => {
+  const { read, caller, client } = fixture();
+  caller.inputs.station.value = value;
+  expect(read).toThrow('invalid inputs');
+  expect(client.counts.dispatches).toBe(0);
+});
+
+it.each(['__proto__', 'prototype', 'constructor'])('refuses unsafe own property %s', name => {
+  const { read, rain, observed, client } = fixture();
+  observed.properties = { [name]: rain };
+  expect(read).toThrow('invalid output');
+  expect(client.counts.dispatches).toBe(0);
+});
+
+it.each([false, true])(
+  'learns independent wording before withdrawal only when unique (ambiguous=%s)',
+  ambiguous => {
+    const { caller, read, doc, observed, rain, source } = fixture();
+    caller.outputs[0].aliases = ['Gauge catch'];
+    rain.title = 'Gauge catch';
+    read();
+    doc.info.version = '2';
+    rain.title = 'Precipitation amount';
+    if (ambiguous) {
+      observed.properties.extra = { ...rain, 'x-identity': { id: 'extra', version: '1' } };
+    }
+    expect(read).toThrow('stale');
+    read();
+    doc.info.version = '3';
+    rain.title = 'Reworded';
+    delete observed.properties.extra;
+    expect(read).toThrow('stale');
+    delete caller.outputs[0].aliases;
+    if (ambiguous) {
+      expect(read).toThrow('unresolved output');
+      expect(source.executions).toBe(2);
+    } else expect(read()).toEqual({ amount: 13 });
+  },
+);
+
+it.each([
+  ['role', 'conflicting output identity'],
+  ['version', 'incompatible meaning version'],
+  ['scope', 'duplicate identity'],
+])('rejects a repeated measurement with a conflicting %s before learning', (problem, reason) => {
+  const { observed, rain, caller, read, client } = fixture();
+  const next = { ...caller.outputs[0], name: 'next' };
+  if (problem !== 'scope') {
+    next.scope = 'Forecast';
+    if (problem === 'role') next.label = 'Other measure';
+    observed.properties.next = {
+      ...rain,
+      title: next.label,
+      'x-scope': next.scope,
+      'x-identity': { ...rain['x-identity']!, version: problem === 'version' ? '2' : '1' },
+    };
+  }
+  caller.outputs.push(next);
+  expect(read).toThrow(reason);
+  expect(client.counts.dispatches).toBe(0);
+  caller.outputs.pop();
+  expect(read()).toEqual({ amount: 13 });
+  expect(client.counts.hits).toBe(0);
+});
+
+it.each([false, true])('merges evidence but checks current aliases, reversed=%s', reverse => {
+  const { doc, observed, rain, caller, read, execute } = fixture();
+  rain.title = 'Recorded';
+  const next = { ...rain, title: 'Gauge catch', 'x-scope': 'Forecast' };
+  observed.properties.next = next;
+  caller.outputs[0].aliases = ['Recorded'];
+  caller.outputs.push({
+    ...caller.outputs[0],
+    name: 'next',
+    scope: 'Forecast',
+    aliases: ['Gauge catch'],
+  });
+  if (reverse) caller.outputs.reverse();
+  execute.mockReturnValue({ observed: { rain: 1, next: 2 } });
+  expect(read()).toEqual({ amount: 1, next: 2 });
+  doc.info.version = 'v2';
+  rain.title = next.title = 'Reworded';
+  expect(read).toThrow('stale revision');
+  expect(read()).toEqual({ amount: 1, next: 2 });
+  delete caller.outputs[0].aliases;
+  expect(read).toThrow('unresolved output');
+  expect(execute).toHaveBeenCalledTimes(2);
+});
+
+it('blocks label fallback after a learned ID moves and changes version', () => {
+  const { doc, observed, rain, caller, read, client, execute, source } = fixture();
+  const sibling = { ...caller.outputs[0], name: 'other', scope: 'Other' };
+  observed.properties.other = {
+    ...rain,
+    'x-scope': sibling.scope,
+    'x-identity': { id: 'other', version: '1' },
+  };
+  execute.mockReturnValue({ observed: { rain: 13, other: 42 } });
+  const readSibling = () => client.read('A', source, { ...caller, outputs: [sibling] });
+  expect(read()).toEqual({ amount: 13 });
+  expect(readSibling()).toEqual({ other: 42 });
+
+  doc.info.version = 'v2';
+  observed.properties.moved = {
+    ...rain,
+    'x-scope': 'Forecast',
+    'x-identity': { id: rain['x-identity']!.id, version: '2' },
+  };
+  rain['x-identity'] = { id: 'replacement', version: '1' };
+  expect(read).toThrow('stale revision');
+  expect(read).toThrow('incompatible meaning version');
+  expect(client.counts.dispatches).toBe(3);
+  expect(source.executions).toBe(2);
+  expect(readSibling()).toEqual({ other: 42 });
+  expect(source.executions).toBe(3);
+});
+
+it.each(['parent', 'description'])('infers scope from the %s in caller vocabulary', basis => {
+  const { caller, get, rain, read } = fixture();
+  delete rain['x-scope'];
+  caller.outputs[0].scope = 'Measured';
+  caller.contexts = { Measured: basis === 'parent' ? ['observed'] : ['Measurements'] };
+  if (basis === 'description') get.description = 'Measurements';
+  expect(read()).toEqual({ amount: 13 });
+});
+
+it('refuses a forecast description that contradicts the observed scope', () => {
+  const { caller, get, read, source } = fixture();
+  caller.contexts = { Forecast: ['Outlook'] };
+  get.description = 'Outlook';
+  expect(read).toThrow('incompatible scope');
+  expect(source.executions).toBe(0);
+});
+
+it('reports each output’s evidence by name even when the proposed order differs', () => {
+  const { doc, schema, caller } = fixture();
+  const prior = validate(caller, doc, new Map(), binding).identities;
+  Object.assign(
+    schema.properties,
+    amount('tomorrow', 'rain', 'Precipitation amount', 'Forecast', { id: 'f', version: '1' })
+      .properties,
+  );
+  caller.outputs.push({ ...caller.outputs[0], name: 'next', scope: 'Forecast' });
+  const proposal = propose(caller, doc, prior);
+  proposal.outputs.reverse();
+  expect(validate(caller, doc, prior, proposal).proof).toMatchObject({
+    outputs: { amount: 'id', next: 'label' },
+  });
+});

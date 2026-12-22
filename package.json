@@ -1,0 +1,27 @@
+{
+  "name": "cladogen",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@11.29.0",
+  "main": "src/index.ts",
+  "devDependencies": {
+    "@jest/globals": "~30.5.2",
+    "@types/node": "~24.19.5",
+    "@types/react": "~19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~58.0.4",
+    "jest": "~30.5.2",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.runtime.json && tsc --noEmit",
+    "test": "tsc -p tsconfig.test.json && jest --runInBand",
+    "lint": "eslint scripts src dev_docs/research/experiments tests example/index.tsx",
+    "format": "dprint fmt",
+    "research-index": "node scripts/research-index.mjs",
+    "check": "pnpm research-index --check && pnpm typecheck && pnpm lint && pnpm test && dprint check",
+    "bundle": "pnpm --dir example exec expo export --platform android --platform ios",
+    "start": "pnpm --dir example exec expo start"
+  },
+  "jest": { "roots": ["<rootDir>/dist/tests"], "transform": {} }
+}

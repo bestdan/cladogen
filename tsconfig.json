@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "preserve",
+    "strict": true,
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "types": ["node"],
+    "lib": ["ES2022"]
+  },
+  "include": ["src", "tests", "dev_docs/research/experiments", "example/index.tsx"]
+}

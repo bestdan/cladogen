@@ -1,0 +1,6 @@
+packages:
+  - example
+# Build scripts pnpm may run. @parcel/watcher ships prebuilt binaries, so its
+# node-gyp fallback stays off.
+allowBuilds:
+  '@parcel/watcher': false

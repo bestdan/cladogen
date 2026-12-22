@@ -1,0 +1,30 @@
+{
+  "lineWidth": 100,
+  "markdown": {},
+  "json": {
+    "indentWidth": 2
+  },
+  "toml": {},
+  "typescript": {
+    "quoteStyle": "preferSingle",
+    "jsx.quoteStyle": "preferDouble"
+  },
+  "excludes": [
+    "**/.venv",
+    "**/node_modules",
+    "pnpm-lock.yaml",
+    "**/dist/**",
+    "**/.expo/**",
+    "ios/**",
+    "android/**",
+    "coverage/**",
+    "test-results/**",
+    "dev_docs/.handoffs/**"
+  ],
+  "plugins": [
+    "https://github.com/dprint/dprint-plugin-markdown/releases/download/0.20.0/plugin.wasm@5eb4e23248231ce0fc6b6379229b3bf7e0f649b337eacf47764ee8fe2c062257",
+    "https://github.com/dprint/dprint-plugin-json/releases/download/0.21.1/plugin.wasm@09eb556cb5e581972b06ceb2c4536a90ae032b84d384beea8837c99188454cdf",
+    "https://github.com/dprint/dprint-plugin-toml/releases/download/0.7.0/plugin.wasm@0126c8112691542d30b52a639076ecc83e07bace877638cee7c6915fd36b8629",
+    "https://github.com/dprint/dprint-plugin-typescript/releases/download/0.104.2/plugin.wasm@45cd55a244f809567d6de29ffb36254fbe07099fbb57ef549dbe0f8dd631401e"
+  ]
+}
