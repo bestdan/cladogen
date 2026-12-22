@@ -34,6 +34,9 @@ On December 22, 2026, at commit `6b252bb`, the [kit's runner](../experiments/ind
 the three [frozen sets](../2026-12-22-independent-case-freeze/README.md) once. It confirmed that the case files,
 the authoring rules and `src` matched their recorded hashes. Nothing was changed or run again afterwards.
 
+Each read has two predictions, one by the case's author (`*.keys.json`) and one by a second reader who did not
+see the author's (`*.second.json`). Their disagreements were settled before the freeze.
+
 The case files and the complete output are in [references](references/). They are now public, so they can
 serve as regression tests but can never be independent evidence again. To check that they are the frozen files:
 
@@ -80,12 +83,14 @@ both predictions name the operation.
 - **A known operation asked for under new wording, 8 reads.** It refused every one as `invalid_publication`. The
   predictions guessed that five would succeed. The result depends on history: a new session reads `science-19`, and a
   session that used the operation under its old wording refuses the same contract.
+- **Which step refuses a repeated ID, 1 read.** In `weather-39`, the session that knows the ID refused with the
+  predicted code and target, but at `validate`, where the predictions guessed `propose`.
 
 ## Compared with a fixed mapping
 
 [`fixed-mapping.mjs`](references/fixed-mapping.mjs) replays the same cases against a client that keeps the first
 request and response paths that worked. We wrote it after the run. It covers each later read of the same
-requirement after the contract changed.
+requirement after the contract changed, except two catalog reads and five with an injected fault.
 
 | What the read should do                        | Reads | Fixed mapping                    | Runtime                |
 | ---------------------------------------------- | ----: | -------------------------------- | ---------------------- |
