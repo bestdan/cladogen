@@ -385,6 +385,9 @@ it.each<[string, boolean, [string, string], (e: Expectation) => void]>([
   ['code', true, drift, e => {
     Object.assign(e, { code: 'no_match', disputed: dispute('code') });
   }],
+  ['acceptance that went as predicted', false, ['weather-01', 'before'], e => {
+    e.disputed = dispute('outcome');
+  }],
   ['outcome', true, drift, e => {
     predict(e, { outcome: 'accept', ...right });
     e.disputed = dispute('outcome');
