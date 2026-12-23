@@ -1,5 +1,8 @@
 # Verifying the read path
 
+Two things hold the read path up: a property that searches for cache mistakes, and a check that the
+tests as a whole still notice mistakes. This page covers the property first.
+
 [`tests/reuse.test.ts`](../tests/reuse.test.ts) is the contract for anything that changes how
 `session` caches, refreshes or learns. It runs random sequences of publications and reads against
 one session. After each read it checks what was requested, returned or refused against a fresh
@@ -120,3 +123,33 @@ node dev_docs/research/2026-12-23-tla-ts-trial/references/run.mjs
 It takes about four minutes and installs a pinned version into a temporary directory. Keep the default
 of one worker, because four workers crash. For a new operation, copy the harness and the runner, add the operation to
 the actions in both, and seed the mistakes that operation makes possible.
+
+## Changing tests
+
+CI runs `test-integrity` on every pull request. It looks for signs that a change leaves the tests
+protecting less than they did, so that the owner need not read a test change that passes. Run it locally with
+`just test-integrity`. It takes about a minute on 12 cores, and one to two in CI.
+
+| It fails when                                                                | What to do                                                 |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| No test notices a planted bug                                                | Restore the check that noticed it                          |
+| A test that passed on the base is missing, renamed or not passing            | Restore it, or leave the pull request for the owner        |
+| Code in `src` that the base's tests ran no longer runs                       | Restore the case that ran it                               |
+| A test fails, is skipped or focused, or asserts nothing                      | Fix the test                                               |
+| `src` changed and tests run under 90% of its changed statements and branches | Test the behaviour, or delete the code if nothing needs it |
+
+When `src` changes, missing tests are listed without failing the check, and the code that the base's tests
+ran is not compared, because the owner reviews that pull request.
+
+Each planted bug in [`scripts/planted-bugs.mjs`](../scripts/planted-bugs.mjs) is a plausible mistake,
+listed under the document whose rule it breaks.
+
+- **Add one with each new decision record** that a test can confirm. Plant the mistake a later change
+  would most likely make, not one that breaks every test. Run the check before writing the test: a bug
+  that nothing notices is a missing test.
+- **Repair one when a change to `src` stops it applying.** The check says which source text it no longer
+  finds. Plant the same mistake in the new code. Remove it only if the rule it breaks is gone.
+- **Do not pass the check by editing the list.** It is reserved for the owner, like the check itself.
+
+Passing shows that every listed mistake is still noticed. It does not show that an expected value is right,
+or that no assertion got weaker.

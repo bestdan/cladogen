@@ -8,7 +8,8 @@
 # dev_docs/designs/2026-10-03-graduated-merge-autonomy.md.
 #
 # Deliberately strict while the repo is new: only ordinary test files and the
-# root README are auto. The runtime in src/, the example, dependencies and
+# root README are auto. The `test-integrity` check, not this file, judges whether a
+# test change weakens the suite. The runtime in src/, the example, dependencies and
 # build config match no `auto` glob, so they wait for the owner.
 
 auto:

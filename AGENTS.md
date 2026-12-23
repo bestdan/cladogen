@@ -8,6 +8,7 @@ deterministic and GET-only. Put synthetic experiments in `dev_docs/research/expe
 and independent expectations in `tests`. Never import external proof-of-concept code,
 credentials or frozen execution tools.
 
-Use pnpm with the committed lockfile. Run `just fmt`, then `just check` (locally `dli -- check`).
+Use pnpm with the committed lockfile. Run `just fmt`, then `just check` (locally `dli -- check`). After changing
+`src` or `tests`, also run `just test-integrity`.
 Keep proposals in `dev_docs/designs` and dated evidence in `dev_docs/research`. Record
 limitations and distinguish exposed regression tests from independent evaluation.
