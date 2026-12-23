@@ -80,6 +80,19 @@ const preflight: [string, FailureCode, (f: Fixture) => void][] = [
   ['one identity on two matching fields', 'invalid_publication', ({ observed, rain }) => {
     observed.properties.copy = { ...rain };
   }],
+  // Learning a shared ID would let a later revision return the other element under it.
+  ['one identity on a field the caller did not ask for', 'invalid_publication', f => {
+    f.observed.properties.snow = { ...f.rain, title: 'Snow' };
+  }],
+  ['one identity on a field in another unit', 'invalid_publication', ({ observed, rain }) => {
+    observed.properties.inches = { ...rain, description: 'Unit: in' };
+  }],
+  ['one identity on two parameters', 'invalid_publication', ({ get }) => {
+    get.parameters.push({ ...get.parameters[1], name: 'zone', description: 'Zone' });
+  }],
+  ['one identity on two operations', 'invalid_publication', ({ doc, get }) => {
+    doc.paths['/archive'] = { get: { ...get, operationId: 'archive', summary: 'Archive' } };
+  }],
   ['one query name for two parameters', 'invalid_publication', ({ get }) => {
     get.parameters[2].name = get.parameters[1].name;
   }],
@@ -149,6 +162,17 @@ it('names the refusing stage and the affected operation, role or output', () => 
   expect(caught(read)).toMatchObject({ target: { kind: 'input', name: 'start' } });
   caller.operation = 'Archive';
   expect(caught(read)).toMatchObject({ target: { kind: 'operation' } });
+});
+
+it('names the operation when it requires an input the caller never described', () => {
+  const { get, read } = fixture();
+  get.parameters.push({ ...get.parameters[1], name: 'zone', description: 'Zone' });
+  delete get.parameters.at(-1)!['x-identity'];
+  expect(caught(read)).toMatchObject({
+    code: 'incompatible_definition',
+    stage: 'validate',
+    target: { kind: 'operation' },
+  });
 });
 
 it.each(

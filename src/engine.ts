@@ -18,17 +18,15 @@ function exact(value: object, keys: string[], reason: string, target?: FailureTa
 
 // A proposed reference must be the only eligible candidate. A known ID has already
 // displaced any label matches, so nothing is left to settle a tie found here.
-function authorize<T extends { key?: string }>(
+function authorize<T extends { repeated: boolean }>(
   choices: T[],
   pointsTo: (candidate: T) => boolean,
   target: FailureTarget,
 ) {
-  const [selected, ...repeated] = choices.filter(pointsTo);
+  const [selected, ...others] = choices.filter(pointsTo);
   if (!selected) refuse('invalid_proposal', 'ineligible ' + target.kind, target);
-  if (repeated.length) refuse('invalid_publication', 'duplicate ' + target.kind, target);
-  if (selected.key && choices.some(other => other !== selected && other.key === selected.key)) {
-    refuse('invalid_publication', 'duplicate identity', target);
-  }
+  if (others.length) refuse('invalid_publication', 'duplicate ' + target.kind, target);
+  if (selected.repeated) refuse('invalid_publication', 'duplicate identity', target);
   if (choices.length !== 1) {
     refuse('ambiguous_match', 'ambiguous ' + target.kind, target);
   }
@@ -139,7 +137,7 @@ export function validate(
     return [role, choice.basis];
   });
   if (used.size !== get.parameters.length) {
-    refuse('incompatible_definition', 'operation requires another input');
+    refuse('incompatible_definition', 'operation requires another input', { kind: 'operation' });
   }
   if (/[{}]/.test(path)) refuse('invalid_publication', 'undeclared route parameter');
 

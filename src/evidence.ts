@@ -110,6 +110,12 @@ function candidates<T>(
     ) evidence.add(current);
     return [{
       item,
+      // Compare every element, whatever its label. Learning an ID that two of them
+      // share would let a later revision return the other one.
+      repeated: identity !== undefined
+        && items.some(other =>
+          other !== item && inScope(other) && describe(other)[0]?.id === identity.id
+        ),
       basis: trusted ? 'id' : labels.includes(current) ? 'label' : 'catalog',
       key,
       identity,
