@@ -55,3 +55,68 @@ keeping by adding it to `examples` in the test.
 - **Check a new part of the property against a mistake it should catch.** These
   [seeded faults](research/2026-12-22-value-free-binding-reuse/references/seeded-faults.mjs) show how
   to do that without editing `src`.
+
+## When to use a model checker
+
+The property test is the main check. A model checker adds an exhaustive search of a small world, and
+[tla-ts](https://github.com/aidenybai/tla-ts) can run one on this code. The
+[decision](decisions/2026-12-23-adopt-tla-ts-by-rubric.md) explains why it is manual for now.
+
+### Does this change call for it?
+
+Use it when **all four** are true:
+
+1. **The rule is about order.** It can break only in some sequence of calls, such as an update between
+   two reads.
+2. **The world is small.** A few actions with a few values each can express the risk.
+3. **The rule can be stated from outside,** as requests, values and refusals.
+4. **A miss would be silent.** The caller would get a wrong value or a request it did not authorize, not an error.
+
+| Change                                                       | Use                                                                 |
+| ------------------------------------------------------------ | ------------------------------------------------------------------- |
+| A new session operation, or a change to refresh or learning  | Property test, then tla-ts                                          |
+| A new cache key or eviction rule                             | Property test. Add tla-ts if a sequence of calls could break it     |
+| Matching, labels, units or scopes in `validate` or `propose` | Examples and the property test. Their inputs are too varied to list |
+| Asynchronous reads or shared state                           | Compare Quint first. tla-ts runs an `async` function as one step    |
+| Speed, wording or types                                      | Neither                                                             |
+
+### Is a run worth trusting?
+
+A pass counts only if every answer is yes:
+
+- **Did it reach states?** Check the count. tla-ts can exit 0 after exploring none.
+- **Did the controls fail?** Add an invariant that says a useful state is never reached. It must be violated.
+- **Did seeded faults fail?** Seed at least one for each rule the harness claims to check.
+- **Does plain replay agree** at a small depth?
+- **Did every exported action run?** A run can exit 0 after skipping one. The runner reports it.
+
+Report the bounds with the result. Turn any violation into an example in `tests/reuse.test.ts` first,
+because it may be a mistake in the harness or the tool.
+
+### Is the tool ready for more?
+
+The thresholds are our choice. Status is as of December 23, 2026, for version 0.0.24.
+
+| Needed for  | Requirement                                                                         | Status                         |
+| ----------- | ----------------------------------------------------------------------------------- | ------------------------------ |
+| Manual use  | Runs the real `src`, catches every seeded fault and agrees with plain replay        | Met, with one worker           |
+| Optional CI | The pilot found a fault the property test missed, or covered a case it cannot reach | Not yet tried                  |
+| Optional CI | Three releases in a row give the same results with no change to the harness         | Not yet tried                  |
+| Optional CI | The unchanged case takes under 60 s                                                 | Met: 34 s to 57 s in four runs |
+| Required    | No crash in 20 runs with the settings CI uses                                       | Not yet tried                  |
+| Required    | No open report of a wrong pass that affects a feature the harness uses              | Not yet reviewed               |
+| Required    | The authors no longer call it a research preview                                    | Not met                        |
+| Required    | Three months in optional CI with no false alarm                                     | Not started                    |
+
+Each stage also needs everything above it. **Stop** if the pilot meets neither half of the first CI
+requirement, or if keeping the harness in step costs more than the change it checks.
+
+### Run it
+
+```sh
+node dev_docs/research/2026-12-23-tla-ts-trial/references/run.mjs
+```
+
+It takes about four minutes and installs a pinned version into a temporary directory. Keep the default
+of one worker, because four workers crash. For a new operation, copy the harness and the runner, add the operation to
+the actions in both, and seed the mistakes that operation makes possible.
