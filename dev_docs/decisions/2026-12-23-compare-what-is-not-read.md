@@ -1,0 +1,57 @@
+---
+created: 2026-12-23
+status: accepted
+convention: ../publisher-contract.md
+---
+
+# Skip the parts of a document that are not read, but compare them
+
+## Context
+
+A read compares every operation and every field to find ties and repeated IDs. It used to assume that each one had the
+shape Cladogen reads. A `post` with no `get`, a field with no `title` or a `$ref` anywhere made every read throw a
+`TypeError`, so a host had to cut its document down first. The
+[earlier decision](2026-12-22-unexpected-exceptions-stay-unwrapped.md) accepted that, because the library did not check a
+publication's structure.
+
+Ignoring those parts would be unsafe. One of them can publish the same label or ID as the part being read, and the caller
+would never learn that the match was ambiguous.
+
+## Decision
+
+Cladogen reads a document only through `src/document.ts`, which turns each part into an element with checked types. It
+keeps the parts it cannot read, marks them so that none is selected, and compares the labels, IDs and operation IDs they
+publish.
+
+- Operations are compared across every HTTP method. If the only match is not a `get`, the read is refused as
+  `incompatible_definition`.
+- An unreadable part with the wanted label is a tie, and one with the wanted ID is a repeated ID. Both are refused.
+- A `$ref` is never followed. One in what is read is refused as `invalid_publication`, and so is a read that finds no match
+  when one of the parts compared was a `$ref`. Any other is skipped.
+- A fault in what is read is a refusal with a code. The shape of a publication never causes an unexpected exception.
+
+## Consequences
+
+- Good, because a host can pass a real document without cutting it down.
+- Good, because a malformed contract now names its remedy.
+- Bad, because a tie can be with a part that Cladogen could never have returned. The caller must then accept narrower
+  wording.
+- Bad, because a label or ID behind a skipped `$ref` is not compared. A host that needs that check must resolve
+  references first.
+- Bad, because a misspelled label is reported as `invalid_publication` when the same reply also has a `$ref`.
+
+## Revisit when
+
+- Cladogen resolves references. The rules for a `$ref` would then go.
+- Real documents often tie a `get` with another method under one label, and callers cannot separate them.
+
+## Confirmation
+
+`tests/unmodelled.test.ts` covers each kind of part, and replaces every place in a document that uses them with nine kinds of
+malformed value. `tests/reuse.test.ts` adds unread parts to its random publications and expects the same answers.
+
+## Alternatives
+
+- **Drop unreadable parts:** hides ties and repeated IDs.
+- **Validate the whole document first:** one fault anywhere would still block every read.
+- **Refuse any document with a `$ref`:** safe, but generated documents commonly use them.

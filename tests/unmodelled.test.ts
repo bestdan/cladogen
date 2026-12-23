@@ -1,0 +1,214 @@
+import { expect, it, jest } from '@jest/globals';
+import { original } from '../dev_docs/research/experiments/weather/client/installed';
+import { requirement } from '../dev_docs/research/experiments/weather/client/requirement';
+import {
+  type FailureCode,
+  offline,
+  type Publication,
+  ReadError,
+  type Requirement,
+  session,
+} from '../src';
+import { refusal } from './failure';
+import { originalKey, responses } from './keys';
+
+// Real documents hold parts that Cladogen does not read. These tests write them as a publisher
+// would, so they go around the types.
+
+// The documents are malformed on purpose.
+type Loose = any;
+const route = '/stations/{code}/rain';
+const reference = { $ref: '#/components/schemas/Other' };
+
+function fixture() {
+  const doc: Loose = structuredClone(original);
+  const get = doc.paths[route].get;
+  const content = get.responses['200'].content['application/json'];
+  const { observed } = content.schema.properties;
+  const { rain } = observed.properties;
+  const caller: Requirement = structuredClone(requirement);
+  const execute = jest.fn((_: unknown): unknown => responses.original);
+  const source = offline(() => doc as Publication, execute);
+  const client = session();
+  const read = () => client.read('A', source, caller);
+  return { doc, get, content, observed, rain, caller, execute, read };
+}
+type Fixture = ReturnType<typeof fixture>;
+
+const elsewhere: [string, (f: Fixture) => void][] = [
+  ['a path with no get', ({ doc }) => {
+    doc.paths['/stored'] = { post: { operationId: 'store' }, parameters: [reference] };
+  }],
+  ['a path item that is a reference', ({ doc }) => {
+    doc.paths['/moved'] = reference;
+  }],
+  ['another operation with no summary', ({ doc }) => {
+    doc.paths['/unnamed'] = { get: { operationId: 'archive' } };
+  }],
+  ['a parameter with no description, and one that is a reference', ({ doc }) => {
+    const parameters = [{ name: 'zone', in: 'query' }, reference];
+    doc.paths['/zoned'] = { get: { operationId: 'archive', summary: 'Archive', parameters } };
+  }],
+  ['another method on the same path', ({ doc }) => {
+    doc.paths[route].put = { operationId: 'correct', summary: 'Correct a reading' };
+  }],
+  ['a field with no title', ({ observed }) => {
+    observed.properties.note = { type: 'string' };
+  }],
+  ['a field that is a reference', ({ observed }) => {
+    observed.properties.snow = reference;
+  }],
+  ['an object whose keys follow a pattern', ({ observed }) => {
+    observed.properties.levels = {
+      type: 'object',
+      patternProperties: { '^p\\d+$': { type: 'number', title: 'Level' } },
+    };
+  }],
+  ['an object that lists no keys', ({ observed }) => {
+    observed.properties.tags = { type: 'object', additionalProperties: true };
+  }],
+  ['the object around the output allowing no other keys', ({ observed }) => {
+    observed.additionalProperties = false;
+  }],
+];
+it.each(elsewhere)('reads the output beside %s', (_, change) => {
+  const f = fixture();
+  change(f);
+  expect(f.read()).toEqual({ amount: 13 });
+  expect(f.execute).toHaveBeenCalledWith(expect.objectContaining(originalKey.request));
+});
+
+const refused: [string, FailureCode, (f: Fixture) => void][] = [
+  // A part that cannot be read can still make the wanted one ambiguous.
+  ['the wanted label on another method', 'ambiguous_match', ({ doc, get }) => {
+    doc.paths[route].post = { operationId: 'record', summary: get.summary };
+  }],
+  ['the wanted ID on another method', 'invalid_publication', ({ doc, get }) => {
+    doc.paths['/archive'] = { delete: { operationId: 'clear', 'x-identity': get['x-identity'] } };
+  }],
+  ['the wanted operation ID on another method', 'invalid_publication', ({ doc, get }) => {
+    doc.paths['/archive'] = { patch: { operationId: get.operationId, summary: 'Archive' } };
+  }],
+  ['the wanted label on a reference', 'ambiguous_match', ({ observed, rain }) => {
+    observed.properties.copy = { ...reference, title: rain.title, 'x-scope': 'Observed' };
+  }],
+  ['the wanted label on one of several schemas', 'ambiguous_match', ({ observed, rain }) => {
+    const { 'x-identity': _, ...copy } = rain;
+    observed.properties.copy = { anyOf: [copy, { type: 'null' }] };
+  }],
+  ['the wanted ID under a key pattern', 'invalid_publication', ({ observed, rain }) => {
+    const copy = { ...rain, title: 'Level' };
+    observed.properties.levels = { type: 'object', patternProperties: { '^p': copy } };
+  }],
+  // The caller's own wording gives these their scope, through the name of what holds them.
+  ['the wanted label on the items of a list', 'ambiguous_match', f => {
+    f.caller.contexts = { Observed: ['hours'] };
+    f.observed.properties.hours = { type: 'array', items: { type: 'number', title: f.rain.title } };
+  }],
+  ['the wanted label inside the items of a list', 'ambiguous_match', f => {
+    f.caller.contexts = { Observed: ['hours'] };
+    const properties = { depth: { type: 'number', title: f.rain.title } };
+    f.observed.properties.hours = { type: 'array', items: { type: 'object', properties } };
+  }],
+
+  // The fault is in what the caller asked for.
+  ['no paths', 'invalid_publication', ({ doc }) => {
+    delete doc.paths;
+  }],
+  ['the wanted operation under another method', 'incompatible_definition', ({ doc, get }) => {
+    doc.paths[route] = { post: get };
+  }],
+  ['the wanted operation with no operation ID', 'invalid_publication', ({ get }) => {
+    delete get.operationId;
+  }],
+  ['the wanted operation perhaps behind a reference', 'invalid_publication', ({ doc }) => {
+    doc.paths[route] = reference;
+  }],
+  ['parameters shared by the whole path', 'incompatible_definition', ({ doc }) => {
+    doc.paths[route].parameters = [{ name: 'zone', in: 'query', required: true }];
+  }],
+  ['a parameter that is a reference', 'invalid_publication', ({ get }) => {
+    get.parameters[0] = { $ref: '#/components/parameters/Station' };
+  }],
+  ['a parameter whose schema is a reference', 'invalid_publication', ({ get }) => {
+    get.parameters[0].schema = reference;
+  }],
+  ['a parameter in a header', 'incompatible_definition', ({ get }) => {
+    get.parameters[1].in = 'header';
+  }],
+  ['an undescribed parameter', 'incompatible_definition', ({ get }) => {
+    get.parameters.push({ name: 'zone', in: 'query', schema: { type: 'string' } });
+  }],
+  ['no parameters', 'no_match', ({ get }) => {
+    delete get.parameters;
+  }],
+  ['a response that is a reference', 'invalid_publication', ({ get }) => {
+    get.responses['200'] = { $ref: '#/components/responses/Rain' };
+  }],
+  ['no successful response', 'incompatible_definition', ({ get }) => {
+    get.responses = { default: get.responses['200'] };
+  }],
+  ['the output perhaps behind a reference', 'invalid_publication', ({ content }) => {
+    content.schema.properties.observed = reference;
+  }],
+  ['a reference beside the properties that hold the output', 'invalid_publication', f => {
+    f.observed.$ref = reference.$ref;
+  }],
+  ['the wanted output in a shape it does not read', 'incompatible_definition', ({ rain }) => {
+    rain.type = ['number', 'null'];
+  }],
+  ['a reply that is one bare number', 'incompatible_definition', ({ content, rain }) => {
+    content.schema = rain;
+  }],
+];
+it.each(refused)('refuses %s as %s without dispatching', (_, code, change) => {
+  const f = fixture();
+  change(f);
+  expect(f.read).toThrow(refusal(code));
+  expect(f.execute).not.toHaveBeenCalled();
+});
+
+it('follows a known ID after every label is gone', () => {
+  const { doc, get, rain, read } = fixture();
+  expect(read()).toEqual({ amount: 13 });
+  delete get.summary;
+  for (const parameter of get.parameters) delete parameter.description;
+  delete rain.title;
+  doc.info.version = 'v2';
+  expect(read).toThrow(refusal('stale_reply'));
+  expect(read()).toEqual({ amount: 13 });
+});
+
+// Puts each malformed value in every place of a document, one at a time.
+const junk = [undefined, null, 5, '', 'text', [], [null], {}, reference];
+function corruptions(node: Loose): ((copy: Loose) => void)[] {
+  if (!node || typeof node !== 'object') return [];
+  return Object.keys(node).flatMap(key => [
+    ...junk.map(value => (copy: Loose) => {
+      copy[key] = value;
+    }),
+    ...corruptions(node[key]).map(change => (copy: Loose) => change(copy[key])),
+  ]);
+}
+it('answers a document with any one part malformed by the right value or a coded refusal', () => {
+  const { doc, observed, content, execute } = fixture();
+  for (const [, change] of elsewhere) change({ doc, observed } as Fixture);
+  observed.properties.either = { anyOf: [{ type: 'number', title: 'Either' }, { type: 'null' }] };
+  observed.properties.list = { type: 'array', items: { type: 'number', title: 'List' } };
+  execute.mockReturnValue({ ...responses.original, other: 99 });
+  content.schema.properties.other = { type: 'number', title: 'Other', description: 'Unit: mm' };
+
+  const changes = corruptions(doc);
+  const outcomes = changes.map(change => {
+    const copy = structuredClone(doc);
+    change(copy);
+    try {
+      return session().read('A', offline(() => copy, execute), requirement).amount;
+    } catch (error) {
+      if (error instanceof ReadError) return error.code;
+      throw error;
+    }
+  });
+  expect(new Set(outcomes.filter(outcome => typeof outcome !== 'string'))).toEqual(new Set([13]));
+  expect(outcomes).toContain('invalid_publication');
+});

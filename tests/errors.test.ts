@@ -264,13 +264,14 @@ it('keeps an entry whose revalidation faults without blocking other reads', () =
     'x-identity': { id: 'archive', version: '1' },
   });
   doc.paths['/history/{code}'] = { get: archived };
-  const archive = () => client.read('A', source, { ...caller, operation: 'Archive' });
+  // A mistake in the caller, met only once an operation description is compared with its wording.
+  const contexts = { Observed: [null as never] };
+  const archive = () => client.read('A', source, { ...caller, contexts, operation: 'Archive' });
   read();
   archive();
   generate.mockClear();
 
-  const { parameters } = archived;
-  Reflect.deleteProperty(archived, 'parameters');
+  archived.description = 'Past totals';
   doc.info.version = 'v2';
   expect(read).toThrow(refusal('stale_reply'));
   expect(read()).toEqual({ amount: 13 });
@@ -281,7 +282,7 @@ it('keeps an entry whose revalidation faults without blocking other reads', () =
 
   // The unusable entry forced one proposal above. The kept entry needs none now.
   expect(generate).toHaveBeenCalledTimes(1);
-  archived.parameters = parameters;
+  delete archived.description;
   doc.info.version = 'v3';
   expect(archive()).toEqual({ amount: 13 });
   expect(generate).toHaveBeenCalledTimes(1);

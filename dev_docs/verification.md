@@ -25,8 +25,8 @@ that both qualify. That is gone, because such a read is now
 
 ## Search further
 
-Search with a new seed and more worlds before merging a change to `src/session.ts` or
-`src/evidence.ts`. 10,000 worlds take a few minutes. Setting `PROPERTY_RUNS` also prints how often
+Search with a new seed and more worlds before merging a change to `src/session.ts`,
+`src/evidence.ts` or `src/document.ts`. 10,000 worlds take a few minutes. Setting `PROPERTY_RUNS` also prints how often
 each state was reached with each proposer.
 
 ```sh

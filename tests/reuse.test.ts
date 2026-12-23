@@ -24,7 +24,15 @@ import { ordinaryKey, originalKey, revisedKey } from './keys';
 // dev_docs/verification.md explains how to search further and replay a failure.
 
 type Kind = 'Observed' | 'Forecast' | 'inches';
-type Trouble = 'none' | 'denied' | 'revoked' | 'mutated' | 'outage' | 'refused' | 'garbled';
+type Trouble =
+  | 'none'
+  | 'denied'
+  | 'revoked'
+  | 'mutated'
+  | 'outage'
+  | 'refused'
+  | 'garbled'
+  | 'crashed';
 type Step =
   | { act: 'publish'; name: Name; contract: number }
   | { act: 'read'; name: Name; shape: number; station: string; trouble: Trouble };
@@ -56,7 +64,7 @@ const contract = fc.record({
     'twin',
     'twin',
     'inches',
-    'broken',
+    'clutter',
   ),
   release: pick<Contract['release'][]>(1, 2),
 });
@@ -87,6 +95,7 @@ const read = fc.record({
     'garbled',
     'garbled',
     'garbled',
+    'crashed',
   ),
 });
 const publish = fc.record({ act: fc.constant('publish' as const), name, contract: fc.nat(2) });
@@ -212,6 +221,7 @@ const states = [
   'permission withdrawn between reads',
   'revoked during a read',
   'mutated during a read',
+  'crashed during a read',
   'refused as ambiguous_match',
   'refused as incompatible_definition',
   'refused as invalid_proposal',
@@ -219,10 +229,16 @@ const states = [
   'refused as unexpected',
 ] as const;
 // The built-in proposer has its own cache key, so a wrapped one never exercises it.
+// Nor can it fail in a way the library does not expect, whatever the publication holds.
+const needsWrapper = [
+  'refused as invalid_proposal',
+  'refused as unexpected',
+  'crashed during a read',
+];
 const proposers = {
   wrapped: states,
   default: [
-    ...states.filter(state => state !== 'refused as invalid_proposal'),
+    ...states.filter(state => !needsWrapper.includes(state)),
     'reused a binding for a new input value',
   ],
 };
@@ -251,9 +267,11 @@ function run(
   const providers = { A: start(contracts.A[0]), B: start(contracts.B[0]) };
   let proposals = 0;
   let interrupt = () => {};
+  let crash = () => {};
   const client = proposer === 'default' ? session() : session((c, doc, prior) => {
     proposals++;
     interrupt();
+    crash();
     const binding = propose(c, doc, prior);
     if (!erratic || c.inputs.station.value !== 'S18') return binding;
     const { start, end } = binding.inputs;
@@ -283,6 +301,11 @@ function run(
       interrupted = true;
       if (trouble === 'revoked') caller.allowedProviders = [];
       else caller.inputs.station.value = 'S99';
+    };
+    crash = () => {
+      if (trouble !== 'crashed') return;
+      interrupted = true;
+      throw new TypeError('bug');
     };
     const before = proposed();
     const outcome = attempt(() =>
@@ -337,13 +360,19 @@ function run(
     });
     const fresh = propound(asked, basis, history);
     const cold = propound(asked, basis, new Map());
+    expect([fresh, cold]).not.toContainEqual({ code: 'unexpected' });
     // A read can have several faults at once. Which is met first is not part of the contract.
     const faults = 'code' in fresh
       ? [fresh, ...asked.outputs.map(o => propound({ ...asked, outputs: [o] }, basis, history))]
       : [];
     if (faults.length && station === '..') faults.push({ code: 'invalid_request' });
     if (interrupted) {
-      faults.push({ code: trouble === 'revoked' ? 'permission_denied' : 'invalid_request' });
+      const codes = {
+        revoked: 'permission_denied',
+        mutated: 'invalid_request',
+        crashed: 'unexpected',
+      };
+      faults.push({ code: codes[trouble as keyof typeof codes] });
     }
     if (dispatched) expect(faults).toEqual([]);
     if (!dispatched || !('value' in fresh)) {

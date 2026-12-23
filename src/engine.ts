@@ -1,5 +1,6 @@
 import type { Alias } from './catalog';
 import type { Binding, Publication } from './contract';
+import { openOperation, operationElements } from './document';
 import { type FailureCode, type FailureTarget, ReadError } from './errors';
 import { operations, outputs, parameters, type Prior, type Requirement } from './evidence';
 
@@ -54,13 +55,15 @@ export function validate(
   }
   const op = authorize(
     operations('validate', c, doc, prior, facts),
-    ({ item }) => item[1].get.operationId === b.operationId,
+    ({ item }) => item.operationId === b.operationId,
     { kind: 'operation' },
   );
-  const [route, { get }] = op.item;
-  if (Object.values(doc.paths).filter(p => p.get.operationId === b.operationId).length !== 1) {
+  if (
+    operationElements('validate', doc).filter(o => o.operationId === b.operationId).length !== 1
+  ) {
     refuse('invalid_publication', 'duplicate operation ID', { kind: 'operation' });
   }
+  const operation = openOperation('validate', op.item);
 
   const identities: Prior = new Map();
   const placements = new Set<string>();
@@ -105,13 +108,13 @@ export function validate(
   exact(b.inputs, roles, 'malformed inputs');
   const used = new Set();
   const query = new Map<string, string>();
-  let path = route;
+  let path = operation.route;
   const proofs = roles.map(role => {
     const target: FailureTarget = { kind: 'input', name: role };
     const location = b.inputs[role];
     exact(location, ['name', 'in'], 'malformed input', target);
     const choice = authorize(
-      parameters('validate', c, get, role, prior, facts),
+      parameters('validate', c, operation, role, prior, facts),
       ({ item }) => item.name === location.name && item.in === location.in,
       target,
     );
@@ -136,7 +139,7 @@ export function validate(
     }
     return [role, choice.basis];
   });
-  if (used.size !== get.parameters.length) {
+  if (operation.shared || used.size !== operation.parameters.length) {
     refuse('incompatible_definition', 'operation requires another input', { kind: 'operation' });
   }
   if (/[{}]/.test(path)) refuse('invalid_publication', 'undeclared route parameter');
@@ -160,7 +163,7 @@ export function validate(
     }
     exact(path, Array.from(path.keys(), String), 'malformed output', target);
     const choice = authorize(
-      outputs('validate', c, get, w, prior, facts),
+      outputs('validate', c, operation, w, prior, facts),
       ({ item }) => item.path.length === path.length && item.path.every((k, i) => k === path[i]),
       target,
     );

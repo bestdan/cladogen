@@ -89,8 +89,10 @@ const { amount } = client.read('A', source, requirement);
   Session reads never consult the catalog automatically.
 
 The synchronous API accepts typed plain JSON in a narrow OpenAPI subset. It supports required string
-path and query parameters, JSON object paths and finite numbers or null. Callers supply trusted
-contracts and adapters. Cladogen does not authenticate publishers or parse arbitrary OpenAPI.
+path and query parameters, JSON object paths and finite numbers or null. The rest of a document can
+stay in place: Cladogen [skips it](dev_docs/publisher-contract.md#everything-else-in-the-document).
+Callers supply trusted contracts and adapters. Cladogen does not authenticate publishers or resolve
+references.
 See the [migration inventory](dev_docs/migration.md) for evidence and limits.
 
 ## When a read fails
@@ -118,7 +120,7 @@ output, `dispatched` says whether a request was attempted, and `action` describe
 - Public fields contain only fixed text and names the caller chose. They omit input values, replies
   and publication prose. `cause` is the provider's own error and can contain any of them, so redact
   it before logging.
-- Any other exception is a fault in the library, a custom proposer or a malformed contract. It
+- Any other exception is a fault in the library, a custom proposer or a malformed requirement. It
   propagates unchanged and has no `dispatched` field. Compare `counts.dispatches` before and after
   the read to learn whether a request was attempted.
 - `catalog` returns null when it has no usable evidence. That authorizes nothing.

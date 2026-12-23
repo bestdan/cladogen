@@ -9,7 +9,7 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
 | A new revision, in `info.version`, for every contract change             | Cladogen keeps using the old contract and can return the wrong value             |
 | Each reply names the revision that produced it                           | A missing or different revision is refused. A false one can hide a changed value |
-| A unique `operationId`                                                   | Refused                                                                          |
+| An `operationId` that no other operation uses, whatever its method       | Refused                                                                          |
 | Labels in wording the caller accepts, for the first read in each session | Refused                                                                          |
 | Each output is a `number` whose `description` is exactly `Unit: <unit>`  | Refused                                                                          |
 | One scope for each output                                                | Refused                                                                          |
@@ -23,10 +23,25 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 - **Scope:** `x-scope`, compared exactly, or wording that the caller lists in `contexts`. That wording must be the
   whole operation description or the name of the object that directly holds the output. If they disagree, the output
   has no scope.
-- **Contract subset:** reads are GET only, and inputs are required string parameters in the path or query. Every path
-  needs a `get` operation with a `summary`, every parameter a `description`, and every response field that is not an
-  object a `title`. Without them a read can throw an unexpected exception, even when the caller did not ask for that
-  part. The host must reduce a larger document to this subset first.
+- **What can be read:** a `get` operation whose inputs are all required string parameters in the path or query, listed
+  on the operation itself. Its `200` response is JSON, and the output is reached through objects that list it under
+  `properties`.
+
+## Everything else in the document
+
+A document can hold anything beside what a caller reads, so a host does not have to cut it down first. Cladogen skips
+those parts but still compares the labels and IDs they publish.
+
+| Part                                                                                   | What Cladogen does                                                                                        |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| An operation under another method                                                      | Never selects it. Refuses the read if it shares the wanted label, ID or `operationId`                     |
+| A list, a map, `anyOf` or any other field that is not a plain value                    | Never selects it. Refuses the read if it, or a schema inside it, shares the label or ID in the same scope |
+| An operation, input or field with no label                                             | Matches it to no wording. A known ID still finds it                                                       |
+| A `$ref` in the wanted operation's parameters or response, or around the wanted output | Refuses the read. References are not resolved                                                             |
+| A `$ref` anywhere else                                                                 | Skips it. **It cannot see a shared label or ID behind it**                                                |
+
+If nothing matches and one of the parts compared was a `$ref`, the refusal is `invalid_publication`, because the wanted
+part may be behind it. A publisher or host that resolves references first avoids both limits.
 
 ## Required if the publisher supplies IDs
 

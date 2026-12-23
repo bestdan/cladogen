@@ -98,7 +98,11 @@ it('resolves renamed operations and inputs only with matching catalog facts', ()
 
 it('separates a miss from a fault while searching', () => {
   expect(catalog(interpretive, [])(query)).toBeNull();
-  const { paths: _, ...malformed } = interpretive;
-  const broken = catalog(malformed as typeof interpretive, [gauge]);
-  expect(() => broken(query)).toThrow(TypeError);
+  const fault = new RangeError('bug');
+  const faulty = Object.defineProperty({ ...interpretive }, 'paths', {
+    get() {
+      throw fault;
+    },
+  });
+  expect(() => catalog(faulty, [gauge])(query)).toThrow(fault);
 });

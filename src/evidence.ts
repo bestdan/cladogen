@@ -1,5 +1,13 @@
 import type { Alias } from './catalog';
-import type { Binding, Identity, Publication } from './contract';
+import type { Publication } from './contract';
+import {
+  type Element,
+  type Field,
+  type Operation,
+  operationElements,
+  type ParameterElement,
+  replyFields,
+} from './document';
 import { type FailureStage, type FailureTarget, ReadError } from './errors';
 
 type Label = { label: string; aliases?: string[] };
@@ -19,20 +27,6 @@ export type Prior = Map<
   string,
   { role: string; version: string; labels: string[]; scopes: Set<string> }
 >;
-type Operation = Publication['paths'][`/${string}`]['get'];
-type Schema = Operation['responses']['200']['content']['application/json']['schema'];
-type Field = {
-  path: Binding['outputs'][0]['path'];
-  leaf: Exclude<Schema['properties'][string], Schema>;
-};
-
-export function fields(schema: Schema): Field[] {
-  return Object.entries(schema.properties).flatMap(([name, node]): Field[] =>
-    node.type === 'object'
-      ? fields(node).map(({ path, leaf }): Field => ({ path: [name, ...path], leaf }))
-      : [{ path: [name], leaf: node }]
-  );
-}
 
 export function normalize(label: string) {
   return label.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -40,23 +34,25 @@ export function normalize(label: string) {
 
 // A known ID belongs to one role within its provider and element kind.
 // A compatible ID takes precedence over coincidental label matches.
-function candidates<T>(
+function candidates<T extends Element>(
   stage: FailureStage,
   target: FailureTarget,
   prior: Prior,
   role: string,
   wanted: Label,
   items: T[],
-  describe: (item: T) => [Identity | undefined, string],
   inScope: (item: T) => boolean = () => true,
   facts: Alias[] = [],
-  operationId: (item: T) => string = () => '',
+  operationId: (item: T) => string | undefined = () => undefined,
   scope?: string,
 ) {
   const { kind } = target;
   const labels = [wanted.label, ...wanted.aliases ?? []].map(normalize);
   const matches = items.flatMap(item => {
-    const [identity, label] = describe(item);
+    const { identity } = item;
+    // An element with no wording matches none. Its ID still counts.
+    const current = item.label === undefined ? undefined : normalize(item.label);
+    const named = current !== undefined && labels.includes(current);
     const key = identity && JSON.stringify([kind, identity.id]);
     const known = key ? prior.get(key) : undefined;
     const supported = identity?.id && identity.version
@@ -67,11 +63,10 @@ function candidates<T>(
         && normalize(f.alias) && labels.includes(normalize(f.alias))
       );
     if (known && known.role !== role) {
-      if (inScope(item) && (supported || labels.includes(normalize(label)))) {
-        const current = normalize(label);
+      if (inScope(item) && (supported || named)) {
         // The caller claims this wording for two roles. Otherwise the
         // publication has attached a known ID to another meaning.
-        const claimedTwice = labels.includes(current) && known.labels.includes(current);
+        const claimedTwice = named && known.labels.includes(current);
         throw new ReadError(
           claimedTwice ? 'invalid_request' : 'invalid_publication',
           stage,
@@ -96,16 +91,16 @@ function candidates<T>(
     // Keep conflict history even when a caller withdraws the only alias
     // that authorized this ID. Independent label evidence can still qualify.
     const trusted = known?.labels.some(previous => labels.includes(previous));
-    const current = normalize(label);
-    if (!trusted && !supported && !labels.includes(current)) return [];
+    if (!trusted && !supported && !named) return [];
     const evidence = new Set(known?.labels);
     // An ID can disambiguate this read, but ambiguous prose alone cannot
     // confer a new authorization for future reads.
     if (
-      labels.includes(current)
+      named
       && (!trusted
         || !items.some(other =>
-          other !== item && inScope(other) && normalize(describe(other)[1]) === current
+          other !== item && inScope(other) && other.label !== undefined
+          && normalize(other.label) === current
         ))
     ) evidence.add(current);
     return [{
@@ -114,18 +109,46 @@ function candidates<T>(
       // share would let a later revision return the other one.
       repeated: identity !== undefined
         && items.some(other =>
-          other !== item && inScope(other) && describe(other)[0]?.id === identity.id
+          other !== item && inScope(other) && other.identity?.id === identity.id
         ),
-      basis: trusted ? 'id' : labels.includes(current) ? 'label' : 'catalog',
+      basis: trusted ? 'id' : named ? 'label' : 'catalog',
       key,
       identity,
       role,
       labels: [...evidence],
     }];
   });
-  if (!matches.length) throw new ReadError('no_match', stage, 'unresolved ' + kind, { target });
+  if (!matches.length) {
+    // What the caller wants may be behind the reference, and no caller evidence can reach it.
+    if (items.some(isReference)) throw unresolved(stage, target);
+    throw new ReadError('no_match', stage, 'unresolved ' + kind, { target });
+  }
   const stable = matches.filter(m => inScope(m.item) && m.basis === 'id');
   return stable.length ? stable : matches;
+}
+
+function isReference({ skipped }: Element) {
+  return skipped === 'reference';
+}
+function unresolved(stage: FailureStage, target: FailureTarget) {
+  return new ReadError('invalid_publication', stage, 'unresolved reference for ' + target.kind, {
+    target,
+  });
+}
+
+// An element that cannot be read still competes with one that can. It comes last, so a
+// proposal takes it only when validation is about to refuse the tie anyway.
+function readable<T extends { item: Element }>(
+  stage: FailureStage,
+  target: FailureTarget,
+  found: T[],
+  reason: string,
+  fits: (match: T) => boolean = () => true,
+) {
+  const eligible = found.filter(m => !m.item.skipped && fits(m));
+  if (eligible.length) return [...eligible, ...found.filter(m => m.item.skipped)];
+  if (found.some(m => isReference(m.item))) throw unresolved(stage, target);
+  throw new ReadError('incompatible_definition', stage, reason, { target });
 }
 
 export function operations(
@@ -135,25 +158,27 @@ export function operations(
   prior: Prior,
   facts: Alias[] = [],
 ) {
-  return candidates(
+  const target: FailureTarget = { kind: 'operation' };
+  const found = candidates(
     stage,
-    { kind: 'operation' },
+    target,
     prior,
     normalize(c.operation),
     { label: c.operation, aliases: c.operationAliases },
-    Object.entries(doc.paths),
-    ([, { get }]) => [get['x-identity'], get.summary],
+    operationElements(stage, doc),
     undefined,
     facts,
-    ([, { get }]) => get.operationId,
+    item => item.operationId,
   );
+  return readable(stage, target, found, 'operation is not a GET');
 }
 
 // A unique declaration constrains the role even when its wire format is
 // incompatible. Filtering by format first would hide a contradiction.
-export function declaredRole(c: Capability, description: string) {
+function declaredRole(c: Capability, { label: published }: ParameterElement) {
+  if (published === undefined) return undefined;
   const matches = Object.entries(c.inputs).filter(([, input]) =>
-    [input.label, ...input.aliases ?? []].some(label => normalize(label) === normalize(description))
+    [input.label, ...input.aliases ?? []].some(label => normalize(label) === normalize(published))
   );
   return matches.length === 1 ? matches[0][0] : undefined;
 }
@@ -161,7 +186,7 @@ export function declaredRole(c: Capability, description: string) {
 export function parameters(
   stage: FailureStage,
   c: Capability,
-  get: Operation,
+  operation: Operation,
   role: string,
   prior: Prior,
   facts: Alias[] = [],
@@ -174,15 +199,14 @@ export function parameters(
     prior,
     JSON.stringify([role, normalize(input.label)]),
     input,
-    get.parameters,
-    p => [p['x-identity'], p.description],
+    operation.parameters,
     undefined,
     facts,
-    () => get.operationId,
+    () => operation.operationId,
   )
     .filter(({ item: p }) =>
-      (!facts.length || (declaredRole(c, p.description) ?? role) === role) && p.required
-      && p.schema.type === input.type && p.schema.format === input.format
+      !p.skipped && (!facts.length || (declaredRole(c, p) ?? role) === role) && p.required
+      && p.type === input.type && p.format === input.format
     );
   if (!eligible.length) {
     throw new ReadError('incompatible_definition', stage, 'incompatible input', { target });
@@ -192,10 +216,10 @@ export function parameters(
 
 // Ordinary operation descriptions and immediate parent names have meaning
 // only in the caller's vocabulary. All recognized declarations must agree.
-export function declaredScopes(c: Capability, get: Operation, { path, leaf }: Field) {
-  const scopes = new Set<string>();
-  if (leaf['x-scope'] !== undefined) scopes.add(leaf['x-scope']);
-  const publicLabels = [get.description, path.at(-2)];
+function declaredScopes(c: Capability, operation: Operation, { scope, holder }: Field) {
+  const scopes = new Set<unknown>();
+  if (scope !== undefined) scopes.add(scope);
+  const publicLabels = [operation.description, holder];
   for (const [scope, aliases] of Object.entries(c.contexts ?? {})) {
     if (
       publicLabels.some(label =>
@@ -208,8 +232,8 @@ export function declaredScopes(c: Capability, get: Operation, { path, leaf }: Fi
   return scopes;
 }
 
-export function context(c: Capability, get: Operation, field: Field) {
-  const scopes = declaredScopes(c, get, field);
+function context(c: Capability, operation: Operation, field: Field) {
+  const scopes = declaredScopes(c, operation, field);
   return scopes.size === 1 ? [...scopes][0] : undefined;
 }
 
@@ -217,7 +241,7 @@ function namedOutputs(
   stage: FailureStage,
   target: FailureTarget,
   c: Capability,
-  get: Operation,
+  operation: Operation,
   wanted: Requirement['outputs'][number],
   prior: Prior,
   facts: Alias[] = [],
@@ -225,23 +249,16 @@ function namedOutputs(
   if (c.mediaType !== 'application/json' || wanted.type !== 'number') {
     throw new ReadError('invalid_request', stage, 'unsupported representation', { target });
   }
-  const schema = get.responses['200'].content['application/json']?.schema;
-  if (!schema) {
-    throw new ReadError('incompatible_definition', stage, 'unsupported representation', {
-      target,
-    });
-  }
   return candidates(
     stage,
     target,
     prior,
     normalize(wanted.label),
     wanted,
-    fields(schema),
-    ({ leaf }) => [leaf['x-identity'], leaf.title],
-    field => context(c, get, field) === wanted.scope,
+    replyFields(stage, target, operation),
+    field => context(c, operation, field) === wanted.scope,
     facts,
-    () => get.operationId,
+    () => operation.operationId,
     wanted.scope,
   );
 }
@@ -249,24 +266,23 @@ function namedOutputs(
 export function outputs(
   stage: FailureStage,
   c: Capability,
-  get: Operation,
+  operation: Operation,
   wanted: Requirement['outputs'][number],
   prior: Prior,
   facts: Alias[] = [],
 ) {
   const target: FailureTarget = { kind: 'output', name: wanted.name };
-  const named = namedOutputs(stage, target, c, get, wanted, prior, facts);
-  const scoped = named.filter(({ item }) => context(c, get, item) === wanted.scope);
+  const named = namedOutputs(stage, target, c, operation, wanted, prior, facts);
+  const scoped = named.filter(({ item }) => context(c, operation, item) === wanted.scope);
   if (!scoped.length) {
+    if (named.some(({ item }) => isReference(item))) throw unresolved(stage, target);
     throw new ReadError('incompatible_definition', stage, 'incompatible scope', { target });
   }
-  const eligible = scoped.filter(({ item }) =>
-    item.leaf.type === wanted.type && item.leaf.description === 'Unit: ' + wanted.unit
+  return readable(
+    stage,
+    target,
+    scoped,
+    'incompatible representation',
+    ({ item }) => item.type === wanted.type && item.description === 'Unit: ' + wanted.unit,
   );
-  if (!eligible.length) {
-    throw new ReadError('incompatible_definition', stage, 'incompatible representation', {
-      target,
-    });
-  }
-  return eligible;
 }

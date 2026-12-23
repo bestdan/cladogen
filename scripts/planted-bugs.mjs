@@ -218,12 +218,37 @@ export const plantedBugs = [
         'false',
       ]],
       ['a known ID under another meaning falls back to its label', 'evidence.ts', [
-        'if (inScope(item) && (supported || labels.includes(normalize(label)))) {',
+        'if (inScope(item) && (supported || named)) {',
         'if (false) {',
       ]],
       ['an element without an ID is refused', 'engine.ts', [
         'if (selected.repeated)',
         'if (!selected.identity || selected.repeated)',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-23-compare-what-is-not-read.md',
+    bugs: [
+      ['a part that cannot be read is dropped from a tie', 'evidence.ts', [
+        'return [...eligible, ...found.filter(m => m.item.skipped)];',
+        'return eligible;',
+      ]],
+      ['only GET operations are compared', 'document.ts', [
+        "const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];",
+        "const methods = ['get'];",
+      ]],
+      ['schemas inside an unread field are not compared', 'document.ts', [
+        'if (scalar) return own;',
+        'if (scalar || !listsFields) return own;',
+      ]],
+      ['a match hidden by a reference is reported as no match', 'evidence.ts', [
+        'if (items.some(isReference)) throw unresolved(stage, target);',
+        '',
+      ]],
+      ['parameters shared by a whole path are ignored', 'engine.ts', [
+        'operation.shared || used.size',
+        'used.size',
       ]],
     ],
   },

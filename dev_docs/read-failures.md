@@ -18,6 +18,10 @@ condition to its code and gives the rules to follow when changing the read path.
 | Duplicate operation ID, repeated or contradictory identity, inconsistent route   | `propose` or `validate`             | `invalid_publication`     | Publisher fixes the contract                        |
 | Nothing matches                                                                  | `propose` or `validate`             | `no_match`                | Ask for missing evidence                            |
 | Several eligible matches, by label or by known ID                                | `validate`                          | `ambiguous_match`         | Ask for disambiguation                              |
+| One eligible match, and a part that cannot be read with the same label           | `validate`                          | `ambiguous_match`         | Ask for disambiguation                              |
+| The only match cannot be read, such as an operation that is not a GET            | `propose` or `validate`             | `incompatible_definition` | Require a compatible definition                     |
+| Malformed parameter, no `paths` or `operationId`, or a `$ref` in what is read    | `propose` or `validate`             | `invalid_publication`     | Publisher fixes the contract                        |
+| Nothing matches, and one of the parts compared is a `$ref`                       | `propose` or `validate`             | `invalid_publication`     | Publisher fixes the contract                        |
 | Scope, unit, format or meaning version differs, or another input is required     | `propose` or `validate`             | `incompatible_definition` | Require a compatible definition                     |
 | Malformed proposal, or one that selects an ineligible element                    | `validate`                          | `invalid_proposal`        | Reject the proposal                                 |
 | Binding or catalog facts for another revision                                    | `validate`                          | `stale_binding`           | Rebuild against the current revision                |
@@ -45,12 +49,16 @@ The stages are those `session.read` reports. A host that calls `propose` directl
   scope. One ID in two scopes is one measure published twice, which is legitimate. A repeat among
   elements that the read does not select is not reported, because the session never learns that ID.
 - **Leave unexpected exceptions unwrapped.** Wrap only an exception thrown by the provider, or
-  by copying a publication that is not JSON. The library does not validate a publication's
-  structure, so a malformed one usually surfaces as an unexpected exception.
+  by copying a publication that is not JSON.
+- **Never let the shape of a publication cause an unexpected exception.** Read it only through
+  [`src/document.ts`](../src/document.ts), which checks every type. A fault in a part the caller did not
+  ask for does not affect the read. A fault in what it did ask for is refused with a code.
+- **Compare every part, even one that cannot be read.** Dropping it would
+  [hide a tie or a repeated ID](decisions/2026-12-23-compare-what-is-not-read.md).
 - **Keep the refresh failure's own code.** `stale_reply` always means that rediscovery completed. If
   rediscovery failed, report that failure at stage `refresh`.
 - **Force rediscovery after any failure between discovery and dispatch**, unexpected faults
-  included. Such a read cannot learn that the contract changed, so a malformed publication would
+  included. Such a read cannot learn that the contract changed, so a publication that causes one would
   otherwise be reused indefinitely. The cost is one extra discovery for each repeated attempt. An
   attempt includes its input values, so a refused station costs other stations nothing. After
   [1,000 distinct refusals](decisions/2026-12-22-bound-remembered-refusals.md) since the last
