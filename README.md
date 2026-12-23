@@ -32,8 +32,9 @@ are these two things related, or do they only look alike?
 | **Homology.** A bat's wing and a human hand share an origin.      | Observed rainfall moves to a new path. It is still the same measure.    |
 | **Convergence.** Bird and insect wings do one job, evolved apart. | A forecast has the same field name and unit. It is a different measure. |
 
-Cladogen follows the first and refuses the second. When the evidence cannot tell them apart, it
-refuses the read.
+Cladogen aims to follow the first and refuse the second. When the evidence cannot tell them apart, it
+refuses the read. It relies on publishers never reusing an ID for another meaning. See
+[what a publisher must provide](dev_docs/publisher-contract.md).
 
 The mascot is a hermit crab. It outgrows one shell and moves into another, and it is still the same
 crab. In the banner, each shell is a shape an API might take, and the crab is the reading you asked
