@@ -22,10 +22,7 @@ const decode = 'const values = checked.decode(reply.body);';
 const cases = [
   ['no change', ''],
   ['control: two reads succeed', '\nexport const unreachable = () => reads < 2;\n'],
-  [
-    'control: a read of twin succeeds',
-    '\nexport const unreachable = () => !(live === "twin" && reads > 1);\n',
-  ],
+  ['control: a read of twin succeeds', '\nexport const unreachable = () => !readTwin;\n'],
   ['a hit resends the first request', '', [
     '...checked.request,',
     '...((parts[0][1] as any).request ??= checked.request),',
@@ -44,9 +41,19 @@ const cases = [
     ['if (JSON.stringify(caller) !== JSON.stringify(c)) {', 'if (false) {'],
     ['checked: validate(caller, doc,', 'checked: validate(c, doc,'],
   ],
+  ['history is never updated', '', [learn, '']],
+  ['a request is sent twice', '', [
+    'counts.dispatches++;',
+    'counts.dispatches++;\n    source.dispatch({ ...checked.request, provider: name, expectedRevision: doc.info.version });',
+  ]],
+  ['the first reply is decoded for every read', '', [
+    decode,
+    'const values = checked.decode((state as any).body ??= reply.body);',
+  ]],
 ];
 
 const root = mkdtempSync(join(tmpdir(), 'tla-trial-'));
+process.on('exit', () => rmSync(root, { recursive: true, force: true }));
 writeFileSync(join(root, 'package.json'), '{ "type": "module", "private": true }');
 execFileSync('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', 'tla@' + version], {
   cwd: root,
@@ -92,7 +99,9 @@ for (const [index, [name, extra, ...edits]] of cases.entries()) {
   }
   const model = join(dir, 'session.tla.ts');
   const source = readFileSync(new URL('./session.tla.ts', import.meta.url), 'utf8');
-  writeFileSync(model, source.replace('const depth = 4;', `const depth = ${depth};`) + extra);
+  const bound = 'const depth = 4;';
+  if (source.split(bound).length !== 2) throw Error('expected exactly one: ' + bound);
+  writeFileSync(model, source.replace(bound, `const depth = ${depth};`) + extra);
 
   const start = performance.now();
   const { status, stdout, stderr } = spawnSync(
@@ -112,11 +121,13 @@ for (const [index, [name, extra, ...edits]] of cases.entries()) {
     : 'error ' + status;
   const expected = index === 0 ? 'passed' : 'violated';
   const plain = await replay(model);
-  if (result !== expected || plain !== expected) wrong++;
+  // A skipped action does not change the exit status, so a pass could have missed it.
+  const skipped = (stdout + stderr).match(/^tla-ts (calls no|checks \d+ of the) .*$/gm) ?? [];
+  if (result !== expected || plain !== expected || skipped.length) wrong++;
   console.log([name, result, states, seconds, plain].join(' | '));
+  for (const notice of skipped) console.log(notice);
   if (result.startsWith('error')) {
     console.log((stdout + stderr).trim().split('\n').slice(-3).join('\n'));
   }
 }
-rmSync(root, { recursive: true });
 process.exitCode = wrong ? 1 : 0;

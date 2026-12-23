@@ -88,7 +88,7 @@ A pass counts only if every answer is yes:
 - **Did the controls fail?** Add an invariant that says a useful state is never reached. It must be violated.
 - **Did seeded faults fail?** Seed at least one for each rule the harness claims to check.
 - **Does plain replay agree** at a small depth?
-- **Did every exported action run?** Lines above the header name any that were skipped.
+- **Did every exported action run?** A run can exit 0 after skipping one. The runner reports it.
 
 Report the bounds with the result. Turn any violation into an example in `tests/reuse.test.ts` first,
 because it may be a mistake in the harness or the tool.
@@ -97,16 +97,16 @@ because it may be a mistake in the harness or the tool.
 
 The thresholds are our choice. Status is as of December 23, 2026, for version 0.0.24.
 
-| Needed for  | Requirement                                                                         | Status                    |
-| ----------- | ----------------------------------------------------------------------------------- | ------------------------- |
-| Manual use  | Runs the real `src`, catches every seeded fault and agrees with plain replay        | Met, with one worker      |
-| Optional CI | The pilot found a fault the property test missed, or covered a case it cannot reach | Not yet tried             |
-| Optional CI | Three releases in a row give the same results with no change to the harness         | Not yet tried             |
-| Optional CI | The unchanged case takes under 60 s                                                 | Barely met: 57 s and 52 s |
-| Required    | No crash in 20 runs with the settings CI uses                                       | Not yet tried             |
-| Required    | No open report of a wrong pass that affects a feature the harness uses              | Not yet reviewed          |
-| Required    | The authors no longer call it a research preview                                    | Not met                   |
-| Required    | Three months in optional CI with no false alarm                                     | Not started               |
+| Needed for  | Requirement                                                                         | Status                         |
+| ----------- | ----------------------------------------------------------------------------------- | ------------------------------ |
+| Manual use  | Runs the real `src`, catches every seeded fault and agrees with plain replay        | Met, with one worker           |
+| Optional CI | The pilot found a fault the property test missed, or covered a case it cannot reach | Not yet tried                  |
+| Optional CI | Three releases in a row give the same results with no change to the harness         | Not yet tried                  |
+| Optional CI | The unchanged case takes under 60 s                                                 | Met: 34 s to 57 s in four runs |
+| Required    | No crash in 20 runs with the settings CI uses                                       | Not yet tried                  |
+| Required    | No open report of a wrong pass that affects a feature the harness uses              | Not yet reviewed               |
+| Required    | The authors no longer call it a research preview                                    | Not met                        |
+| Required    | Three months in optional CI with no false alarm                                     | Not started                    |
 
 Each stage also needs everything above it. **Stop** if the pilot meets neither half of the first CI
 requirement, or if keeping the harness in step costs more than the change it checks.
@@ -117,6 +117,6 @@ requirement, or if keeping the harness in step costs more than the change it che
 node dev_docs/research/2026-12-23-tla-ts-trial/references/run.mjs
 ```
 
-It takes about six minutes and installs a pinned version into a temporary directory. Keep the default
+It takes about four minutes and installs a pinned version into a temporary directory. Keep the default
 of one worker, because four workers crash. For a new operation, copy the harness and the runner, add the operation to
 the actions in both, and seed the mistakes that operation makes possible.

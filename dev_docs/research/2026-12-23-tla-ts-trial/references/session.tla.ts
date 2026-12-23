@@ -62,6 +62,7 @@ let steps = 0;
 let held = ''; // The revision last discovered, or nothing after a failed discovery.
 let knows = false; // Whether a decoded read has taught the ID `first`.
 let reads = 0;
+let readTwin = false;
 let bad = 'none';
 const reader = session();
 
@@ -108,6 +109,7 @@ export const read = (station: Station, trouble: Trouble) => {
     if (now === 'twin' && !known) bad = 'used an ID no decoded read taught';
     knows = true;
     reads += 1;
+    if (now === 'twin') readTwin = true;
   } catch (error) {
     if (!(error instanceof ReadError)) throw error;
     if (trouble === 'none' && current && (known || now !== 'twin')) bad = 'needless refusal';

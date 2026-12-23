@@ -11,7 +11,7 @@ convention: ../verification.md
 [tla-ts](https://github.com/aidenybai/tla-ts) model checks TypeScript without a second model to maintain,
 which was a main objection to the model checkers
 [compared earlier](../research/2026-12-22-read-path-verification/README.md). A
-[trial](../research/2026-12-23-tla-ts-trial/README.md) on `session` caught all six seeded faults. It also
+[trial](../research/2026-12-23-tla-ts-trial/README.md) on `session` caught all nine seeded faults. It also
 found that the tool can pass after checking nothing, and crashes on this code with four workers. Its authors
 call it an early research preview.
 
@@ -45,7 +45,7 @@ Nothing enforces the manual run. The rubric is in [verification](../verification
 
 ## Alternatives
 
-- **Add it to `just check` now:** the trial's unchanged case alone takes 57 s, against 2.7 s for the
+- **Add it to `just check` now:** the trial's unchanged case alone takes 34 s to 57 s, against 2.7 s for the
   property test when it was added, and a pass depends on an early tool.
 - **Ignore it until it matures:** loses the chance to try it on the change that suits it best.
 - **Replay every sequence in plain Node:** needs no tool and is the trial's cross-check. It grows much
