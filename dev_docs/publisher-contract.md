@@ -14,8 +14,12 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 | Each output is a `number` whose `description` is exactly `Unit: <unit>`  | Refused                                                                          |
 | One scope for each output                                                | Refused                                                                          |
 
+- **Reply revision:** Cladogen does not fix where it travels. The host's adapter reads it from the reply and returns it
+  as `revision`, beside `body`.
 - **Labels:** an operation's `summary`, an input's `description` and an output's `title`. Each is compared as a
-  whole, ignoring case and spacing.
+  whole, ignoring case and spacing. On a first read the accepted wording must match only one operation in the document,
+  one input of that type and format in the operation, and one output in that scope and unit. Otherwise the read is
+  refused as ambiguous.
 - **Scope:** `x-scope`, compared exactly, or wording that the caller lists in `contexts`. That wording must be the
   whole operation description or the name of the object that directly holds the output. If they disagree, the output
   has no scope.
@@ -26,13 +30,14 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 
 ## Required if the publisher supplies IDs
 
-An operation, input or output can carry an ID in `x-identity`.
+An operation, input or output can carry an ID in `x-identity`, an object with two strings: `id`, and `version` for its
+meaning version.
 
-| Rule                                                                                     | What Cladogen does                                                                                         |
-| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Give it a meaning version, and change that version when the meaning changes incompatibly | Refuses a version that differs from the one the session knows. It does not check that a version is present |
-| Use it once in each scope                                                                | Refuses to select an element whose ID [appears twice](read-failures.md#rules)                              |
-| Never reuse it for another meaning                                                       | **Cannot detect this.** It can return the wrong measure                                                    |
+| Rule                                                                       | What Cladogen does                                                                                         |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Give it a `version`, and change that when the meaning changes incompatibly | Refuses a version that differs from the one the session knows. It does not check that a version is present |
+| Use it once in each scope                                                  | Refuses to select an element whose ID [appears twice in one scope](read-failures.md#rules)                 |
+| Never reuse it for another meaning                                         | **Cannot detect this.** It can return the wrong measure                                                    |
 
 The last rule rests on the publisher alone. If a known ID moves to another measure under wording the session has not
 seen, it looks the same as a rename. A publisher that cannot promise this should leave IDs out.

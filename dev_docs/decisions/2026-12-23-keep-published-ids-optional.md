@@ -13,13 +13,17 @@ The [independent run](../research/2026-12-22-independent-run/README.md) showed b
 follow a renamed measure. They also add a way to return the wrong one: an ID moved to another measure under unfamiliar
 wording looks the same as a rename. Matching on labels alone does not have that risk, because an unknown label is refused.
 
-The run also found that a new session accepted a contract giving two measures one ID. That is now refused.
+The run also found that a new session accepted a contract giving two measures one ID. That is now refused. Its
+[case authors](../research/2026-12-22-independent-case-freeze/README.md#gaps-the-authors-found) found that the
+documentation did not say whether the first meaning version is trusted, or what happens when a known operation is asked
+for under new wording.
 
 ## Decision
 
-Publishers must supply a revision, unique operation IDs, labels, units and scopes. Measure, input and operation IDs are
-optional. A publisher that supplies them must version them, use each once in a scope and never reuse one for another
-meaning. The first meaning version a session sees is trusted, and one ID serves one caller label for the whole session.
+Publishers must supply a revision, a unique `operationId` for each operation, labels, units and scopes. IDs in
+`x-identity`, on operations, inputs and measures, are optional. A publisher that supplies them must version them, use
+each once in a scope and never reuse one for another meaning. The first meaning version a session sees is trusted, and
+one ID serves one caller label for the whole session.
 
 ## Consequences
 
