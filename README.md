@@ -43,7 +43,8 @@ const { amount } = client.read('A', source, requirement);
 ```
 
 - Use a session per trust boundary. Each provider name identifies one trusted publisher. It must
-  advance the revision on every contract change and honor the expected revision before execution.
+  advance the revision on every contract change and name it in each reply. See
+  [what a publisher must provide](dev_docs/publisher-contract.md).
 - Each selection has its own cache entry, keyed on the full caller context except input values. One
   binding serves every station and interval, and each read validates and sends its own values.
 - Entries grow with each distinct permission list, label, alias, context, scope, unit or output name.

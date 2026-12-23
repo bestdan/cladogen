@@ -1,7 +1,7 @@
 ---
 created: 2026-12-22
 question: 'Is there a complete, agreed set of cases whose authors never saw the runtime?'
-feeds:
+feeds: ../../decisions/2026-12-23-keep-published-ids-optional.md
 ---
 
 # Freezing the independent cases
@@ -103,4 +103,4 @@ the other four as such, though some touch its points on faults, targets and cata
 
 ## Feeds
 
-No design or decision cited this record at the time of writing.
+[Published IDs are optional, and strict when supplied](../../decisions/2026-12-23-keep-published-ids-optional.md).

@@ -6,6 +6,7 @@ maps the reusable code to its sources and describes current regression coverage.
 | Location                                      | Contents                                                                  |
 | --------------------------------------------- | ------------------------------------------------------------------------- |
 | [read failures](read-failures.md)             | Which code each refusal gets, and the rules for changing them             |
+| [publisher contract](publisher-contract.md)   | What a publisher must provide, and what is optional                       |
 | [verification](verification.md)               | The property every cache change must pass, and how to search or replay it |
 | [decisions](decisions/README.md)              | Why a choice was made and what would reopen it                            |
 | [designs](designs/README.md)                  | Proposed changes, deleted once they land                                  |
