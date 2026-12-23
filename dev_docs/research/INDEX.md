@@ -4,6 +4,7 @@
 
 | Date       | Research                                                                                    | Question                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 2026-12-23 | [When to use tla-ts on this library](2026-12-23-tla-ts-trial/)                              | When would model checking with tla-ts earn a place beside the property test, and is it ready?         |
 | 2026-12-22 | [Sharing one binding across input values](2026-12-22-value-free-binding-reuse/)             | What changes in cost and safety when one cached binding serves every input value?                     |
 | 2026-12-22 | [What a session costs while the API stays the same](2026-12-22-unchanged-read-overhead/)    | How much work does a session add to an ordinary read when the API has not changed?                    |
 | 2026-12-22 | [What the initial transfer left out](2026-12-22-transfer-audit.md)                          | Which results and design constraints were missing from the initial transfer?                          |
