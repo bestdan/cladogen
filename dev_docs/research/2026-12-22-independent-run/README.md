@@ -1,7 +1,7 @@
 ---
 created: 2026-12-22
 question: 'Does the frozen runtime do what its documentation promises on changes its authors never saw?'
-feeds:
+feeds: ../../decisions/2026-12-23-keep-published-ids-optional.md
 ---
 
 # Running the independent cases once
@@ -124,4 +124,4 @@ and the [effect of shared bindings](../2026-12-22-value-free-binding-reuse/READM
 
 ## Feeds
 
-No design or decision cited this record at the time of writing.
+[Published IDs are optional, and strict when supplied](../../decisions/2026-12-23-keep-published-ids-optional.md).

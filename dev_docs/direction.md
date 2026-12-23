@@ -30,11 +30,9 @@ that an installed app survives arbitrary upgrades.
 1. **Caller.** Describe the operation, authorized providers, input roles, accepted labels,
    output names, scopes and representations independently of wire paths. A separate installed
    mapping can provide a starting point. A manually supplied mapping faces the same checks.
-2. **Publisher.** Change the revision when the contract changes. Keep the operation, input role
-   and measure identities distinct from their wire names. Within an issuer and element kind,
-   retain identity through editorial changes and signal incompatible meaning changes. Cladogen
-   currently requires equal meaning versions. Repeated occurrences need independent placement
-   evidence. A publisher that silently reuses an ID for a different meaning can defeat these checks.
+2. **Publisher.** Meet the [publisher contract](publisher-contract.md): a revision for every contract change,
+   unambiguous labels, units and scopes, and strict rules for any ID it chooses to publish. A publisher that silently
+   reuses an ID for a different meaning can defeat these checks.
 3. **Resolver.** Distinguish the proposed binding from the evidence that authorizes it.
    `proof.outputs` names the basis for each selection. It does not establish that the underlying
    measurement is accurate. A useful diagnostic should also explain any unresolved ambiguity.
