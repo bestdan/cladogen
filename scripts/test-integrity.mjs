@@ -86,6 +86,9 @@ async function measure(dir, name) {
     '--coverage',
     '--coverageProvider=babel',
     '--collectCoverageFrom=<rootDir>/dist/src/**/*.js',
+    // Jest reports a file that no test loads only if it is under a root.
+    '--roots=<rootDir>/dist/tests',
+    '--roots=<rootDir>/dist/src',
     '--coverageReporters=json',
     '--coverageDirectory=' + coverage,
   );
@@ -124,6 +127,8 @@ function checkResults(tests) {
 }
 
 async function compare(head) {
+  const untracked = git('ls-files', '--others', '--exclude-standard', '--', 'src').trim();
+  if (untracked) throw Error('git add these files first, or the diff misses them:\n' + untracked);
   const commit = git('rev-parse', '--verify', base + '^{commit}').trim();
   const dir = join(temp, 'base');
   mkdirSync(dir);
