@@ -1,0 +1,265 @@
+// Checks that the tests still protect the library, so a change to a test file need not be read to be
+// trusted. dev_docs/verification.md describes the rules.
+//
+//   node scripts/test-integrity.mjs [--base <revision>]
+//
+// Run from the repository root. Without a base it skips the two comparisons. It rebuilds dist, and never
+// edits src or tests. Anything that stops a rule from being checked is a failure.
+import { execFileSync, spawn } from 'node:child_process';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { availableParallelism, tmpdir } from 'node:os';
+import { join, relative, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import ts from 'typescript';
+import { plantedBugs } from './planted-bugs.mjs';
+
+const minChangedCoverage = 90;
+const timeout = 5 * 60_000;
+
+const { values: { base } } = parseArgs({ options: { base: { type: 'string' } } });
+const root = resolve('.');
+const temp = mkdtempSync(join(tmpdir(), 'test-integrity-'));
+const problems = [];
+// The property reads these. A shorter or replayed search must not stand in for the committed one.
+const env = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith('PROPERTY_')),
+);
+
+function git(...args) {
+  return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
+}
+function fail(rule, lines) {
+  if (lines.length) problems.push(rule + ':\n' + lines.map(line => '  - ' + line).join('\n'));
+}
+
+function build(dir) {
+  rmSync(join(dir, 'dist'), { recursive: true, force: true });
+  const tsc = join(root, 'node_modules/typescript/bin/tsc');
+  // The source map lets coverage name lines of src.
+  const args = [tsc, '-p', 'tsconfig.test.json', '--inlineSourceMap'];
+  execFileSync(process.execPath, args, { cwd: dir, env, stdio: ['ignore', 'inherit', 'inherit'] });
+}
+
+async function runTests(dir, name, ...flags) {
+  const output = join(temp, name + '.json');
+  const jest = join(root, 'node_modules/jest/bin/jest.js');
+  const child = spawn(
+    process.execPath,
+    [jest, '--runInBand', '--json', '--outputFile=' + output, ...flags],
+    { cwd: dir, env, stdio: ['ignore', 'ignore', 'pipe'], timeout },
+  );
+  let log = '';
+  child.stderr.on('data', chunk => log += chunk);
+  await new Promise((done, stop) => child.on('close', done).on('error', stop));
+  let suites;
+  try {
+    suites = JSON.parse(readFileSync(output, 'utf8')).testResults;
+  } catch {
+    throw Error(`${name}: the tests gave no result\n${log}`);
+  }
+  const tests = suites.flatMap(suite => suite.assertionResults);
+  const broken = suites.find(s => s.status === 'failed' && !s.assertionResults.length);
+  if (broken) throw Error(`${name}: a test file did not run\n${broken.message}`);
+  if (!tests.length) throw Error(`${name}: no tests ran`);
+  return tests;
+}
+
+// Every statement and branch of src, by position, and whether the tests ran it.
+async function measure(dir, name) {
+  build(dir);
+  const coverage = join(temp, name + '-coverage');
+  const tests = await runTests(
+    dir,
+    name,
+    '--coverage',
+    '--coverageProvider=babel',
+    '--collectCoverageFrom=<rootDir>/dist/src/**/*.js',
+    '--coverageReporters=json',
+    '--coverageDirectory=' + coverage,
+  );
+  const ran = new Map();
+  const report = JSON.parse(readFileSync(join(coverage, 'coverage-final.json'), 'utf8'));
+  for (const { path, s, b, statementMap, branchMap } of Object.values(report)) {
+    const file = relative(dir, path);
+    if (!file.startsWith('src/')) throw Error('coverage is not mapped to src: ' + file);
+    const add = (kind, { start, end }, count) => {
+      const key = `${file}:${start.line}:${start.column} ${kind} to ${end.line}:${end.column}`;
+      ran.set(key, { file, line: start.line, count: (ran.get(key)?.count ?? 0) + count });
+    };
+    for (const [id, count] of Object.entries(s)) add('statement', statementMap[id], count);
+    for (const [id, counts] of Object.entries(b)) {
+      const { type, loc } = branchMap[id];
+      counts.forEach((count, i) => add(`${type} branch ${i + 1}`, loc, count));
+    }
+  }
+  if (!ran.size) throw Error(`${name}: no coverage was recorded`);
+  return { tests, ran };
+}
+
+function checkResults(tests) {
+  const names = keep => tests.filter(keep).map(t => t.fullName);
+  fail('These tests fail', names(t => t.status === 'failed'));
+  fail(
+    'These tests are switched off. Look for skip, only, todo or failing',
+    names(t => !['passed', 'failed'].includes(t.status) || t.failing),
+  );
+  fail(
+    'These tests assert nothing',
+    names(t => t.status === 'passed' && !t.failing && !t.numPassingAsserts),
+  );
+}
+
+async function compare(head) {
+  const commit = git('rev-parse', '--verify', base + '^{commit}').trim();
+  const dir = join(temp, 'base');
+  mkdirSync(dir);
+  const archive = join(temp, 'base.tar');
+  git('archive', '--output=' + archive, commit);
+  execFileSync('tar', ['-xf', archive, '-C', dir]);
+  symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
+  const before = await measure(dir, 'base');
+
+  // Two tests can share a name, so count them.
+  const left = new Map();
+  for (const { fullName, status } of head.tests) {
+    if (status === 'passed') left.set(fullName, (left.get(fullName) ?? 0) + 1);
+  }
+  const missing = [];
+  for (const { fullName, status } of before.tests) {
+    if (status !== 'passed') continue;
+    if (left.get(fullName)) left.set(fullName, left.get(fullName) - 1);
+    else missing.push(fullName);
+  }
+
+  const diff = git(
+    'diff',
+    '--unified=0',
+    '--no-ext-diff',
+    '--no-renames',
+    '--src-prefix=a/',
+    '--dst-prefix=b/',
+    commit,
+    '--',
+    'src',
+  );
+  if (!diff) {
+    fail('These tests passed on the base and are missing or do not pass here', missing);
+    fail(
+      'Tests on the base ran this code and tests here do not',
+      [...before.ran].filter(([key, { count }]) => count && !head.ran.get(key)?.count).map(
+        ([key]) => key,
+      ),
+    );
+    return;
+  }
+
+  // The owner reviews a change to src, and may mean to drop a test with the code it covered.
+  if (missing.length) {
+    console.log('src changed. These tests from the base are missing or do not pass:');
+    for (const name of missing) console.log('  - ' + name);
+  }
+  const changed = new Set();
+  let file;
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('+++ ')) file = line.slice('+++ b/'.length);
+    const hunk = line.match(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/);
+    if (!hunk) continue;
+    for (let i = 0; i < Number(hunk[2] ?? 1); i++) changed.add(`${file}:${Number(hunk[1]) + i}`);
+  }
+  const touched = [...head.ran].filter(([, at]) => changed.has(`${at.file}:${at.line}`));
+  const uncovered = touched.filter(([, { count }]) => !count).map(([key]) => key);
+  const covered = touched.length - uncovered.length;
+  console.log(
+    `src changed. Tests run ${covered} of ${touched.length} changed statements and branches.`,
+  );
+  if (covered * 100 < minChangedCoverage * touched.length) {
+    fail(`Tests run less than ${minChangedCoverage}% of the changed code in src`, uncovered);
+  }
+}
+
+function plant(file, edits) {
+  let source = readFileSync(join(root, 'src', file), 'utf8');
+  for (const [text, replacement] of edits) {
+    if (source.split(text).length !== 2) {
+      throw Error(`expected exactly once in src/${file}: ${text}`);
+    }
+    source = source.replace(text, () => replacement);
+  }
+  const { outputText, diagnostics } = ts.transpileModule(source, {
+    reportDiagnostics: true,
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  });
+  if (diagnostics.length) {
+    throw Error(ts.flattenDiagnosticMessageText(diagnostics[0].messageText, ' '));
+  }
+  return outputText;
+}
+
+async function checkPlantedBugs(expected) {
+  const bugs = plantedBugs.flatMap(({ rule, bugs: list }) =>
+    list.map(([bug, file, ...edits]) => ({ rule, bug, file, edits }))
+  );
+  // The first run plants nothing, to show that a failure in the others comes from the bug.
+  const queue = [{ bug: 'no bug' }, ...bugs].map((entry, i) => ({ ...entry, name: 'copy-' + i }));
+  const total = queue.length;
+  const unnoticed = [];
+  const broken = [];
+  async function check({ rule, bug, file, edits, name }) {
+    const copy = join(temp, name);
+    mkdirSync(copy);
+    // Some tests read files from the repository. Only dist differs between copies.
+    for (const entry of readdirSync(root)) {
+      if (entry !== 'dist' && entry !== 'package.json') {
+        symlinkSync(join(root, entry), join(copy, entry));
+      }
+    }
+    cpSync(join(root, 'package.json'), join(copy, 'package.json'));
+    cpSync(join(root, 'dist'), join(copy, 'dist'), { recursive: true });
+    if (file) writeFileSync(join(copy, 'dist/src', file.replace(/ts$/, 'js')), plant(file, edits));
+    const tests = await runTests(copy, name);
+    rmSync(copy, { recursive: true });
+    if (tests.length !== expected) throw Error(`ran ${tests.length} of ${expected} tests`);
+    const noticed = tests.filter(t => t.status === 'failed').length;
+    if (!rule && noticed) throw Error(`${noticed} tests fail in a copy with no bug`);
+    if (rule && !noticed) unnoticed.push(`${bug} (${rule})`);
+    if (rule) console.log(`${String(noticed).padStart(4)} | ${bug}`);
+  }
+  console.log('Tests that notice each planted bug:');
+  await Promise.all(Array.from({ length: availableParallelism() }, async () => {
+    for (let entry = queue.shift(); entry; entry = queue.shift()) {
+      try {
+        await check(entry);
+      } catch (error) {
+        broken.push(`${entry.bug}: ${error.message}`);
+      }
+    }
+  }));
+  fail('No test notices these planted bugs', unnoticed);
+  fail('These planted bugs could not be checked', broken);
+  console.log(`Planted ${total - 1} bugs.`);
+}
+
+try {
+  const head = await measure(root, 'head');
+  checkResults(head.tests);
+  if (base !== undefined) await compare(head);
+  // A failing suite would seem to notice every bug.
+  if (head.tests.every(t => t.status !== 'failed')) await checkPlantedBugs(head.tests.length);
+} finally {
+  rmSync(temp, { recursive: true, force: true });
+}
+if (problems.length) {
+  console.error('\nTest integrity failed.\n\n' + problems.join('\n\n'));
+  process.exitCode = 1;
+} else {
+  console.log(base === undefined ? 'Passed, with no base to compare.' : 'Passed.');
+}

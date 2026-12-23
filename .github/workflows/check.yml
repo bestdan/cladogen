@@ -10,3 +10,17 @@ jobs:
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
       - run: pnpm install --frozen-lockfile
       - run: just check
+  integrity:
+    # Always runs: the merge policy's lander reads a skipped check as a pass. A push has no base to
+    # compare with, so its lesser result gets another name and cannot stand in for the full check.
+    name: ${{ github.event_name == 'pull_request' && 'test-integrity' || 'planted-bugs' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # A pull request checks out its merge with the base branch, whose first parent is the base.
+          fetch-depth: 2
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/test-integrity.mjs ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
