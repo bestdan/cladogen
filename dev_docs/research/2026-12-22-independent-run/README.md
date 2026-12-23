@@ -67,6 +67,9 @@ the session returns **diffuse irradiance as direct irradiance**. A new session r
 [`repeated-id.mjs`](references/repeated-id.mjs) reproduces both. We wrote it after the run, so it is a diagnosis
 and not independent evidence.
 
+The bug and the [missing target](#a-refusal-that-does-not-name-the-operation) were fixed after this run. The
+results here are from before the fix, so run the script at commit `6b252bb` to see the wrong value.
+
 The same wrong value appears without any repeated ID, if a publisher moves an ID the session knows to another
 measure under a label the session has never seen. The session takes that for a rename.
 [Project direction](../../direction.md) already names this limit.

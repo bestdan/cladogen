@@ -61,6 +61,26 @@ it('checks and runs a complete exposed set covering every mechanism', () => {
   expect(summary).toEqual({ match: keys.expectations.length - 1, disputed: 1 });
 });
 
+// These cases were published after their one independent run, so they only catch regressions now.
+it.each([
+  ['weather', { match: 328, disputed: 33 }],
+  ['infra', { match: 141 }],
+  ['science', { match: 144, disputed: 8 }],
+])('still meets every published %s prediction', (domain, counts) => {
+  const file = (name: string) =>
+    readFileSync(
+      `dev_docs/research/2026-12-22-independent-run/references/${domain}.${name}.json`,
+      'utf8',
+    );
+  const checked = check({ inputs: file('inputs'), keys: file('keys'), second: file('second') });
+  expect(checked.problems).toEqual([]);
+  const { reads, summary } = run(library, checked);
+  expect(reads).toHaveLength(checked.keys.length);
+  expect(reads.filter(r => r.verdict !== 'match' && r.verdict !== 'disputed')).toEqual([]);
+  // A read that newly differs in a field its key leaves open is no failure, but should be noticed.
+  expect(summary).toEqual(counts);
+});
+
 it('gives authors a worked example that runs, and the coverage the checker enforces', () => {
   const rules = readFileSync(kit + packet, 'utf8');
   const blocks = Array.from(rules.matchAll(/^```json\n(.*?)^```$/gms), match => match[1]);

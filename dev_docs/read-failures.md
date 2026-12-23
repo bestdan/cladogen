@@ -40,6 +40,10 @@ The stages are those `session.read` reports. A host that calls `propose` directl
   identity conflict is `invalid_request`. If a known identity appears beside other wording, it is
   `invalid_publication`. Report a repeated identity before ambiguity, because no caller evidence
   can repair it.
+- **Refuse to select an element whose ID appears twice in one scope**, whatever the labels and units.
+  Operations share the document, inputs share their operation, and outputs share their operation and
+  scope. One ID in two scopes is one measure published twice, which is legitimate. A repeat among
+  elements that the read does not select is not reported, because the session never learns that ID.
 - **Leave unexpected exceptions unwrapped.** Wrap only an exception thrown by the provider, or
   by copying a publication that is not JSON. The library does not validate a publication's
   structure, so a malformed one usually surfaces as an unexpected exception.
