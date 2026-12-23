@@ -4,10 +4,12 @@ import { requirement } from '../dev_docs/research/experiments/weather/client/req
 import {
   type FailureCode,
   offline,
+  propose,
   type Publication,
   ReadError,
   type Requirement,
   session,
+  validate,
 } from '../src';
 import { refusal } from './failure';
 import { originalKey, responses } from './keys';
@@ -100,6 +102,15 @@ const refused: [string, FailureCode, (f: Fixture) => void][] = [
     const copy = { ...rain, title: 'Level' };
     observed.properties.levels = { type: 'object', patternProperties: { '^p': copy } };
   }],
+  ['the wanted label on a schema inside a plain value', 'ambiguous_match', f => {
+    const { title } = f.rain;
+    const anyOf = [{ title, 'x-scope': 'Observed' }];
+    f.observed.properties.depth = { type: 'number', title: 'Depth', anyOf };
+  }],
+  ['the wanted ID on a schema inside a plain value', 'invalid_publication', f => {
+    const allOf = [{ 'x-identity': f.rain['x-identity'], 'x-scope': 'Observed' }];
+    f.observed.properties.depth = { type: 'number', title: 'Depth', allOf };
+  }],
   // The caller's own wording gives these their scope, through the name of what holds them.
   ['the wanted label on the items of a list', 'ambiguous_match', f => {
     f.caller.contexts = { Observed: ['hours'] };
@@ -142,6 +153,9 @@ const refused: [string, FailureCode, (f: Fixture) => void][] = [
   ['no parameters', 'no_match', ({ get }) => {
     delete get.parameters;
   }],
+  ['parameters that are null', 'invalid_publication', ({ get }) => {
+    get.parameters = null;
+  }],
   ['a response that is a reference', 'invalid_publication', ({ get }) => {
     get.responses['200'] = { $ref: '#/components/responses/Rain' };
   }],
@@ -167,6 +181,17 @@ it.each(refused)('refuses %s as %s without dispatching', (_, code, change) => {
   expect(f.read).toThrow(refusal(code));
   expect(f.execute).not.toHaveBeenCalled();
 });
+
+it.each([undefined, null, 5, []])(
+  'refuses a document whose info is %j, without a session',
+  info => {
+    const { doc, caller } = fixture();
+    const binding = propose(caller, doc, new Map());
+    doc.info = info;
+    expect(() => propose(caller, doc, new Map())).toThrow(refusal('invalid_publication'));
+    expect(() => validate(caller, doc, new Map(), binding)).toThrow(refusal('invalid_publication'));
+  },
+);
 
 it('follows a known ID after every label is gone', () => {
   const { doc, get, rain, read } = fixture();
@@ -210,5 +235,8 @@ it('answers a document with any one part malformed by the right value or a coded
     }
   });
   expect(new Set(outcomes.filter(outcome => typeof outcome !== 'string'))).toEqual(new Set([13]));
-  expect(outcomes).toContain('invalid_publication');
+  // Any other code would blame the caller or the proposer for the publisher's fault.
+  expect(new Set(outcomes.filter(outcome => typeof outcome === 'string'))).toEqual(
+    new Set(['invalid_publication', 'incompatible_definition', 'no_match', 'stale_binding']),
+  );
 });

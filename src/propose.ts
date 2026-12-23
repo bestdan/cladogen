@@ -1,6 +1,6 @@
 import type { Alias } from './catalog';
 import type { Binding, Publication } from './contract';
-import { openOperation } from './document';
+import { documentInfo, openOperation } from './document';
 import { type FailureTarget, ReadError } from './errors';
 import {
   type Capability,
@@ -12,12 +12,13 @@ import {
 } from './evidence';
 
 export function propose(c: Requirement, doc: Publication, prior: Prior) {
-  if (!c.allowedProviders.includes(doc.info.title)) {
+  if (!c.allowedProviders.includes(documentInfo('propose', doc).title)) {
     throw new ReadError('permission_denied', 'propose', 'unauthorized provider');
   }
   return assemble(c, doc, prior);
 }
 export function assemble(c: Capability, doc: Publication, prior: Prior, facts?: Alias[]): Binding {
+  const { title, version } = documentInfo('propose', doc);
   // This strategy takes the first candidate in publication order. Ambiguity
   // is a validation error even when a strategy supplies a plausible choice.
   // Catalog evidence must already leave one candidate.
@@ -52,8 +53,8 @@ export function assemble(c: Capability, doc: Publication, prior: Prior, facts?: 
     throw new ReadError('invalid_request', 'propose', 'missing selection');
   }
   return {
-    provider: doc.info.title,
-    revision: doc.info.version,
+    provider: title,
+    revision: version,
     operationId: operation.operationId,
     inputs,
     outputs: [selections[0], ...selections.slice(1)],

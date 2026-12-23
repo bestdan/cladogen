@@ -1,6 +1,6 @@
 import type { Alias } from './catalog';
 import type { Binding, Publication } from './contract';
-import { openOperation, operationElements } from './document';
+import { documentInfo, openOperation, operationElements } from './document';
 import { type FailureCode, type FailureTarget, ReadError } from './errors';
 import { operations, outputs, parameters, type Prior, type Requirement } from './evidence';
 
@@ -43,7 +43,7 @@ export function validate(
   b: Binding,
   facts: Alias[] = [],
 ) {
-  const { title, version } = doc.info;
+  const { title, version } = documentInfo('validate', doc);
   if (!c.allowedProviders.includes(title)) refuse('permission_denied', 'unauthorized provider');
   exact(b, ['provider', 'revision', 'operationId', 'inputs', 'outputs'], 'malformed binding');
   if (b.provider !== title || facts.some(f => f.provider !== title)) {

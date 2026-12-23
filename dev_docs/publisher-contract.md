@@ -25,20 +25,20 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   has no scope.
 - **What can be read:** a `get` operation whose inputs are all required string parameters in the path or query, listed
   on the operation itself. Its `200` response is JSON, and the output is reached through objects that list it under
-  `properties`.
+  `properties`. Parameters listed on the path instead of the operation refuse the read.
 
 ## Everything else in the document
 
 A document can hold anything beside what a caller reads, so a host does not have to cut it down first. Cladogen skips
 those parts but still compares the labels and IDs they publish.
 
-| Part                                                                                   | What Cladogen does                                                                                        |
-| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| An operation under another method                                                      | Never selects it. Refuses the read if it shares the wanted label, ID or `operationId`                     |
-| A list, a map, `anyOf` or any other field that is not a plain value                    | Never selects it. Refuses the read if it, or a schema inside it, shares the label or ID in the same scope |
-| An operation, input or field with no label                                             | Matches it to no wording. A known ID still finds it                                                       |
-| A `$ref` in the wanted operation's parameters or response, or around the wanted output | Refuses the read. References are not resolved                                                             |
-| A `$ref` anywhere else                                                                 | Skips it. **It cannot see a shared label or ID behind it**                                                |
+| Part                                                                                                       | What Cladogen does                                                                                        |
+| ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| An operation under another method                                                                          | Never selects it. Refuses the read if it shares the wanted label, ID or `operationId`                     |
+| A list, a map, `anyOf`, any other field that is not a plain value, or a schema nested inside a plain value | Never selects it. Refuses the read if it, or a schema inside it, shares the label or ID in the same scope |
+| An operation, input or field with no label                                                                 | Matches it to no wording. A known ID still finds it                                                       |
+| A `$ref` in the wanted operation's parameters or response, or around the wanted output                     | Refuses the read. References are not resolved                                                             |
+| A `$ref` anywhere else                                                                                     | Skips it. **It cannot see a shared label or ID behind it**                                                |
 
 If nothing matches and one of the parts compared was a `$ref`, the refusal is `invalid_publication`, because the wanted
 part may be behind it. A publisher or host that resolves references first avoids both limits.
@@ -46,7 +46,7 @@ part may be behind it. A publisher or host that resolves references first avoids
 ## Required if the publisher supplies IDs
 
 An operation, input or output can carry an ID in `x-identity`, an object with two strings: `id`, and `version` for its
-meaning version.
+meaning version. An `x-identity` that is not an object counts as no ID.
 
 | Rule                                                                       | What Cladogen does                                                                                         |
 | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |

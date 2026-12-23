@@ -239,8 +239,12 @@ export const plantedBugs = [
         "const methods = ['get'];",
       ]],
       ['schemas inside an unread field are not compared', 'document.ts', [
-        'if (scalar) return own;',
-        'if (scalar || !listsFields) return own;',
+        'const name = path.at(-1);',
+        'if (!scalar && !listsFields) return own; const name = path.at(-1);',
+      ]],
+      ['schemas inside a plain value are not compared', 'document.ts', [
+        'const name = path.at(-1);',
+        'if (scalar) return own; const name = path.at(-1);',
       ]],
       ['a match hidden by a reference is reported as no match', 'evidence.ts', [
         'if (items.some(isReference)) throw unresolved(stage, target);',

@@ -29,6 +29,12 @@ function identity(node: Json) {
   return record(node['x-identity']) as Identity | undefined;
 }
 
+export function documentInfo(stage: FailureStage, doc: Publication): Publication['info'] {
+  const info = record(record(doc)?.info);
+  if (!info) throw new ReadError('invalid_publication', stage, 'invalid publication identity');
+  return info as Publication['info'];
+}
+
 export type OperationElement = Element & {
   route: string;
   operationId?: string;
@@ -89,7 +95,7 @@ export function openOperation(stage: FailureStage, element: OperationElement): O
   const fault = (reason: string) =>
     new ReadError('invalid_publication', stage, reason, { target: { kind: 'operation' } });
   if (operationId === undefined) throw fault('missing operation ID');
-  const listed = body.parameters ?? [];
+  const listed = body.parameters === undefined ? [] : body.parameters;
   if (!Array.isArray(listed)) throw fault('malformed parameters');
   const parameters = listed.map((value): ParameterElement => {
     const p = record(value);
@@ -167,8 +173,6 @@ function walk(
     description: schema.description,
     type,
   }];
-  if (scalar) return own;
-
   const name = path.at(-1);
   const beyond = skipped ?? 'unsupported';
   const map = (key: string) => Object.entries(record(schema[key]) ?? {});
