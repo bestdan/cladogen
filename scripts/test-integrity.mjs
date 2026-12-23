@@ -67,8 +67,11 @@ async function runTests(dir, name, ...flags) {
     throw Error(`${name}: the tests gave no result\n${log}`);
   }
   const tests = suites.flatMap(suite => suite.assertionResults);
-  const broken = suites.find(s => s.status === 'failed' && !s.assertionResults.length);
-  if (broken) throw Error(`${name}: a test file did not run\n${broken.message}`);
+  // A file that cannot load, or whose afterAll throws, fails with no failing test to show for it.
+  const broken = suites.find(s =>
+    s.status === 'failed' && !s.assertionResults.some(t => t.status === 'failed')
+  );
+  if (broken) throw Error(`${name}: a test file failed outside its tests\n${broken.message}`);
   if (!tests.length) throw Error(`${name}: no tests ran`);
   return tests;
 }
@@ -97,8 +100,10 @@ async function measure(dir, name) {
     };
     for (const [id, count] of Object.entries(s)) add('statement', statementMap[id], count);
     for (const [id, counts] of Object.entries(b)) {
-      const { type, loc } = branchMap[id];
-      counts.forEach((count, i) => add(`${type} branch ${i + 1}`, loc, count));
+      const { type, loc, locations } = branchMap[id];
+      // An else that is not written has no place of its own.
+      const at = i => locations[i]?.start?.line ? locations[i] : loc;
+      counts.forEach((count, i) => add(`${type} branch ${i + 1}`, at(i), count));
     }
   }
   if (!ran.size) throw Error(`${name}: no coverage was recorded`);
@@ -208,7 +213,9 @@ async function checkPlantedBugs(expected) {
   const bugs = plantedBugs.flatMap(({ rule, bugs: list }) =>
     list.map(([bug, file, ...edits]) => ({ rule, bug, file, edits }))
   );
-  // The first run plants nothing, to show that a failure in the others comes from the bug.
+  const files = [...new Set(bugs.map(({ file }) => file))];
+  // The first run rebuilds the same files with no bug, to show that a failure in the others comes
+  // from the bug.
   const queue = [{ bug: 'no bug' }, ...bugs].map((entry, i) => ({ ...entry, name: 'copy-' + i }));
   const total = queue.length;
   const unnoticed = [];
@@ -224,7 +231,12 @@ async function checkPlantedBugs(expected) {
     }
     cpSync(join(root, 'package.json'), join(copy, 'package.json'));
     cpSync(join(root, 'dist'), join(copy, 'dist'), { recursive: true });
-    if (file) writeFileSync(join(copy, 'dist/src', file.replace(/ts$/, 'js')), plant(file, edits));
+    for (const source of file ? [file] : files) {
+      writeFileSync(
+        join(copy, 'dist/src', source.replace(/ts$/, 'js')),
+        plant(source, edits ?? []),
+      );
+    }
     const tests = await runTests(copy, name);
     rmSync(copy, { recursive: true });
     if (tests.length !== expected) throw Error(`ran ${tests.length} of ${expected} tests`);

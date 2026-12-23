@@ -128,7 +128,7 @@ the actions in both, and seed the mistakes that operation makes possible.
 
 CI runs `test-integrity` on every pull request. It looks for signs that a change leaves the tests
 protecting less than they did, so that the owner need not read a test change that passes. Run it locally with
-`just test-integrity`. It takes about a minute on 12 cores.
+`just test-integrity`. It takes about a minute on 12 cores, and the CI job about two.
 
 | It fails when                                                                | What to do                                                 |
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -138,8 +138,8 @@ protecting less than they did, so that the owner need not read a test change tha
 | A test fails, is skipped or focused, or asserts nothing                      | Fix the test                                               |
 | `src` changed and tests run under 90% of its changed statements and branches | Test the behaviour, or delete the code if nothing needs it |
 
-When `src` changes, missing tests are listed without failing the check, because the owner reviews that
-pull request.
+When `src` changes, missing tests are listed without failing the check, and the code that the base's tests
+ran is not compared, because the owner reviews that pull request.
 
 Each planted bug in [`scripts/planted-bugs.mjs`](../scripts/planted-bugs.mjs) is a plausible mistake,
 listed under the document whose rule it breaks.
