@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-labelledby="t d">
+<title id="t">Cladogen icon</title>
+<desc id="d">A letter C that is also a shell, with a hermit crab looking out of its opening.</desc>
+<rect width="240" height="240" rx="52" fill="#F4EAD2"/>
+<path d="M148.2 71.0A66 66 0 1 0 148.2 169.0" fill="none" stroke="#2B2A33" stroke-width="40" stroke-linecap="round"/>
+<path d="M96 120A30 30 0 0 1 126 92H150A34 34 0 0 1 150 150H126A30 30 0 0 1 96 120Z" fill="#D9552B"/>
+<g stroke="#D9552B" stroke-width="9" stroke-linecap="round"><path d="M160 104L176 74M176 110L206 86"/></g>
+<circle cx="177" cy="70" r="15" fill="#D9552B"/><circle cx="208" cy="84" r="15" fill="#D9552B"/>
+<circle cx="181" cy="70" r="7" fill="#2B2A33"/><circle cx="212" cy="84" r="7" fill="#2B2A33"/>
+<path d="M168 134L184 146" stroke="#D9552B" stroke-width="12" stroke-linecap="round"/>
+<path d="M198 154L225 142A28 28 0 1 0 225 168Z" fill="#D9552B"/>
+</svg>

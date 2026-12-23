@@ -1,5 +1,7 @@
 # Cladogen
 
+<img src="assets/banner.svg" alt="An evolutionary tree with a different shell at each tip. An orange path leads to the shell where a hermit crab lives." width="720">
+
 Cladogen is an experimental framework for client-side adaptation to API changes.
 Can a client still find the same observation after a field moves or a provider renames it?
 For example, a weather app should keep showing observed rainfall when its location in the
@@ -15,6 +17,29 @@ Only the example depends on React Native and Expo. There is no network client, w
 
 See [project direction](dev_docs/direction.md) for the target behavior, the role of publisher
 metadata and how to tell whether adaptation saves work.
+
+## Why the name?
+
+Cladogen comes from _cladogenesis_, the splitting of one evolutionary lineage into several. The
+root is the Greek _klados_, "branch".
+
+APIs evolve too. Each provider is a lineage, and each revision is a descendant that may have moved or
+renamed its fields. A client built for one ancestor has to adapt, and it faces a biologist's question:
+are these two things related, or do they only look alike?
+
+| In biology                                                        | In Cladogen                                                             |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| **Homology.** A bat's wing and a human hand share an origin.      | Observed rainfall moves to a new path. It is still the same measure.    |
+| **Convergence.** Bird and insect wings do one job, evolved apart. | A forecast has the same field name and unit. It is a different measure. |
+
+Cladogen aims to follow the first and refuse the second. When the evidence cannot tell them apart, it
+refuses the read. It relies on publishers never reusing an ID for another meaning. See
+[what a publisher must provide](dev_docs/publisher-contract.md).
+
+The mascot is a hermit crab. It outgrows one shell and moves into another, and it is still the same
+crab. In the banner, each shell is a shape an API might take, and the crab is the reading you asked
+for. The orange path is the evidence that leads to it. The [icon](assets/icon.svg) is the same crab,
+with a C for its shell.
 
 ## Try it
 
