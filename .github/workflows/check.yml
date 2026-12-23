@@ -1,5 +1,9 @@
 name: Check
-on: [push, pull_request]
+on:
+  # A push to a pull request's branch would report a second `verify`, which is a required check.
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
