@@ -144,9 +144,9 @@ ran is not compared, because the owner reviews that pull request.
 Each planted bug in [`scripts/planted-bugs.mjs`](../scripts/planted-bugs.mjs) is a plausible mistake,
 listed under the document whose rule it breaks.
 
-- **Add one with each new decision record** that a test can confirm. Plant the mistake a later change
-  would most likely make, not one that breaks every test. Run the check before writing the test: a bug
-  that nothing notices is a missing test.
+- **Add one with each new decision record or documented rule** that a test can confirm. Plant the mistake a
+  later change would most likely make, not one that breaks every test. Run the check before writing the
+  test: a bug that nothing notices is a missing test.
 - **Repair one when a change to `src` stops it applying.** The check says which source text it no longer
   finds. Plant the same mistake in the new code. Remove it only if the rule it breaks is gone.
 - **Do not pass the check by editing the list.** It is reserved for the owner, like the check itself.

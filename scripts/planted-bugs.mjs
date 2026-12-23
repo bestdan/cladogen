@@ -18,8 +18,67 @@ const refuseUnexpected = error => `state.rejected.add(lookup);
    throw error;`;
 const permission = `if (!caller.allowedProviders.includes(name)) {
       throw new ReadError('permission_denied', 'request'`;
+const dispatchFailed = "'dispatch failed', { cause }";
 
 export const plantedBugs = [
+  {
+    rule: 'README.md',
+    bugs: [
+      ['a forecast is accepted as an observation', 'evidence.ts', [
+        'named.filter(({ item }) => context(c, get, item) === wanted.scope)',
+        'named',
+      ]],
+      ['a path value is not encoded', 'engine.ts', ['encodeURIComponent(value)', 'value']],
+      ['input values leak into a catalog query', 'catalog.ts', [
+        'inputs: Object.fromEntries(',
+        'inputs: c.inputs, ignored: Object.fromEntries(',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/publisher-contract.md',
+    bugs: [
+      ['a wrong unit is accepted', 'evidence.ts', [
+        " && item.leaf.description === 'Unit: ' + wanted.unit",
+        '',
+      ]],
+      ['a unit that only starts like the wanted one is accepted', 'evidence.ts', [
+        "item.leaf.description === 'Unit: ' + wanted.unit",
+        "item.leaf.description.startsWith('Unit: ' + wanted.unit)",
+      ]],
+      ['a wrong output type is accepted', 'evidence.ts', [
+        'item.leaf.type === wanted.type && ',
+        '',
+      ]],
+      ['an optional parameter is accepted', 'evidence.ts', ['&& p.required\n', '\n']],
+      ['spacing in a label matters', 'evidence.ts', [".replace(/\\s+/g, ' ')", '']],
+      ['contradictory scopes take the first', 'evidence.ts', ['scopes.size === 1', 'scopes.size']],
+      ['any enclosing object names the scope', 'evidence.ts', [
+        '[get.description, path.at(-2)]',
+        '[get.description, ...path.slice(0, -1)]',
+      ]],
+      ['a duplicate operation ID is accepted', 'engine.ts', [
+        'if (Object.values(doc.paths).filter(p => p.get.operationId === b.operationId).length !== 1)',
+        'if (false)',
+      ]],
+      ['facts from another provider are accepted', 'engine.ts', [
+        ' || facts.some(f => f.provider !== title)',
+        '',
+      ]],
+      ['a catalog uses facts from another provider', 'catalog.ts', [
+        'f.provider !== doc.info.title || ',
+        '',
+      ]],
+      ['a catalog uses facts from another revision', 'catalog.ts', [
+        ' || f.revision !== doc.info.version',
+        '',
+      ]],
+      ['a fact with another meaning version is trusted', 'evidence.ts', [
+        ' && f.version === identity.version',
+        '',
+      ]],
+    ],
+  },
   {
     rule: 'dev_docs/verification.md',
     bugs: [
@@ -72,6 +131,91 @@ export const plantedBugs = [
          }
          ${permission}`,
       ]],
+      ['proposal skips the provider permission', 'propose.ts', [
+        'if (!c.allowedProviders.includes(doc.info.title))',
+        'if (false)',
+      ]],
+      ['validation skips the provider permission', 'engine.ts', [
+        'if (!c.allowedProviders.includes(title))',
+        'if (false)',
+      ]],
+      ['an unsupported media type is accepted', 'evidence.ts', [
+        "c.mediaType !== 'application/json' || ",
+        '',
+      ]],
+      ['a repeated output name is accepted', 'engine.ts', [
+        ' || new Set(c.outputs.map(w => w.name)).size !== c.outputs.length',
+        '',
+      ]],
+      ['two inputs may fill one parameter', 'engine.ts', ['if (used.has(p))', 'if (false)']],
+      ['one measurement may answer two outputs', 'engine.ts', [
+        'if (choice.key && measured.has(place))',
+        'if (false)',
+      ]],
+      ['a publication for another provider is accepted', 'session.ts', [
+        'doc?.info?.title !== name || !doc.info.version',
+        '!doc?.info?.version',
+      ]],
+      ['validation accepts a publication without a revision', 'engine.ts', [
+        "if (!version) refuse('invalid_publication', 'missing publication revision');",
+        '',
+      ]],
+      ['conflicting meaning versions in one read are accepted', 'engine.ts', [
+        'if (previous.version !== identity.version)',
+        'if (false)',
+      ]],
+      ['one query name for two inputs is accepted', 'engine.ts', [
+        'if (query.has(p.name))',
+        'if (false)',
+      ]],
+      ['a parameter with no place in the route is dropped', 'engine.ts', [
+        "if (p.in !== 'path' || !path.includes('{' + p.name + '}'))",
+        'if (false)',
+      ]],
+      ['an undeclared route parameter is sent', 'engine.ts', [
+        'if (/[{}]/.test(path))',
+        'if (false)',
+      ]],
+      ['a wrong input type or format is accepted', 'evidence.ts', [
+        'p.schema.type === input.type && p.schema.format === input.format',
+        'true',
+      ]],
+      ['a required input the caller lacks is ignored', 'engine.ts', [
+        'if (used.size !== get.parameters.length)',
+        'if (false)',
+      ]],
+      ['a binding for another provider is accepted', 'engine.ts', ['b.provider !== title || ', '']],
+      ['a binding for another revision is accepted', 'engine.ts', [
+        'b.revision !== version || ',
+        '',
+      ]],
+      ['facts from another revision are accepted', 'engine.ts', [
+        ' || facts.some(f => f.revision !== version)',
+        '',
+      ]],
+      ['a reply value that is not a number is returned', 'engine.ts', [
+        "value !== null && (typeof value !== 'number' || !Number.isFinite(value))",
+        'false',
+      ]],
+      ['null is treated as a failure', 'engine.ts', ['value !== null && (typeof', '(typeof']],
+      ['zero is treated as a failure', 'engine.ts', ['!Number.isFinite(value)', '!value']],
+      ['a conflict the caller caused is blamed on the publisher', 'evidence.ts', [
+        "claimedTwice ? 'invalid_request' : 'invalid_publication'",
+        "'invalid_publication'",
+      ]],
+      ['a failed refresh is not reported as dispatched', 'errors.ts', [
+        " || stage === 'refresh'",
+        '',
+      ]],
+      ["the provider's error text is in the message", 'session.ts', [
+        dispatchFailed,
+        dispatchFailed.replace("'dispatch failed'", 'String(cause)'),
+      ]],
+      ["the provider's error is enumerable", 'errors.ts', [
+        'configurable: true,',
+        'configurable: true, enumerable: true,',
+      ]],
+      ['a catalog hides an unexpected exception', 'catalog.ts', ['throw error;', 'return null;']],
     ],
   },
   {
