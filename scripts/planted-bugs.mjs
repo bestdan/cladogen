@@ -218,12 +218,57 @@ export const plantedBugs = [
         'false',
       ]],
       ['a known ID under another meaning falls back to its label', 'evidence.ts', [
-        'if (inScope(item) && (supported || labels.includes(normalize(label)))) {',
+        'if (inScope(item) && (supported || named)) {',
         'if (false) {',
       ]],
       ['an element without an ID is refused', 'engine.ts', [
         'if (selected.repeated)',
         'if (!selected.identity || selected.repeated)',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-23-compare-what-is-not-read.md',
+    bugs: [
+      ['a part that cannot be read is dropped from a tie', 'evidence.ts', [
+        'return [...eligible, ...found.filter(m => m.item.skipped)];',
+        'return eligible;',
+      ]],
+      ['only GET operations are compared', 'document.ts', [
+        "const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace', 'query'];",
+        "const methods = ['get'];",
+      ]],
+      ['additional operations are not compared', 'document.ts', [
+        '...additional.map(',
+        '...[].map(',
+      ]],
+      ['an identity with no usable ID is learned', 'document.ts', [
+        'text(published?.id) ? published as Identity : undefined',
+        'published as Identity | undefined',
+      ]],
+      ['schemas inside an unread field are not compared', 'document.ts', [
+        'const name = path.at(-1);',
+        'if (!scalar && !listsFields) return [own]; const name = path.at(-1);',
+      ]],
+      ['schemas inside a plain value are not compared', 'document.ts', [
+        'const name = path.at(-1);',
+        'if (scalar) return [own]; const name = path.at(-1);',
+      ]],
+      ['a match hidden by a reference is reported as no match', 'evidence.ts', [
+        'if (items.some(isReference)) throw unresolved(stage, target);',
+        '',
+      ]],
+      ['parameters shared by a whole path are ignored', 'document.ts', [
+        "method === 'get' && !shared",
+        "method === 'get'",
+      ]],
+      ['the ID of an object that lists its fields is not compared', 'document.ts', [
+        'identity: identity(schema),',
+        'identity: container ? undefined : identity(schema),',
+      ]],
+      ['the title of an object that lists its fields is a label', 'document.ts', [
+        'container ? undefined : text(schema.title)',
+        'text(schema.title)',
       ]],
     ],
   },

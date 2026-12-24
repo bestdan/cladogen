@@ -1,0 +1,225 @@
+import type { Binding, Identity, Location, Publication } from './contract';
+import { type FailureStage, type FailureTarget, ReadError } from './errors';
+
+// A published document can hold far more than Cladogen reads, in any shape. This module turns the
+// parts a read compares into elements with checked types, so nothing past it meets the document.
+//
+// It keeps an element that can never be selected, because leaving one out would hide that its label
+// or ID also belongs to the element being read.
+export type Element = {
+  // Absent when the publisher gives no wording. Such an element matches none.
+  label?: string;
+  identity?: Identity;
+  // Why this element cannot be selected. A reference is not followed, so its content is unknown.
+  skipped?: 'reference' | 'unsupported';
+};
+type Json = Record<string, unknown>;
+
+function record(value: unknown): Json | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Json : undefined;
+}
+function text(value: unknown) {
+  return typeof value === 'string' ? value : undefined;
+}
+function isReference(value: unknown) {
+  const node = record(value);
+  return node !== undefined && Object.hasOwn(node, '$ref');
+}
+function identity(node: Json) {
+  const published = record(node['x-identity']);
+  // Without a usable ID of its own, it would share one with every other such element.
+  return text(published?.id) ? published as Identity : undefined;
+}
+
+export function documentInfo(stage: FailureStage, doc: Publication): Publication['info'] {
+  const info = record(record(doc)?.info);
+  if (!text(info?.title) || !text(info?.version)) {
+    throw new ReadError('invalid_publication', stage, 'invalid publication identity');
+  }
+  return info as Publication['info'];
+}
+
+export type OperationElement = Element & {
+  route: string;
+  operationId?: string;
+  body: Json;
+};
+const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace', 'query'];
+
+export function operationElements(stage: FailureStage, doc: Publication): OperationElement[] {
+  const paths = record(doc.paths);
+  if (!paths) {
+    throw new ReadError('invalid_publication', stage, 'missing paths', {
+      target: { kind: 'operation' },
+    });
+  }
+  return Object.entries(paths).flatMap(([route, value]): OperationElement[] => {
+    const item = record(value);
+    if (!item) return [];
+    // Parameters published for every method on the path. No role can select one.
+    const { parameters } = item;
+    const shared = parameters !== undefined && !(Array.isArray(parameters) && !parameters.length);
+    const listed = methods.map(method => ({
+      value: item[method],
+      readable: method === 'get' && !shared,
+    }));
+    const additional = Object.values(record(item.additionalOperations) ?? {});
+    const found = [
+      ...listed,
+      ...additional.map(value => ({ value, readable: false })),
+    ].flatMap(({ value, readable }): OperationElement[] => {
+      const body = record(value);
+      if (!body) return [];
+      return [{
+        route,
+        operationId: text(body.operationId),
+        label: text(body.summary),
+        identity: identity(body),
+        skipped: isReference(item) || isReference(body)
+          ? 'reference'
+          : readable
+          ? undefined
+          : 'unsupported',
+        body,
+      }];
+    });
+    return isReference(item) ? [{ route, skipped: 'reference', body: {} }, ...found] : found;
+  });
+}
+
+export type ParameterElement = Element & Location & {
+  required: boolean;
+  type?: unknown;
+  format?: unknown;
+};
+export type Operation = {
+  route: string;
+  operationId: string;
+  description?: string;
+  parameters: ParameterElement[];
+  responses: unknown;
+};
+
+// Every parameter must be filled in, so a fault in any of them is a fault in the read.
+export function openOperation(stage: FailureStage, element: OperationElement): Operation {
+  const { route, operationId, body } = element;
+  const fault = (reason: string) =>
+    new ReadError('invalid_publication', stage, reason, { target: { kind: 'operation' } });
+  if (operationId === undefined) throw fault('missing operation ID');
+  const listed = body.parameters === undefined ? [] : body.parameters;
+  if (!Array.isArray(listed)) throw fault('malformed parameters');
+  const parameters = listed.map((value): ParameterElement => {
+    const p = record(value);
+    const schema = record(p?.schema);
+    if (isReference(p) || isReference(schema)) throw fault('unresolved parameter reference');
+    const name = text(p?.name);
+    const place = text(p?.in);
+    if (!p || name === undefined || place === undefined) throw fault('malformed parameter');
+    return {
+      name,
+      in: place as Location['in'],
+      label: text(p.description),
+      identity: identity(p),
+      skipped: place === 'path' || place === 'query' ? undefined : 'unsupported',
+      required: p.required === true,
+      type: schema?.type,
+      format: schema?.format,
+    };
+  });
+  return {
+    route,
+    operationId,
+    description: text(body.description),
+    parameters,
+    responses: body.responses,
+  };
+}
+
+export type Field = Element & {
+  // Empty only at the root of a reply, which is never selected.
+  path: Binding['outputs'][0]['path'];
+  // The name of whatever directly holds the field.
+  holder?: string;
+  scope?: unknown;
+  description?: unknown;
+  type?: unknown;
+};
+const scalars: unknown[] = ['string', 'number', 'integer', 'boolean', 'null'];
+// Where a schema can describe more of the reply. The first two lists describe what the value
+// contains, and the last two describe the value itself.
+const contentMaps = ['properties', 'patternProperties'];
+const contents = [
+  'additionalProperties',
+  'unevaluatedProperties',
+  'items',
+  'prefixItems',
+  'unevaluatedItems',
+  'contains',
+];
+const refinementMaps = ['dependentSchemas'];
+const refinements = ['allOf', 'anyOf', 'oneOf', 'if', 'then', 'else'];
+
+function walk(
+  value: unknown,
+  path: string[],
+  holder?: string,
+  inherited?: Element['skipped'],
+): Field[] {
+  const schema = record(value);
+  if (!schema) return [];
+  const { type } = schema;
+  const listsFields = type === 'object' && record(schema.properties) !== undefined;
+  const scalar = scalars.includes(type);
+  const context = isReference(schema) ? 'reference' : inherited;
+  const skipped = context ?? (listsFields || (scalar && path.length) ? undefined : 'unsupported');
+  // An object that lists its fields is only their container, so its own title labels no value.
+  // It can still publish an ID, which must not also belong to a field.
+  const container = listsFields && !isReference(schema);
+  const beyond = skipped ?? 'unsupported';
+  const own: Field = {
+    path: path as Field['path'],
+    holder,
+    label: container ? undefined : text(schema.title),
+    identity: identity(schema),
+    skipped: container ? beyond : skipped,
+    scope: schema['x-scope'],
+    description: schema.description,
+    type,
+  };
+  const name = path.at(-1);
+  const map = (key: string) => Object.entries(record(schema[key]) ?? {});
+  const list = (key: string) => [schema[key]].flat();
+  return [
+    own,
+    ...contentMaps.flatMap(key =>
+      map(key).flatMap(([field, node]) =>
+        walk(node, [...path, field], name, listsFields && key === 'properties' ? skipped : beyond)
+      )
+    ),
+    ...contents.flatMap(list).flatMap(node => walk(node, path, name, beyond)),
+    ...refinementMaps.flatMap(map).flatMap(([, node]) => walk(node, path, holder, beyond)),
+    ...refinements.flatMap(list).flatMap(node => walk(node, path, holder, beyond)),
+  ];
+}
+
+export function replyFields(
+  stage: FailureStage,
+  target: FailureTarget,
+  { responses }: Operation,
+): Field[] {
+  let node = record(responses);
+  for (const key of ['200', 'content', 'application/json', 'schema']) {
+    if (isReference(node)) {
+      throw new ReadError('invalid_publication', stage, 'unresolved response reference', {
+        target,
+      });
+    }
+    node = record(node?.[key]);
+  }
+  if (!node) {
+    throw new ReadError('incompatible_definition', stage, 'unsupported representation', {
+      target,
+    });
+  }
+  return walk(node, []);
+}

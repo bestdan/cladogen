@@ -1,4 +1,5 @@
 import type { Binding, Identity, Publication } from './contract';
+import { documentInfo } from './document';
 import { ReadError } from './errors';
 import type { Capability, Requirement } from './evidence';
 import { normalize } from './evidence';
@@ -41,10 +42,11 @@ export function symbolic(c: Requirement): Capability {
 export function catalog(doc: Publication, definitions: Alias[]): Catalog {
   return query => {
     try {
+      const { title, version } = documentInfo('propose', doc);
       const requested = (label: string, aliases: string[] | undefined, alias: string) =>
         [label, ...aliases ?? []].some(word => normalize(word) === normalize(alias));
       const facts = definitions.filter(f => {
-        if (f.provider !== doc.info.title || f.revision !== doc.info.version) return false;
+        if (f.provider !== title || f.revision !== version) return false;
         if (f.kind === 'operation') {
           return requested(query.operation, query.operationAliases, f.alias);
         }

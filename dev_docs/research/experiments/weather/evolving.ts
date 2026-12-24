@@ -9,7 +9,7 @@ export type Contract = {
   title: 'Precipitation amount' | 'Gauge catch' | 'Reworded';
   ids: 'kept' | 'replaced' | 'none' | 'swapped';
   version: '1' | '2';
-  extra: 'none' | 'forecast' | 'twin' | 'inches' | 'broken';
+  extra: 'none' | 'forecast' | 'twin' | 'inches' | 'clutter';
   release: 1 | 2;
 };
 
@@ -57,7 +57,13 @@ export function evolve(name: Name, contract: Contract): Publication {
       'x-identity': { id: 'inches', version: '1' },
     };
   }
-  // The library does not validate structure, so this surfaces as an unexpected exception.
-  if (extra === 'broken') Reflect.set(observed.properties, 'broken', null);
+  // Parts that Cladogen does not read, in a published shape it does not model. A read that finds its
+  // output must not notice. One that finds none is refused because of the reference.
+  if (extra === 'clutter') {
+    const unlisted = { type: 'object', additionalProperties: { type: 'number' } };
+    const reference = { $ref: '#/components/schemas/Other' };
+    Object.assign(observed.properties, { unlisted, reference, broken: null });
+    Object.assign(doc.paths, { '/clutter': { get: { parameters: [reference] }, post: {} } });
+  }
   return doc;
 }
