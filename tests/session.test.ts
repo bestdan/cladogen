@@ -34,7 +34,8 @@ function fixture() {
 }
 
 it('reads fresh zero and null with one discovery and one proposal', () => {
-  const { doc } = fixture();
+  const { doc, rain } = fixture();
+  rain.type = ['number', 'null'];
   const execute = jest.fn<() => unknown>().mockReturnValueOnce({ observed: { rain: 0 } })
     .mockReturnValueOnce({ observed: { rain: null } });
   const source = offline(() => doc, execute);

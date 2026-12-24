@@ -32,6 +32,8 @@ type Trouble =
   | 'outage'
   | 'refused'
   | 'garbled'
+  | 'empty'
+  | 'fractional'
   | 'crashed';
 type Step =
   | { act: 'publish'; name: Name; contract: number }
@@ -66,6 +68,7 @@ const contract = fc.record({
     'inches',
     'clutter',
   ),
+  form: pick<Contract['form'][]>('plain', 'plain', 'prose', 'integer', 'optional', 'either'),
   release: pick<Contract['release'][]>(1, 2),
 });
 const healthy = contract.map((c): Contract => ({
@@ -95,6 +98,10 @@ const read = fc.record({
     'garbled',
     'garbled',
     'garbled',
+    'empty',
+    'empty',
+    'fractional',
+    'fractional',
     'crashed',
   ),
 });
@@ -145,10 +152,10 @@ function propound(c: Requirement, doc: Publication, history: Prior) {
 }
 
 // Fill a reply with numbers never used before, so a value names the reply and field it came from.
-type Node = { type: string; properties?: Record<string, Node | null> } | null;
+type Node = { type?: unknown; properties?: Record<string, Node | null> } | null;
 type Path = [string, ...string[]];
 let serial = 0;
-function reply(doc: Publication) {
+function reply(doc: Publication, trouble: Trouble) {
   const fields = new Map<unknown, Path>();
   const fill = (node: Node, path: string[]): unknown => {
     if (node?.properties) {
@@ -156,8 +163,9 @@ function reply(doc: Publication) {
         Object.entries(node.properties).map(([key, child]) => [key, fill(child, [...path, key])]),
       );
     }
-    fields.set(++serial, path as Path);
-    return serial;
+    const value = ++serial + (trouble === 'fractional' ? 0.5 : 0);
+    fields.set(value, path as Path);
+    return trouble === 'empty' ? null : value;
   };
   const [{ get }] = Object.values(doc.paths);
   const body = fill(get.responses['200'].content['application/json'].schema, []);
@@ -218,6 +226,10 @@ const states = [
   'refresh failed after drift',
   'discovery failed before dispatch',
   'decode failed',
+  'returned a declared null',
+  'refused an undeclared null',
+  'refused a fraction for an integer',
+  'reused a binding for another published form',
   'permission withdrawn between reads',
   'revoked during a read',
   'mutated during a read',
@@ -256,7 +268,7 @@ function run(
     history: Prior;
     // The evaluator's own record of the IDs that decoded reads returned, and their labels.
     taught: { id: string; title: string }[];
-    reads: { revision: string; shape: number; station: string }[];
+    reads: { revision: string; form: Contract['form']; shape: number; station: string }[];
   };
   const start = (live: Contract): Provider => ({
     live,
@@ -322,7 +334,7 @@ function run(
           const dispatched: (typeof sent)[0] = { request, basis: provider.held };
           sent.push(dispatched);
           if (trouble === 'refused') throw Error('refused');
-          dispatched.reply = reply(evolve(step.name, live));
+          dispatched.reply = reply(evolve(step.name, live), trouble);
           const { revision, body } = dispatched.reply;
           return { revision, body: trouble === 'garbled' ? {} : body };
         },
@@ -412,6 +424,17 @@ function run(
       reach('decode failed');
       continue;
     }
+    // The reply came from this revision, so only its own declaration says what it may hold.
+    if (trouble === 'empty' && live.form !== 'optional' && live.form !== 'either') {
+      refused('invalid_reply');
+      reach('refused an undeclared null');
+      continue;
+    }
+    if (trouble === 'fractional' && live.form === 'integer') {
+      refused('invalid_reply');
+      reach('refused a fraction for an integer');
+      continue;
+    }
 
     // Each value names its field, so equal values mean the session used the fresh proposal's binding.
     if (!('value' in outcome)) throw Error('refused a good reply as ' + outcome.code);
@@ -419,8 +442,15 @@ function run(
     expect(outcome.value).toEqual(checked.decode(body));
     expect(dispatched.request).toMatchObject(request);
     // Exactly one measure may be right. Two known ones must have been refused.
-    const returned = asked.outputs.map(o => fields.get(outcome.value[o.name]));
-    expect(right.map(known => known.map(m => m.path))).toEqual(returned.map(path => [path]));
+    if (trouble === 'empty') {
+      // A null cannot name the field it came from. Still, exactly one measure must be right.
+      expect(outcome.value).toEqual(Object.fromEntries(asked.outputs.map(o => [o.name, null])));
+      expect(right.map(known => known.length)).toEqual(asked.outputs.map(() => 1));
+      reach('returned a declared null');
+    } else {
+      const returned = asked.outputs.map(o => fields.get(outcome.value[o.name]));
+      expect(right.map(known => known.map(m => m.path))).toEqual(returned.map(path => [path]));
+    }
     for (const [{ id }] of right) {
       if (id && accepted.includes(live.title)) taught.push({ id, title: live.title });
     }
@@ -430,6 +460,7 @@ function run(
     if (reused) {
       reach('reused a binding');
       if (last && last.revision !== revision) reach('reused a binding after drift');
+      if (last && last.form !== live.form) reach('reused a binding for another published form');
       if (reads.length && reads.every(r => r.station !== station)) {
         reach('reused a binding for a new input value');
       }
@@ -446,7 +477,7 @@ function run(
     }
     if ('code' in cold) reach('only history allowed the read');
     if (live.extra === 'twin') reach('one known ID settled a tie');
-    reads.push({ revision, shape, station });
+    reads.push({ revision, form: live.form, shape, station });
   }
 }
 
@@ -457,6 +488,7 @@ const plain: Contract = {
   ids: 'kept',
   version: '1',
   extra: 'none',
+  form: 'plain',
   release: 1,
 };
 const reading = (shape: number, station = 'S17'): Step => (

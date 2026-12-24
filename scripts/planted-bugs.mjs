@@ -248,11 +248,11 @@ export const plantedBugs = [
       ]],
       ['schemas inside an unread field are not compared', 'document.ts', [
         'const name = path.at(-1);',
-        'if (!scalar && !listsFields) return [own]; const name = path.at(-1);',
+        'if (!plain && !listsFields) return [own]; const name = path.at(-1);',
       ]],
       ['schemas inside a plain value are not compared', 'document.ts', [
         'const name = path.at(-1);',
-        'if (scalar) return [own]; const name = path.at(-1);',
+        'if (plain) return [own]; const name = path.at(-1);',
       ]],
       ['a match hidden by a reference is reported as no match', 'evidence.ts', [
         'if (items.some(isReference)) throw unresolved(stage, target);',
@@ -269,6 +269,40 @@ export const plantedBugs = [
       ['the title of an object that lists its fields is a label', 'document.ts', [
         'container ? undefined : text(schema.title)',
         'text(schema.title)',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-24-read-ordinary-units-and-types.md',
+    bugs: [
+      ['x-unit is compared without its case', 'document.ts', [
+        '[unit]),',
+        '[String(unit).toLowerCase()]),',
+      ]],
+      ['either of two units that disagree is accepted', 'document.ts', ['units.size < 2', 'true']],
+      ['an output whose units disagree is dropped from a tie', 'document.ts', [
+        'units.size < 2',
+        'true',
+      ], [
+        '    units,\n',
+        '    units: units.size < 2 ? units : new Set(),\n',
+      ]],
+      ['a unit inside an anyOf is ignored', 'document.ts', [', ...declaredUnits(optional)', '']],
+      ['any second schema in an anyOf passes for null', 'document.ts', [
+        "other?.type !== 'null' || Object.keys(other).length !== 1",
+        'false',
+      ]],
+      ['a label, scope or ID inside an anyOf is ignored', 'document.ts', [
+        'named || isReference(number)',
+        'isReference(number)',
+      ]],
+      ['a null that was not declared is returned', 'engine.ts', [
+        'value === null && nullable',
+        'value === null',
+      ]],
+      ['a fraction is returned for an integer', 'engine.ts', [
+        "type === 'integer' ? Number.isInteger(value) : Number.isFinite(value)",
+        'Number.isFinite(value)',
       ]],
     ],
   },

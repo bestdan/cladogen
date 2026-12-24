@@ -283,6 +283,6 @@ export function outputs(
     target,
     scoped,
     'incompatible representation',
-    ({ item }) => item.type === wanted.type && item.description === 'Unit: ' + wanted.unit,
+    ({ item }) => item.type !== undefined && item.units.has(wanted.unit),
   );
 }

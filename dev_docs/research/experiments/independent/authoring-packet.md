@@ -157,7 +157,7 @@ refusals. The case format cannot express either.
     only through that alias no longer allows a read either, since the withdrawal would otherwise do
     nothing. Treat that reading as settled.
 
-Zero and null are valid results, not failures (`read-failures.md`).
+Zero and a declared null are valid results, not failures (`read-failures.md`).
 
 ### Catalogs and installed mappings
 

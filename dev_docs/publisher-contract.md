@@ -11,7 +11,7 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 | Each reply names the revision that produced it                                   | A missing or different revision is refused. A false one can hide a changed value |
 | An `operationId` that no other operation under `paths` uses, whatever its method | Refused                                                                          |
 | Labels in wording the caller accepts, for the first read in each session         | Refused                                                                          |
-| Each output is a `number` whose `description` is exactly `Unit: <unit>`          | Refused                                                                          |
+| Each output is a `number` or an `integer` and states one unit                    | Refused                                                                          |
 | One scope for each output                                                        | Refused                                                                          |
 
 - **Provider and revision:** `info.title` and `info.version` are strings that are not empty. Anything else is refused.
@@ -24,6 +24,15 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 - **Scope:** `x-scope`, compared exactly, or wording that the caller lists in `contexts`. That wording must be the
   whole operation description or the name of the object that directly holds the output. If they disagree, the output
   has no scope.
+- **Unit:** `x-unit`, or a `description` that is only `Unit: <unit>`. Both are compared exactly, so `MM` is not `mm`.
+  An output that has both and disagrees has no unit. A description that does not begin with `Unit:` is prose, and
+  Cladogen ignores it.
+- **Type:** a caller asks for a `number`, and an `integer` output satisfies it. The reply must then hold an integer.
+- **Null:** a reply can hold null only if the output declares it. Otherwise the reply is refused as `invalid_reply`.
+  Declare it as `["number", "null"]` or `["integer", "null"]`, or as an `anyOf` of one `number` or
+  `integer` schema and exactly `{"type": "null"}`. `nullable`, from OpenAPI 3.0, declares nothing.
+- **Unit in an `anyOf`:** beside the `anyOf`, inside its number, or both if they agree. The label, scope and ID go beside
+  it. A number that has its own is not read.
 - **What can be read:** a `get` operation whose inputs are all required string parameters in the path or query, listed
   on the operation itself. Its `200` response is JSON, and the output is reached through objects that list it under
   `properties`. Parameters listed on the path instead of the operation refuse the read. So does any other parameter the read
@@ -38,7 +47,8 @@ operation's own parameters and the schema of its JSON reply.
 | Part                                                                                                                                 | What Cladogen does                                                                                        |
 | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
 | An operation on a path that lists parameters, or under another method, including `query` and `additionalOperations` from OpenAPI 3.2 | Never selects it. Refuses the read if it shares the wanted label, ID or `operationId`                     |
-| A list, a map, `anyOf`, any other field that is not a plain value, or a schema nested inside a plain value                           | Never selects it. Refuses the read if it, or a schema inside it, shares the label or ID in the same scope |
+| A list, a map, any other `anyOf`, any other field that is not a plain value, or a schema nested inside a plain value                 | Never selects it. Refuses the read if it, or a schema inside it, shares the label or ID in the same scope |
+| A number whose units disagree                                                                                                        | Never selects it. Refuses the read if it shares the label or ID in the same scope, whatever the units     |
 | An object that lists its fields                                                                                                      | Never selects it. Refuses the read if it shares the ID in the same scope. Its own `title` labels no value |
 | An operation, input or field with no label                                                                                           | Matches it to no wording. A known ID still finds it                                                       |
 | A `$ref` in the wanted operation's parameters or response, or around the wanted output                                               | Refuses the read. References are not resolved                                                             |

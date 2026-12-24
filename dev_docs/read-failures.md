@@ -27,7 +27,7 @@ condition to its code and gives the rules to follow when changing the read path.
 | Binding or catalog facts for another revision                                                                | `validate`                                     | `stale_binding`           | Rebuild against the current revision                          |
 | Reply without the expected revision, refresh succeeded                                                       | `dispatch`, body never read                    | `stale_reply`             | Withhold data. A separate read may proceed                    |
 | Reply without the expected revision, refresh failed                                                          | `refresh`                                      | The refresh failure's own | Follow that code. The next read must discover again           |
-| Missing field or invalid scalar                                                                              | `decode`                                       | `invalid_reply`           | Withhold the result and investigate the response              |
+| Missing field, invalid scalar, undeclared null, or a fraction for an `integer`                               | `decode`                                       | `invalid_reply`           | Withhold the result and investigate the response              |
 | Provider throws, or its publication is not JSON                                                              | `discover`, `refresh` or `dispatch`            | `provider_failed`         | Host owns transport retry policy                              |
 | Optional catalog has no usable evidence                                                                      | Not a read stage                               | None. Returns null        | Authorize nothing on that basis                               |
 | Unexpected exception                                                                                         | Unknown                                        | None. Same object thrown  | Debug it. Never treat it as a missing match                   |
@@ -74,5 +74,5 @@ The stages are those `session.read` reports. A host that calls `propose` directl
   enumerable. Loggers that follow `cause` still print it.
 - **Let `catalog` return null only for a refusal or when no facts match.** Any other exception
   propagates.
-- **Never retry, and never treat zero or null as a failure.** Hosts own retries, and both are valid
-  results.
+- **Never retry, and never treat zero or a declared null as a failure.** Hosts own retries, and both are
+  valid results. A null that was not declared [is a failure](decisions/2026-12-24-read-ordinary-units-and-types.md).

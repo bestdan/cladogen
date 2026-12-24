@@ -176,7 +176,8 @@ export function validate(
     }
     measured.add(place);
     record(target, choice, w.scope);
-    return { name: w.name, path: choice.item.path, basis: choice.basis };
+    const { type, nullable } = choice.item;
+    return { name: w.name, path: choice.item.path, type, nullable, basis: choice.basis };
   });
   const request: Request = { method: 'GET', path, query: Object.fromEntries(query) };
   return {
@@ -190,7 +191,7 @@ export function validate(
       outputs: Object.fromEntries(selections.map(({ name, basis }) => [name, basis])),
     },
     decode(body: unknown): Record<string, number | null> {
-      return Object.fromEntries(selections.map(({ name, path }) => {
+      return Object.fromEntries(selections.map(({ name, path, type, nullable }) => {
         let value = body;
         for (const k of path) {
           if (
@@ -202,12 +203,13 @@ export function validate(
           }
           value = (value as Record<string, unknown>)[k];
         }
-        if (value !== null && (typeof value !== 'number' || !Number.isFinite(value))) {
+        const fits = type === 'integer' ? Number.isInteger(value) : Number.isFinite(value);
+        if (!fits && !(value === null && nullable)) {
           throw new ReadError('invalid_reply', 'decode', 'invalid scalar', {
             target: { kind: 'output', name },
           });
         }
-        return [name, value];
+        return [name, value as number | null];
       }));
     },
   };

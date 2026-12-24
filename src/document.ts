@@ -1,4 +1,4 @@
-import type { Binding, Identity, Location, Publication } from './contract';
+import type { Binding, Identity, Location, Numeric, Publication } from './contract';
 import { type FailureStage, type FailureTarget, ReadError } from './errors';
 
 // A published document can hold far more than Cladogen reads, in any shape. This module turns the
@@ -141,10 +141,14 @@ export type Field = Element & {
   // The name of whatever directly holds the field.
   holder?: string;
   scope?: unknown;
-  description?: unknown;
-  type?: unknown;
+  // Every unit it states. One that is not text is kept, because it still contradicts another.
+  units: Set<unknown>;
+  // Set only for a number. A reply may hold null only if the publisher declared it.
+  type?: Numeric;
+  nullable?: boolean;
 };
-const scalars: unknown[] = ['string', 'number', 'integer', 'boolean', 'null'];
+const numbers: unknown[] = ['number', 'integer'] satisfies Numeric[];
+const scalars: unknown[] = [...numbers, 'string', 'boolean', 'null'];
 // Where a schema can describe more of the reply. The first two lists describe what the value
 // contains, and the last two describe the value itself.
 const contentMaps = ['properties', 'patternProperties'];
@@ -159,6 +163,35 @@ const contents = [
 const refinementMaps = ['dependentSchemas'];
 const refinements = ['allOf', 'anyOf', 'oneOf', 'if', 'then', 'else'];
 
+// The number in an `anyOf` that offers only a number or null. A label, scope or ID of its own could
+// contradict the ones beside the `anyOf`, so a schema that has any is not this form.
+function numberOrNull(anyOf: unknown) {
+  if (!Array.isArray(anyOf) || anyOf.length !== 2) return undefined;
+  const schemas = anyOf.map(record);
+  const number = schemas.find(schema => numbers.includes(schema?.type));
+  const other = schemas.find(schema => schema !== number);
+  if (!number || other?.type !== 'null' || Object.keys(other).length !== 1) return undefined;
+  const named = text(number.title) !== undefined || number['x-scope'] !== undefined
+    || identity(number) !== undefined;
+  return named || isReference(number) ? undefined : number;
+}
+
+function declaredNumber(type: unknown): Pick<Field, 'type' | 'nullable'> | undefined {
+  const nullable = Array.isArray(type) && type.length === 2 && type.includes('null');
+  const found = nullable ? type.find(name => name !== 'null') : type;
+  return numbers.includes(found) ? { type: found as Numeric, nullable } : undefined;
+}
+
+const unitPrefix = 'Unit: ';
+function declaredUnits(schema: Json | undefined) {
+  const unit = schema?.['x-unit'];
+  const description = text(schema?.description);
+  return [
+    ...(unit === undefined ? [] : [unit]),
+    ...(description?.startsWith(unitPrefix) ? [description.slice(unitPrefix.length)] : []),
+  ];
+}
+
 function walk(
   value: unknown,
   path: string[],
@@ -169,9 +202,13 @@ function walk(
   if (!schema) return [];
   const { type } = schema;
   const listsFields = type === 'object' && record(schema.properties) !== undefined;
-  const scalar = scalars.includes(type);
+  const optional = numberOrNull(schema.anyOf);
+  const number = declaredNumber(type === undefined && optional ? [optional.type, 'null'] : type);
+  const units = new Set([...declaredUnits(schema), ...declaredUnits(optional)]);
+  // A number whose units disagree may be the one the caller wants, so it still counts as a tie.
+  const plain = number ? units.size < 2 : scalars.includes(type);
   const context = isReference(schema) ? 'reference' : inherited;
-  const skipped = context ?? (listsFields || (scalar && path.length) ? undefined : 'unsupported');
+  const skipped = context ?? (listsFields || (plain && path.length) ? undefined : 'unsupported');
   // An object that lists its fields is only their container, so its own title labels no value.
   // It can still publish an ID, which must not also belong to a field.
   const container = listsFields && !isReference(schema);
@@ -183,8 +220,8 @@ function walk(
     identity: identity(schema),
     skipped: container ? beyond : skipped,
     scope: schema['x-scope'],
-    description: schema.description,
-    type,
+    units,
+    ...number,
   };
   const name = path.at(-1);
   const map = (key: string) => Object.entries(record(schema[key]) ?? {});

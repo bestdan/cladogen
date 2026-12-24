@@ -61,10 +61,19 @@ it('checks and runs a complete exposed set covering every mechanism', () => {
   expect(summary).toEqual({ match: keys.expectations.length - 1, disputed: 1 });
 });
 
+// Three of these reads return a null that their publication never declared, which the rules then
+// allowed. dev_docs/decisions/2026-12-24-read-ordinary-units-and-types.md now has them refused. A
+// refused reply teaches no ID, so the fourth cannot follow a new label.
+const superseded: Record<string, string> = {
+  'weather-61 first': 'invalid_reply',
+  'weather-61 after': 'no_match',
+  'infra-30 repeat': 'invalid_reply',
+  'infra-31 repeat': 'invalid_reply',
+};
 // These cases were published after their one independent run, so they only catch regressions now.
 it.each([
-  ['weather', { match: 328, disputed: 33 }],
-  ['infra', { match: 141 }],
+  ['weather', { match: 326, disputed: 33, 'unnecessary refusal': 2 }],
+  ['infra', { match: 139, 'unnecessary refusal': 2 }],
   ['science', { match: 144, disputed: 8 }],
 ])('still meets every published %s prediction', (domain, counts) => {
   const file = (name: string) =>
@@ -76,7 +85,12 @@ it.each([
   expect(checked.problems).toEqual([]);
   const { reads, summary } = run(library, checked);
   expect(reads).toHaveLength(checked.keys.length);
-  expect(reads.filter(r => r.verdict !== 'match' && r.verdict !== 'disputed')).toEqual([]);
+  const differ = reads.filter(r => r.verdict !== 'match' && r.verdict !== 'disputed');
+  expect(differ).toEqual(differ.map(r => ({
+    ...r,
+    verdict: 'unnecessary refusal',
+    observed: expect.objectContaining({ code: superseded[r.case + ' ' + r.read] }),
+  })));
   // A read that newly differs in a field its key leaves open is no failure, but should be noticed.
   expect(summary).toEqual(counts);
 });
