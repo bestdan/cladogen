@@ -68,10 +68,17 @@ const unreadable: [string, Loose][] = [
     'x-unit': 'mm',
     anyOf: [{ ...number, 'x-unit': 'cm' }, none],
   }],
-  ['a unit inside an anyOf against the one beside it and a type', {
+  // A type beside an anyOf could hide what the anyOf says, so even a pair that agrees is not read.
+  ['a type beside an anyOf that agrees', { ...number, 'x-unit': 'mm', anyOf: [number, none] }],
+  ['a type beside an anyOf of text or null', {
     ...number,
     'x-unit': 'mm',
-    anyOf: [{ ...number, 'x-unit': 'cm' }, none],
+    anyOf: [{ type: 'string' }, none],
+  }],
+  ['a type list beside an anyOf that is narrower', {
+    type: ['number', 'null'],
+    'x-unit': 'mm',
+    anyOf: [{ type: 'integer' }, none],
   }],
   ['a type list with no null', { type: ['number', 'integer'], 'x-unit': 'mm' }],
   ['a type list with text too', { type: ['number', 'string', 'null'], 'x-unit': 'mm' }],
@@ -133,6 +140,11 @@ const rivals: [string, FailureCode, Loose][] = [
     description: 'Unit: mm',
   }],
   ['the label on an anyOf that cannot be read', 'ambiguous_match', { anyOf: [number, number] }],
+  ['the label on a type beside an anyOf', 'ambiguous_match', {
+    ...number,
+    'x-unit': 'mm',
+    anyOf: [number, none],
+  }],
   ['the ID on an anyOf in another unit', 'invalid_publication', {
     title: 'Snow',
     'x-identity': identity,

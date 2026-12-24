@@ -25,12 +25,14 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   whole operation description or the name of the object that directly holds the output. If they disagree, the output
   has no scope.
 - **Unit:** `x-unit`, or a `description` that is only `Unit: <unit>`. Both are compared exactly, so `MM` is not `mm`.
-  An output that has both and disagrees has no unit. A description that does not begin with `Unit:` is prose, and
-  Cladogen ignores it.
+  An output that has both and disagrees has no unit. A description that begins with `Unit:` and a space
+  states a unit. All of the text after them is that unit, so `Unit: mm, hourly` disagrees with `mm`. Any other
+  description is prose, and Cladogen ignores it.
 - **Type:** a caller asks for a `number`, and an `integer` output satisfies it. The reply must then hold an integer.
 - **Null:** a reply can hold null only if the output declares it. Otherwise the reply is refused as `invalid_reply`.
   Declare it as `["number", "null"]` or `["integer", "null"]`, or as an `anyOf` of one `number` or
-  `integer` schema and exactly `{"type": "null"}`. `nullable`, from OpenAPI 3.0, declares nothing.
+  `integer` schema and exactly `{"type": "null"}`, with no `type` beside the `anyOf`. `nullable`, from
+  OpenAPI 3.0, declares nothing.
 - **Unit in an `anyOf`:** beside the `anyOf`, inside its number, or both if they agree. The label, scope and ID go beside
   it. A number that has its own is not read.
 - **What can be read:** a `get` operation whose inputs are all required string parameters in the path or query, listed
@@ -48,7 +50,7 @@ operation's own parameters and the schema of its JSON reply.
 | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
 | An operation on a path that lists parameters, or under another method, including `query` and `additionalOperations` from OpenAPI 3.2 | Never selects it. Refuses the read if it shares the wanted label, ID or `operationId`                     |
 | A list, a map, any other `anyOf`, any other field that is not a plain value, or a schema nested inside a plain value                 | Never selects it. Refuses the read if it, or a schema inside it, shares the label or ID in the same scope |
-| A number whose units disagree                                                                                                        | Never selects it. Refuses the read if it shares the label or ID in the same scope, whatever the units     |
+| A number whose units disagree, or that has both a `type` and an `anyOf`                                                              | Never selects it. Refuses the read if it shares the label or ID in the same scope, whatever the units     |
 | An object that lists its fields                                                                                                      | Never selects it. Refuses the read if it shares the ID in the same scope. Its own `title` labels no value |
 | An operation, input or field with no label                                                                                           | Matches it to no wording. A known ID still finds it                                                       |
 | A `$ref` in the wanted operation's parameters or response, or around the wanted output                                               | Refuses the read. References are not resolved                                                             |

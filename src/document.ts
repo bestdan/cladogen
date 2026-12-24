@@ -202,11 +202,14 @@ function walk(
   if (!schema) return [];
   const { type } = schema;
   const listsFields = type === 'object' && record(schema.properties) !== undefined;
-  const optional = numberOrNull(schema.anyOf);
-  const number = declaredNumber(type === undefined && optional ? [optional.type, 'null'] : type);
+  const optional = type === undefined ? numberOrNull(schema.anyOf) : undefined;
+  const number = declaredNumber(optional ? [optional.type, 'null'] : type);
   const units = new Set([...declaredUnits(schema), ...declaredUnits(optional)]);
-  // A number whose units disagree may be the one the caller wants, so it still counts as a tie.
-  const plain = number ? units.size < 2 : scalars.includes(type);
+  // A number whose units disagree, or whose `type` an `anyOf` could contradict, is not read. It may
+  // be the one the caller wants, so it still counts as a tie.
+  const plain = number
+    ? units.size < 2 && (optional !== undefined || schema.anyOf === undefined)
+    : scalars.includes(type);
   const context = isReference(schema) ? 'reference' : inherited;
   const skipped = context ?? (listsFields || (plain && path.length) ? undefined : 'unsupported');
   // An object that lists its fields is only their container, so its own title labels no value.

@@ -24,6 +24,8 @@ Separately, a null in the reply was returned for a plain `number`, although the 
 - **Undeclared null.** It is refused as `invalid_reply`.
 - **The number inside an `anyOf` may state only the unit.** If it has a label, a scope or an ID, the output is not read.
   Those could contradict the ones beside the `anyOf`, and ignoring them could return the wrong measure.
+- **A `type` and an `anyOf` on the same output are not read together**, even if they agree. The `anyOf` could contradict the
+  `type`, and reading only the `type` would hide that.
 - **Units that disagree still count as a tie.** Such an output is
   [compared like any part that cannot be read](2026-12-23-compare-what-is-not-read.md), because it may be the one the
   caller wants.

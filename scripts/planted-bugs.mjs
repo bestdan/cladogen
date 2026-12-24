@@ -287,6 +287,14 @@ export const plantedBugs = [
         '    units,\n',
         '    units: units.size < 2 ? units : new Set(),\n',
       ]],
+      ['a type hides the anyOf beside it', 'document.ts', [
+        '(optional !== undefined || schema.anyOf === undefined)',
+        'true',
+      ]],
+      ['a type beside an anyOf is dropped from a tie', 'document.ts', [
+        "optional ? [optional.type, 'null'] : type",
+        "optional ? [optional.type, 'null'] : schema.anyOf === undefined ? type : undefined",
+      ]],
       ['a unit inside an anyOf is ignored', 'document.ts', [', ...declaredUnits(optional)', '']],
       ['any second schema in an anyOf passes for null', 'document.ts', [
         "other?.type !== 'null' || Object.keys(other).length !== 1",
