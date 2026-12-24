@@ -27,8 +27,13 @@ publish.
   the only match is not a `get`, the read is refused as `incompatible_definition`.
 - An unreadable operation or field with the wanted label is a tie, and any unreadable part with the wanted ID is a
   repeated ID. Both are refused.
-- A parameter the read does not fill refuses it as `incompatible_definition`, whatever its label. Calling that a tie would
-  send the caller to look for narrower wording, and the read would still be refused.
+- An operation whose path lists parameters counts as one that cannot be read, because Cladogen does not combine the two
+  lists. No wording could make that read succeed, so it is not reported as a missing match.
+- An object that lists its fields is compared by ID only. Its title names a group, not a value.
+- Only operations under `paths`, the wanted operation's own parameters and the schema of its reply are compared. A caller
+  cannot request a webhook or a callback, and a schema under `not` says what a value is not.
+- Any other parameter the read does not fill refuses it as `incompatible_definition`, whatever its label. Calling that a
+  tie would send the caller to look for narrower wording, and the read would still be refused.
 - A `$ref` is never followed. One in what is read is refused as `invalid_publication`, and so is a read that finds no match
   when one of the parts compared was a `$ref`. Any other is skipped.
 - A fault in what is read is a refusal with a code. The shape of a publication never causes an unexpected exception.

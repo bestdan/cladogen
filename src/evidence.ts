@@ -170,7 +170,7 @@ export function operations(
     facts,
     item => item.operationId,
   );
-  return readable(stage, target, found, 'operation is not a GET');
+  return readable(stage, target, found, 'operation cannot be read');
 }
 
 // A unique declaration constrains the role even when its wire format is

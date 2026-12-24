@@ -138,7 +138,7 @@ export function validate(
     }
     return [role, choice.basis];
   });
-  if (operation.shared || used.size !== operation.parameters.length) {
+  if (used.size !== operation.parameters.length) {
     refuse('incompatible_definition', 'operation requires another input', { kind: 'operation' });
   }
   if (/[{}]/.test(path)) refuse('invalid_publication', 'undeclared route parameter');

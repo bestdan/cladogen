@@ -248,19 +248,27 @@ export const plantedBugs = [
       ]],
       ['schemas inside an unread field are not compared', 'document.ts', [
         'const name = path.at(-1);',
-        'if (!scalar && !listsFields) return own; const name = path.at(-1);',
+        'if (!scalar && !listsFields) return [own]; const name = path.at(-1);',
       ]],
       ['schemas inside a plain value are not compared', 'document.ts', [
         'const name = path.at(-1);',
-        'if (scalar) return own; const name = path.at(-1);',
+        'if (scalar) return [own]; const name = path.at(-1);',
       ]],
       ['a match hidden by a reference is reported as no match', 'evidence.ts', [
         'if (items.some(isReference)) throw unresolved(stage, target);',
         '',
       ]],
-      ['parameters shared by a whole path are ignored', 'engine.ts', [
-        'operation.shared || used.size',
-        'used.size',
+      ['parameters shared by a whole path are ignored', 'document.ts', [
+        "method === 'get' && !shared",
+        "method === 'get'",
+      ]],
+      ['the ID of an object that lists its fields is not compared', 'document.ts', [
+        'identity: identity(schema),',
+        'identity: container ? undefined : identity(schema),',
+      ]],
+      ['the title of an object that lists its fields is a label', 'document.ts', [
+        'container ? undefined : text(schema.title)',
+        'text(schema.title)',
       ]],
     ],
   },

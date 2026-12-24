@@ -80,6 +80,12 @@ it.each(elsewhere)('reads the output beside %s', (_, change) => {
   expect(f.execute).toHaveBeenCalledWith(expect.objectContaining(originalKey.request));
 });
 
+it('ignores the title of an object that lists its fields', () => {
+  const { observed, rain, read } = fixture();
+  Object.assign(observed, { title: rain.title, 'x-scope': 'Observed' });
+  expect(read()).toEqual({ amount: 13 });
+});
+
 const refused: [string, FailureCode, (f: Fixture) => void][] = [
   // A part that cannot be read can still make the wanted one ambiguous.
   ['the wanted label on another method', 'ambiguous_match', ({ doc, get }) => {
@@ -111,6 +117,22 @@ const refused: [string, FailureCode, (f: Fixture) => void][] = [
   ['the wanted ID under a key pattern', 'invalid_publication', ({ observed, rain }) => {
     const copy = { ...rain, title: 'Level' };
     observed.properties.levels = { type: 'object', patternProperties: { '^p': copy } };
+  }],
+  ['the wanted ID on an object that lists its fields', 'invalid_publication', f => {
+    const properties = { depth: { type: 'number', title: 'Depth' } };
+    const identity = { 'x-identity': f.rain['x-identity'], 'x-scope': 'Observed' };
+    f.observed.properties.depths = { type: 'object', ...identity, properties };
+  }],
+  ['the wanted ID on the object around the output', 'invalid_publication', ({ observed, rain }) => {
+    Object.assign(observed, { 'x-identity': rain['x-identity'], 'x-scope': 'Observed' });
+  }],
+  ['the wanted label on a path that lists parameters', 'ambiguous_match', ({ doc, get }) => {
+    const copy = { operationId: 'copy', summary: get.summary };
+    // First in the document, so the proposer meets it before the one it can read.
+    doc.paths = {
+      '/{zone}': { get: copy, parameters: [{ name: 'zone', in: 'path' }] },
+      ...doc.paths,
+    };
   }],
   ['the wanted label on a schema inside a plain value', 'ambiguous_match', f => {
     const { title } = f.rain;
@@ -147,6 +169,9 @@ const refused: [string, FailureCode, (f: Fixture) => void][] = [
   }],
   ['parameters shared by the whole path', 'incompatible_definition', ({ doc }) => {
     doc.paths[route].parameters = [{ name: 'zone', in: 'query', required: true }];
+  }],
+  ['a wanted parameter listed on the path', 'incompatible_definition', ({ doc, get }) => {
+    doc.paths[route].parameters = [get.parameters.shift()];
   }],
   ['a parameter that is a reference', 'invalid_publication', ({ get }) => {
     get.parameters[0] = { $ref: '#/components/parameters/Station' };

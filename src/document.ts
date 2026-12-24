@@ -43,7 +43,6 @@ export type OperationElement = Element & {
   route: string;
   operationId?: string;
   body: Json;
-  shared?: unknown;
 };
 const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace', 'query'];
 
@@ -57,12 +56,18 @@ export function operationElements(stage: FailureStage, doc: Publication): Operat
   return Object.entries(paths).flatMap(([route, value]): OperationElement[] => {
     const item = record(value);
     if (!item) return [];
-    const listed = methods.map(method => ({ value: item[method], isGet: method === 'get' }));
+    // Parameters published for every method on the path. No role can select one.
+    const { parameters } = item;
+    const shared = parameters !== undefined && !(Array.isArray(parameters) && !parameters.length);
+    const listed = methods.map(method => ({
+      value: item[method],
+      readable: method === 'get' && !shared,
+    }));
     const additional = Object.values(record(item.additionalOperations) ?? {});
     const found = [
       ...listed,
-      ...additional.map(value => ({ value, isGet: false })),
-    ].flatMap(({ value, isGet }): OperationElement[] => {
+      ...additional.map(value => ({ value, readable: false })),
+    ].flatMap(({ value, readable }): OperationElement[] => {
       const body = record(value);
       if (!body) return [];
       return [{
@@ -72,11 +77,10 @@ export function operationElements(stage: FailureStage, doc: Publication): Operat
         identity: identity(body),
         skipped: isReference(item) || isReference(body)
           ? 'reference'
-          : isGet
+          : readable
           ? undefined
           : 'unsupported',
         body,
-        shared: item.parameters,
       }];
     });
     return isReference(item) ? [{ route, skipped: 'reference', body: {} }, ...found] : found;
@@ -93,14 +97,12 @@ export type Operation = {
   operationId: string;
   description?: string;
   parameters: ParameterElement[];
-  // Parameters published for every method on the path. No role can select one.
-  shared: boolean;
   responses: unknown;
 };
 
 // Every parameter must be filled in, so a fault in any of them is a fault in the read.
 export function openOperation(stage: FailureStage, element: OperationElement): Operation {
-  const { route, operationId, body, shared } = element;
+  const { route, operationId, body } = element;
   const fault = (reason: string) =>
     new ReadError('invalid_publication', stage, reason, { target: { kind: 'operation' } });
   if (operationId === undefined) throw fault('missing operation ID');
@@ -129,7 +131,6 @@ export function openOperation(stage: FailureStage, element: OperationElement): O
     operationId,
     description: text(body.description),
     parameters,
-    shared: shared !== undefined && !(Array.isArray(shared) && !shared.length),
     responses: body.responses,
   };
 }
@@ -172,22 +173,24 @@ function walk(
   const context = isReference(schema) ? 'reference' : inherited;
   const skipped = context ?? (listsFields || (scalar && path.length) ? undefined : 'unsupported');
   // An object that lists its fields is only their container, so its own title labels no value.
-  const own: Field[] = listsFields && !isReference(schema) ? [] : [{
+  // It can still publish an ID, which must not also belong to a field.
+  const container = listsFields && !isReference(schema);
+  const beyond = skipped ?? 'unsupported';
+  const own: Field = {
     path: path as Field['path'],
     holder,
-    label: text(schema.title),
+    label: container ? undefined : text(schema.title),
     identity: identity(schema),
-    skipped,
+    skipped: container ? beyond : skipped,
     scope: schema['x-scope'],
     description: schema.description,
     type,
-  }];
+  };
   const name = path.at(-1);
-  const beyond = skipped ?? 'unsupported';
   const map = (key: string) => Object.entries(record(schema[key]) ?? {});
   const list = (key: string) => [schema[key]].flat();
   return [
-    ...own,
+    own,
     ...contentMaps.flatMap(key =>
       map(key).flatMap(([field, node]) =>
         walk(node, [...path, field], name, listsFields && key === 'properties' ? skipped : beyond)
