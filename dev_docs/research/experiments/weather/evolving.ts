@@ -57,7 +57,8 @@ export function evolve(name: Name, contract: Contract): Publication {
       'x-identity': { id: 'inches', version: '1' },
     };
   }
-  // Parts that Cladogen does not read, in a published shape it does not model. No read may notice.
+  // Parts that Cladogen does not read, in a published shape it does not model. A read that finds its
+  // output must not notice. One that finds none is refused because of the reference.
   if (extra === 'clutter') {
     const unlisted = { type: 'object', additionalProperties: { type: 'number' } };
     const reference = { $ref: '#/components/schemas/Other' };

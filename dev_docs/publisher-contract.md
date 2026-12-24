@@ -14,6 +14,7 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 | Each output is a `number` whose `description` is exactly `Unit: <unit>`  | Refused                                                                          |
 | One scope for each output                                                | Refused                                                                          |
 
+- **Provider and revision:** `info.title` and `info.version` are strings that are not empty. Anything else is refused.
 - **Reply revision:** Cladogen does not fix where it travels. The host's adapter reads it from the reply and returns it
   as `revision`, beside `body`.
 - **Labels:** an operation's `summary`, an input's `description` and an output's `title`. Each is compared as a
@@ -25,7 +26,8 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   has no scope.
 - **What can be read:** a `get` operation whose inputs are all required string parameters in the path or query, listed
   on the operation itself. Its `200` response is JSON, and the output is reached through objects that list it under
-  `properties`. Parameters listed on the path instead of the operation refuse the read.
+  `properties`. Parameters listed on the path instead of the operation refuse the read. So does any other parameter the read
+  does not fill, such as one in a header, whatever its label.
 
 ## Everything else in the document
 
@@ -34,7 +36,7 @@ those parts but still compares the labels and IDs they publish.
 
 | Part                                                                                                       | What Cladogen does                                                                                        |
 | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| An operation under another method                                                                          | Never selects it. Refuses the read if it shares the wanted label, ID or `operationId`                     |
+| An operation under another method, including `query` and `additionalOperations` from OpenAPI 3.2           | Never selects it. Refuses the read if it shares the wanted label, ID or `operationId`                     |
 | A list, a map, `anyOf`, any other field that is not a plain value, or a schema nested inside a plain value | Never selects it. Refuses the read if it, or a schema inside it, shares the label or ID in the same scope |
 | An operation, input or field with no label                                                                 | Matches it to no wording. A known ID still finds it                                                       |
 | A `$ref` in the wanted operation's parameters or response, or around the wanted output                     | Refuses the read. References are not resolved                                                             |
@@ -46,7 +48,7 @@ part may be behind it. A publisher or host that resolves references first avoids
 ## Required if the publisher supplies IDs
 
 An operation, input or output can carry an ID in `x-identity`, an object with two strings: `id`, and `version` for its
-meaning version. An `x-identity` that is not an object counts as no ID.
+meaning version. An `x-identity` whose `id` is not a string, or is empty, counts as no ID.
 
 | Rule                                                                       | What Cladogen does                                                                                         |
 | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |

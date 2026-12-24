@@ -235,8 +235,16 @@ export const plantedBugs = [
         'return eligible;',
       ]],
       ['only GET operations are compared', 'document.ts', [
-        "const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];",
+        "const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace', 'query'];",
         "const methods = ['get'];",
+      ]],
+      ['additional operations are not compared', 'document.ts', [
+        '...additional.map(',
+        '...[].map(',
+      ]],
+      ['an identity with no usable ID is learned', 'document.ts', [
+        'text(published?.id) ? published as Identity : undefined',
+        'published as Identity | undefined',
       ]],
       ['schemas inside an unread field are not compared', 'document.ts', [
         'const name = path.at(-1);',

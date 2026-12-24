@@ -49,7 +49,6 @@ export function validate(
   if (b.provider !== title || facts.some(f => f.provider !== title)) {
     refuse('invalid_proposal', 'binding or catalog facts name another provider');
   }
-  if (!version) refuse('invalid_publication', 'missing publication revision');
   if (b.revision !== version || facts.some(f => f.revision !== version)) {
     refuse('stale_binding', 'binding or catalog facts name another revision');
   }

@@ -92,7 +92,7 @@ The synchronous API accepts typed plain JSON in a narrow OpenAPI subset. It supp
 path and query parameters, JSON object paths and finite numbers or null. The rest of a document can
 stay in place: Cladogen [skips it](dev_docs/publisher-contract.md#everything-else-in-the-document).
 Callers supply trusted contracts and adapters. Cladogen does not authenticate publishers or resolve
-references.
+references, so a `$ref` in what it reads refuses the read.
 See the [migration inventory](dev_docs/migration.md) for evidence and limits.
 
 ## When a read fails

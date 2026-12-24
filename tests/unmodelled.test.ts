@@ -91,6 +91,16 @@ const refused: [string, FailureCode, (f: Fixture) => void][] = [
   ['the wanted operation ID on another method', 'invalid_publication', ({ doc, get }) => {
     doc.paths['/archive'] = { patch: { operationId: get.operationId, summary: 'Archive' } };
   }],
+  ['the wanted label on a query operation', 'ambiguous_match', ({ doc, get }) => {
+    doc.paths['/search'] = { query: { operationId: 'search', summary: get.summary } };
+  }],
+  ['the wanted label on an additional operation', 'ambiguous_match', ({ doc, get }) => {
+    const copy = { operationId: 'copy', summary: get.summary };
+    doc.paths['/archive'] = { additionalOperations: { COPY: copy } };
+  }],
+  ['the wanted operation as an additional operation', 'incompatible_definition', f => {
+    f.doc.paths[route] = { additionalOperations: { GET: f.get } };
+  }],
   ['the wanted label on a reference', 'ambiguous_match', ({ observed, rain }) => {
     observed.properties.copy = { ...reference, title: rain.title, 'x-scope': 'Observed' };
   }],
@@ -147,6 +157,10 @@ const refused: [string, FailureCode, (f: Fixture) => void][] = [
   ['a parameter in a header', 'incompatible_definition', ({ get }) => {
     get.parameters[1].in = 'header';
   }],
+  ['the wanted label on a header parameter', 'incompatible_definition', ({ get }) => {
+    const [station] = get.parameters;
+    get.parameters.push({ ...station, 'x-identity': undefined, name: 'trace', in: 'header' });
+  }],
   ['an undescribed parameter', 'incompatible_definition', ({ get }) => {
     get.parameters.push({ name: 'zone', in: 'query', schema: { type: 'string' } });
   }],
@@ -182,16 +196,42 @@ it.each(refused)('refuses %s as %s without dispatching', (_, code, change) => {
   expect(f.execute).not.toHaveBeenCalled();
 });
 
-it.each([undefined, null, 5, []])(
-  'refuses a document whose info is %j, without a session',
-  info => {
-    const { doc, caller } = fixture();
-    const binding = propose(caller, doc, new Map());
-    doc.info = info;
-    expect(() => propose(caller, doc, new Map())).toThrow(refusal('invalid_publication'));
-    expect(() => validate(caller, doc, new Map(), binding)).toThrow(refusal('invalid_publication'));
-  },
-);
+const badInfo = [
+  undefined,
+  null,
+  5,
+  [],
+  ...[undefined, '', 5, {}].flatMap(bad => [
+    { title: bad, version: 'v1' },
+    { title: original.info.title, version: bad },
+  ]),
+];
+it.each(badInfo.map(info => ({ info })))('refuses a document whose info is $info', ({ info }) => {
+  const { doc, caller, read, execute } = fixture();
+  const binding = propose(caller, doc, new Map());
+  doc.info = info;
+  expect(() => propose(caller, doc, new Map())).toThrow(refusal('invalid_publication'));
+  expect(() => validate(caller, doc, new Map(), binding)).toThrow(refusal('invalid_publication'));
+  expect(read).toThrow(refusal('invalid_publication'));
+  expect(execute).not.toHaveBeenCalled();
+});
+
+// Following one of these would return another measure once the label moves on.
+const noId = [{}, { id: 5, version: '1' }, { id: '', version: '1' }, 'rain'];
+it.each(noId.map(identity => ({ identity })))('learns no ID from $identity', ({ identity }) => {
+  for (const relabel of ['operation', 'output']) {
+    const { doc, get, rain, read, execute } = fixture();
+    get['x-identity'] = identity;
+    rain['x-identity'] = identity;
+    expect(read()).toEqual({ amount: 13 });
+    if (relabel === 'operation') get.summary = 'Forecast rain';
+    else rain.title = 'Forecast rain';
+    doc.info.version = 'v2';
+    expect(read).toThrow(refusal('stale_reply'));
+    expect(read).toThrow(refusal('no_match'));
+    expect(execute).toHaveBeenCalledTimes(1);
+  }
+});
 
 it('follows a known ID after every label is gone', () => {
   const { doc, get, rain, read } = fixture();
@@ -206,13 +246,20 @@ it('follows a known ID after every label is gone', () => {
 
 // Puts each malformed value in every place of a document, one at a time.
 const junk = [undefined, null, 5, '', 'text', [], [null], {}, reference];
-function corruptions(node: Loose): ((copy: Loose) => void)[] {
+type Corruption = { place: string[]; change: (copy: Loose) => void };
+function corruptions(node: Loose): Corruption[] {
   if (!node || typeof node !== 'object') return [];
   return Object.keys(node).flatMap(key => [
-    ...junk.map(value => (copy: Loose) => {
-      copy[key] = value;
-    }),
-    ...corruptions(node[key]).map(change => (copy: Loose) => change(copy[key])),
+    ...junk.map(value => ({
+      place: [key],
+      change: (copy: Loose) => {
+        copy[key] = value;
+      },
+    })),
+    ...corruptions(node[key]).map(({ place, change }) => ({
+      place: [key, ...place],
+      change: (copy: Loose) => change(copy[key]),
+    })),
   ]);
 }
 it('answers a document with any one part malformed by the right value or a coded refusal', () => {
@@ -223,20 +270,32 @@ it('answers a document with any one part malformed by the right value or a coded
   execute.mockReturnValue({ ...responses.original, other: 99 });
   content.schema.properties.other = { type: 'number', title: 'Other', description: 'Unit: mm' };
 
+  // The keys that lead to parts the caller did not ask for.
+  const unread = [
+    ...Object.keys(doc.paths).filter(path => path !== route),
+    'put',
+    'additionalProperties',
+    ...['note', 'snow', 'levels', 'tags', 'either', 'list', 'other'],
+  ];
   const changes = corruptions(doc);
-  const outcomes = changes.map(change => {
+  const results = changes.map(({ place, change }) => {
     const copy = structuredClone(doc);
     change(copy);
     try {
-      return session().read('A', offline(() => copy, execute), requirement).amount;
+      const { amount } = session().read('A', offline(() => copy, execute), requirement);
+      return { place, outcome: amount };
     } catch (error) {
-      if (error instanceof ReadError) return error.code;
+      if (error instanceof ReadError) return { place, outcome: error.code };
       throw error;
     }
   });
+  const beside = results.filter(({ place }) => place.some(key => unread.includes(key)));
+  expect(beside.length).toBeGreaterThan(0);
+  expect(beside.filter(({ outcome }) => outcome !== 13)).toEqual([]);
+  const outcomes = results.map(({ outcome }) => outcome);
   expect(new Set(outcomes.filter(outcome => typeof outcome !== 'string'))).toEqual(new Set([13]));
   // Any other code would blame the caller or the proposer for the publisher's fault.
   expect(new Set(outcomes.filter(outcome => typeof outcome === 'string'))).toEqual(
-    new Set(['invalid_publication', 'incompatible_definition', 'no_match', 'stale_binding']),
+    new Set(['invalid_publication', 'incompatible_definition', 'no_match']),
   );
 });

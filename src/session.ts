@@ -1,4 +1,5 @@
 import type { Binding, Publication } from './contract';
+import { documentInfo } from './document';
 import { validate } from './engine';
 import { ReadError } from './errors';
 import type { Prior, Requirement } from './evidence';
@@ -92,7 +93,7 @@ export function session(proposer = propose) {
     }
     counts.discoveries++;
     counts.discoveryBytes += utf8Length(JSON.stringify(doc));
-    if (doc?.info?.title !== name || !doc.info.version) {
+    if (documentInfo(stage, doc).title !== name) {
       throw new ReadError('invalid_publication', stage, 'invalid publication identity');
     }
     return doc;

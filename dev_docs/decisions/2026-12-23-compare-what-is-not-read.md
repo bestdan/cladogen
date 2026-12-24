@@ -23,9 +23,12 @@ Cladogen reads a document only through `src/document.ts`, which turns each part 
 keeps the parts it cannot read, marks them so that none is selected, and compares the labels, IDs and operation IDs they
 publish.
 
-- Operations are compared across every HTTP method. If the only match is not a `get`, the read is refused as
-  `incompatible_definition`.
-- An unreadable part with the wanted label is a tie, and one with the wanted ID is a repeated ID. Both are refused.
+- Operations are compared across every HTTP method, including `query` and `additionalOperations` from OpenAPI 3.2. If
+  the only match is not a `get`, the read is refused as `incompatible_definition`.
+- An unreadable operation or field with the wanted label is a tie, and any unreadable part with the wanted ID is a
+  repeated ID. Both are refused.
+- A parameter the read does not fill refuses it as `incompatible_definition`, whatever its label. Calling that a tie would
+  send the caller to look for narrower wording, and the read would still be refused.
 - A `$ref` is never followed. One in what is read is refused as `invalid_publication`, and so is a read that finds no match
   when one of the parts compared was a `$ref`. Any other is skipped.
 - A fault in what is read is a refusal with a code. The shape of a publication never causes an unexpected exception.
@@ -48,7 +51,7 @@ publish.
 ## Confirmation
 
 `tests/unmodelled.test.ts` covers each kind of part, and replaces every place in a document that uses them with nine kinds of
-malformed value. `tests/reuse.test.ts` adds unread parts to its random publications and expects the same answers.
+malformed value. `tests/reuse.test.ts` adds unread parts to its random publications and expects the same values.
 
 ## Alternatives
 

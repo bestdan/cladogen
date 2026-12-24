@@ -26,12 +26,16 @@ function isReference(value: unknown) {
   return node !== undefined && Object.hasOwn(node, '$ref');
 }
 function identity(node: Json) {
-  return record(node['x-identity']) as Identity | undefined;
+  const published = record(node['x-identity']);
+  // Without a usable ID of its own, it would share one with every other such element.
+  return text(published?.id) ? published as Identity : undefined;
 }
 
 export function documentInfo(stage: FailureStage, doc: Publication): Publication['info'] {
   const info = record(record(doc)?.info);
-  if (!info) throw new ReadError('invalid_publication', stage, 'invalid publication identity');
+  if (!text(info?.title) || !text(info?.version)) {
+    throw new ReadError('invalid_publication', stage, 'invalid publication identity');
+  }
   return info as Publication['info'];
 }
 
@@ -41,7 +45,7 @@ export type OperationElement = Element & {
   body: Json;
   shared?: unknown;
 };
-const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
+const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace', 'query'];
 
 export function operationElements(stage: FailureStage, doc: Publication): OperationElement[] {
   const paths = record(doc.paths);
@@ -53,8 +57,13 @@ export function operationElements(stage: FailureStage, doc: Publication): Operat
   return Object.entries(paths).flatMap(([route, value]): OperationElement[] => {
     const item = record(value);
     if (!item) return [];
-    const found = methods.flatMap((method): OperationElement[] => {
-      const body = record(item[method]);
+    const listed = methods.map(method => ({ value: item[method], isGet: method === 'get' }));
+    const additional = Object.values(record(item.additionalOperations) ?? {});
+    const found = [
+      ...listed,
+      ...additional.map(value => ({ value, isGet: false })),
+    ].flatMap(({ value, isGet }): OperationElement[] => {
+      const body = record(value);
       if (!body) return [];
       return [{
         route,
@@ -63,7 +72,7 @@ export function operationElements(stage: FailureStage, doc: Publication): Operat
         identity: identity(body),
         skipped: isReference(item) || isReference(body)
           ? 'reference'
-          : method === 'get'
+          : isGet
           ? undefined
           : 'unsupported',
         body,
