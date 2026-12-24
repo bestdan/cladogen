@@ -111,6 +111,10 @@ const unreadable: [string, Loose][] = [
     'x-unit': 'mm',
     anyOf: [{ ...number, 'x-identity': { id: 'snow', version: '1' } }, none],
   }],
+  ['an anyOf whose number has its own anyOf', {
+    'x-unit': 'mm',
+    anyOf: [{ ...number, anyOf: [{ type: 'string' }, none] }, none],
+  }],
   ['a oneOf', { 'x-unit': 'mm', oneOf: [number, none] }],
 ];
 it.each(unreadable)('refuses %s without dispatching', (_, form) => {
@@ -138,6 +142,11 @@ const rivals: [string, FailureCode, Loose][] = [
     ...number,
     'x-unit': 'in',
     description: 'Unit: mm',
+  }],
+  ['the label on units that disagree, neither the wanted one', 'ambiguous_match', {
+    ...number,
+    'x-unit': 'in',
+    description: 'Unit: cm',
   }],
   ['the label on an anyOf that cannot be read', 'ambiguous_match', { anyOf: [number, number] }],
   ['the label on a type beside an anyOf', 'ambiguous_match', {

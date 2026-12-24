@@ -171,6 +171,8 @@ function numberOrNull(anyOf: unknown) {
   const number = schemas.find(schema => numbers.includes(schema?.type));
   const other = schemas.find(schema => schema !== number);
   if (!number || other?.type !== 'null' || Object.keys(other).length !== 1) return undefined;
+  // Like one beside a `type`, it could contradict the type.
+  if (number.anyOf !== undefined) return undefined;
   const named = text(number.title) !== undefined || number['x-scope'] !== undefined
     || identity(number) !== undefined;
   return named || isReference(number) ? undefined : number;

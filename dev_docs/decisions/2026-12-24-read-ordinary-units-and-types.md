@@ -22,10 +22,11 @@ Separately, a null in the reply was returned for a plain `number`, although the 
 - **Declared null.** It is returned as null. A publisher declares it with a two-item type list, or with an `anyOf` of one
   numeric schema and exactly `{"type": "null"}`. Any other `anyOf` is still refused.
 - **Undeclared null.** It is refused as `invalid_reply`.
-- **The number inside an `anyOf` may state only the unit.** If it has a label, a scope or an ID, the output is not read.
-  Those could contradict the ones beside the `anyOf`, and ignoring them could return the wrong measure.
-- **A `type` and an `anyOf` on the same output are not read together**, even if they agree. The `anyOf` could contradict the
-  `type`, and reading only the `type` would hide that.
+- **The number inside an `anyOf` may not have its own label, scope or ID.** Those could contradict the ones beside the
+  `anyOf`, and ignoring them could return the wrong measure. Other keywords, such as `minimum`, are not checked, as on any
+  other number.
+- **An output that has both a `type` and an `anyOf` is not read**, even if they agree. The `anyOf` could contradict the
+  `type`, and reading only the `type` would hide that. The same holds for the number inside an `anyOf`.
 - **Units that disagree still count as a tie.** Such an output is
   [compared like any part that cannot be read](2026-12-23-compare-what-is-not-read.md), because it may be the one the
   caller wants.
@@ -39,6 +40,7 @@ Input labels are unchanged.
 - Bad, because a host that relied on an undeclared null must have its publisher declare it. The refused reply also teaches
   no ID, so the session cannot follow that output to a new label. Four reads in the
   [independent set](../research/2026-12-22-independent-run/README.md) change for these reasons.
+- Bad, because an output with both a `type` and an `anyOf` could be read before. Its publisher must now drop one of them.
 - Two outputs that share a label and scope, one a `number` and one an `integer` in the same unit, are now a tie. Before,
   only the `number` could be read.
 - An output that may be null is now compared like any other number. If it states another unit, or none, it no longer

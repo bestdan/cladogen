@@ -300,6 +300,10 @@ export const plantedBugs = [
         "other?.type !== 'null' || Object.keys(other).length !== 1",
         'false',
       ]],
+      ['an anyOf inside an anyOf is ignored', 'document.ts', [
+        'number.anyOf !== undefined',
+        'false',
+      ]],
       ['a label, scope or ID inside an anyOf is ignored', 'document.ts', [
         'named || isReference(number)',
         'isReference(number)',
