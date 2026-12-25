@@ -1,9 +1,9 @@
 import { amount, input, publish } from './builders';
 
-function revisedA(revision: string, scope: string, version: string) {
+function revisedA(contractVersion: string, scope: string, version: string) {
   return publish(
     'A',
-    revision,
+    contractVersion,
     '/hourly',
     'getHourly',
     'Hourly precipitation',
@@ -26,8 +26,8 @@ function revisedA(revision: string, scope: string, version: string) {
 export const revised = revisedA('v2', 'Observed', '1');
 export const incompatible = revisedA('v3', 'Forecast', '2');
 
-function serviceB(revision: string, scope: string, label: string, id: string) {
-  return publish('B', revision, '/totals/{sensor}', 'readTotals', 'Hourly precipitation', {
+function serviceB(contractVersion: string, scope: string, label: string, id: string) {
+  return publish('B', contractVersion, '/totals/{sensor}', 'readTotals', 'Hourly precipitation', {
     id: 'b01',
     version: '1',
   }, [

@@ -3,7 +3,7 @@ type Output = { name: string; scope: string | null; path: [string, ...string[]] 
 
 export type Binding = {
   provider: string;
-  revision: string;
+  contractVersion: string;
   operationId: string;
   inputs: Record<string, Location>;
   outputs: [Output, ...Output[]];

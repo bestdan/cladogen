@@ -2,7 +2,7 @@ import type { Identity, ObjectSchema, Parameter, Publication } from '../../../..
 // Publisher shorthand. Each call produces a complete OpenAPI document.
 export function publish(
   provider: string,
-  revision: string,
+  contractVersion: string,
   route: `/${string}`,
   operationId: string,
   summary: string,
@@ -12,7 +12,7 @@ export function publish(
 ): Publication {
   return {
     openapi: '3.1.0',
-    info: { title: provider, version: revision },
+    info: { title: provider, version: contractVersion },
     paths: {
       [route]: {
         get: {

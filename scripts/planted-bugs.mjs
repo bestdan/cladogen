@@ -41,9 +41,9 @@ export const plantedBugs = [
         checkBeforeDispatch,
         checkBeforeDispatch.replace('(caller,', '(c,'),
       ]],
-      ['any reply that names a revision is accepted', 'session.ts', [
-        'reply?.revision !== doc.info.version',
-        '!reply?.revision',
+      ['any reply that names a contract version is accepted', 'session.ts', [
+        'reply?.contractVersion !== doc.info.version',
+        '!reply?.contractVersion',
       ]],
       [
         'history is updated before the reply decodes',
@@ -351,15 +351,15 @@ export const plantedBugs = [
         "const { version } = documentInfo('validate', doc);\n    if ((reply?.contractVersion ?? version) !== version) {",
       ]],
       ['a held reply is matched before its contract version is compared', 'session.ts', [
-        'if (reply?.contractVersion !==',
-        'selectOutputs(wanted, doc, stateOf(name).prior);\n    if (reply?.contractVersion !==',
+        'if (reply?.contractVersion !== documentInfo(',
+        'selectOutputs(wanted, doc, stateOf(name).prior);\n    if (reply?.contractVersion !== documentInfo(',
       ]],
       [
         'another provider’s document is refused before the contract version is compared',
         'session.ts',
         [
-          'if (reply?.contractVersion !==',
-          'requireProvider(name, doc);\n    if (reply?.contractVersion !==',
+          'if (reply?.contractVersion !== documentInfo(',
+          'requireProvider(name, doc);\n    if (reply?.contractVersion !== documentInfo(',
         ],
       ],
       ['a held reply teaches nothing', 'session.ts', [

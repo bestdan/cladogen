@@ -114,7 +114,7 @@ function candidates<T extends Element>(
     return [{
       item,
       // Compare every element, whatever its label. Learning an ID that two of them
-      // share would let a later revision return the other one.
+      // share would let a later contract version return the other one.
       repeated: identity !== undefined
         && items.some(other =>
           other !== item && inScope(other) && other.identity?.id === identity.id

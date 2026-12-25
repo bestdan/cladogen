@@ -7,7 +7,7 @@ import { interpretiveKey, responses } from './keys';
 
 const gauge: Alias = {
   provider: 'B',
-  revision: 'r2',
+  contractVersion: 'r2',
   operationId: 'readTotals',
   kind: 'output',
   scope: 'Observed',
@@ -42,7 +42,7 @@ it('projects a symbolic query and validates the returned evidence independently'
 
 it.each(
   [
-    [{ revision: 'r1' }, 'stale_binding'],
+    [{ contractVersion: 'r1' }, 'stale_binding'],
     [{ provider: 'A' }, 'invalid_proposal'],
     [{ operationId: 'other' }, 'no_match'],
     [{ version: '2' }, 'no_match'],
@@ -78,7 +78,7 @@ it('resolves renamed operations and inputs only with matching catalog facts', ()
   const get = doc.paths['/totals/{sensor}'].get;
   get.summary = 'Water data';
   get.parameters[0].description = 'Instrument';
-  const shared = { provider: 'B', revision: 'r2', operationId: 'readTotals', version: '1' };
+  const shared = { provider: 'B', contractVersion: 'r2', operationId: 'readTotals', version: '1' };
   const facts: Alias[] = [
     gauge,
     { ...shared, kind: 'operation', id: 'b01', alias: 'Hourly precipitation' },

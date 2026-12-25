@@ -211,7 +211,7 @@ function reply(doc: Publication, trouble: Trouble | HeldTrouble) {
   };
   const [{ get }] = Object.values(doc.paths);
   const body = fill(get.responses['200'].content['application/json'].schema, []);
-  return { revision: doc.info.version, body, fields };
+  return { contractVersion: doc.info.version, body, fields };
 }
 
 // Whether the reply holds a kind of value that its contract does not declare.
@@ -290,7 +290,7 @@ const states = [
   'read again with another input value',
   'reused a binding',
   'reused a binding after drift',
-  'returned to an earlier revision',
+  'returned to an earlier contract version',
   'read a moved contract',
   'read one provider after learning another',
   'only history allowed the read',
@@ -355,7 +355,7 @@ function run(
     taught: Taught;
     // The keys of the evidence that an ordinary read has confirmed.
     own: Set<string>;
-    reads: { revision: string; form: Contract['form']; shape: number; station: string }[];
+    reads: { contractVersion: string; form: Contract['form']; shape: number; station: string }[];
   };
   const start = (live: Contract): Provider => ({
     live,
@@ -390,7 +390,7 @@ function run(
     if (step.act === 'held') {
       const { history, taught, live } = provider;
       const doc = evolve(step.name, live);
-      const { revision, body, fields } = reply(doc, step.trouble);
+      const { contractVersion, body, fields } = reply(doc, step.trouble);
       const asked = { ...ask(shapes[step.shape], 'S17'), inputs: {} };
       // The host still calls the operation it was written for, which may be gone.
       const intended = evolve(step.name, { ...live, notice: 'none' });
@@ -401,7 +401,7 @@ function run(
           doc,
           { operationId, outputs: asked.outputs },
           {
-            contractVersion: step.trouble === 'drifted' ? 'another' : revision,
+            contractVersion: step.trouble === 'drifted' ? 'another' : contractVersion,
             body: step.trouble === 'garbled' ? {} : body,
           },
         )
@@ -482,14 +482,14 @@ function run(
           if (trouble === 'outage') throw Error('outage');
           return provider.held = evolve(step.name, live);
         },
-        // Unlike `offline`, this provider answers with data even when its revision has moved on.
+        // Unlike `offline`, this provider answers with data even when its contract version has moved on.
         dispatch(request) {
           const dispatched: (typeof sent)[0] = { request, basis: provider.held };
           sent.push(dispatched);
           if (trouble === 'refused') throw Error('refused');
           dispatched.reply = reply(evolve(step.name, live), trouble);
-          const { revision, body } = dispatched.reply;
-          return { revision, body: trouble === 'garbled' ? {} : body };
+          const { contractVersion, body } = dispatched.reply;
+          return { contractVersion, body: trouble === 'garbled' ? {} : body };
         },
       }, caller)
     );
@@ -558,18 +558,18 @@ function run(
       continue;
     }
 
-    const revision = basis.info.version;
+    const contractVersion = basis.info.version;
     expect(dispatched.request).toEqual({
       ...fresh.value.request,
       provider: step.name,
-      expectedRevision: revision,
+      expectedContractVersion: contractVersion,
     });
     if (!dispatched.reply) {
       refused('provider_failed');
       continue;
     }
     const { body, fields } = dispatched.reply;
-    if (dispatched.reply.revision !== revision) {
+    if (dispatched.reply.contractVersion !== contractVersion) {
       refused(trouble === 'outage' ? 'provider_failed' : 'stale_reply');
       reach(trouble === 'outage' ? 'refresh failed after drift' : 'drift withheld a reply');
       continue;
@@ -579,7 +579,7 @@ function run(
       reach('decode failed');
       continue;
     }
-    // The reply came from this revision, so only its own declaration says what it may hold.
+    // The reply came from this contract version, so only its own declaration says what it may hold.
     if (undeclared(trouble, live)) {
       refused('invalid_reply');
       reach(
@@ -612,17 +612,24 @@ function run(
     const last = reads.at(-1);
     if (reused) {
       reach('reused a binding');
-      if (last && last.revision !== revision) reach('reused a binding after drift');
+      if (last && last.contractVersion !== contractVersion) reach('reused a binding after drift');
       if (last && last.form !== live.form) reach('reused a binding for another published form');
       if (reads.length && reads.every(r => r.station !== station)) {
         reach('reused a binding for a new input value');
       }
     }
-    if (reads.some(r => r.revision === revision && r.shape === shape && r.station !== station)) {
+    if (
+      reads.some(r =>
+        r.contractVersion === contractVersion && r.shape === shape && r.station !== station
+      )
+    ) {
       reach('read again with another input value');
     }
-    if (last && last.revision !== revision && reads.some(r => r.revision === revision)) {
-      reach('returned to an earlier revision');
+    if (
+      last && last.contractVersion !== contractVersion
+      && reads.some(r => r.contractVersion === contractVersion)
+    ) {
+      reach('returned to an earlier contract version');
     }
     if (live.moved) reach('read a moved contract');
     if (live.notice !== 'none') reach('read beside a notice for something else');
@@ -635,7 +642,7 @@ function run(
     for (const key of checked.identities.keys()) provider.own.add(key);
     if (live.extra === 'twin') reach('one known ID settled a tie');
     if (asked.outputs.some(o => o.scope === null)) reach('read an output that declares no scope');
-    reads.push({ revision, form: live.form, shape, station });
+    reads.push({ contractVersion, form: live.form, shape, station });
   }
 }
 
@@ -663,7 +670,7 @@ function world(first: Contract, second: Contract, kinds: Kind[], steps: Step[]):
   }];
 }
 const examples = [
-  // Within one revision, reading the inches makes the cached millimetre binding refusable.
+  // Within one contract version, reading the inches makes the cached millimetre binding refusable.
   world(
     { ...plain, ids: 'none', extra: 'inches' },
     plain,

@@ -143,6 +143,9 @@ requirement, or if keeping the harness in step costs more than the change it che
 node dev_docs/research/2026-12-23-tla-ts-trial/references/run.mjs
 ```
 
+The trial is a dated record, and its harness calls the contract version `revision`. Run it in a checkout of an
+earlier commit, such as `9e69f78`. To check later code, use a copy of the harness and the runner with the name changed.
+
 It takes about four minutes and installs a pinned version into a temporary directory. Keep the default
 of one worker, because four workers crash. For a new operation, copy the harness and the runner, add the operation to
 the actions in both, and seed the mistakes that operation makes possible.

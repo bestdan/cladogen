@@ -12,12 +12,12 @@ import { originalKey, revisedKey } from './keys';
 const steps = 4;
 const start = '2030-05-10T08:00:00Z';
 const end = '2030-05-10T09:00:00Z';
-const usual = { ...originalKey.request, provider: 'A', expectedRevision: 'v1' };
+const usual = { ...originalKey.request, provider: 'A', expectedContractVersion: 'v1' };
 const at = (code: number) => ({ ...usual, path: '/stations/S' + code + '/rain' });
 const between = (from: string, until: string) => ({ ...usual, query: { from, until } });
 const stations = [1001, 1002, 1003, 1004].map(at);
-const reissued = { ...usual, expectedRevision: 'v1-reissued' };
-const moved = { ...revisedKey.request, provider: 'A', expectedRevision: 'v2' };
+const reissued = { ...usual, expectedContractVersion: 'v1-reissued' };
+const moved = { ...revisedKey.request, provider: 'A', expectedContractVersion: 'v2' };
 
 const same = Array(steps).fill(usual);
 const single = (n: number): Values => ({ amount: n });
@@ -27,7 +27,7 @@ const several = (n: number): Values => ({
   nextAmount: n + 0.125,
   nextSnow: n + 0.0625,
 });
-// The refused GET names the old revision, then the retry names the current one.
+// The refused GET names the old contract version, then the retry names the current one.
 const reissues = [usual, reissued, reissued, usual, usual, reissued, reissued, usual];
 
 type Expected = { requests: unknown[]; primed: number; value?: (n: number) => Values };
@@ -122,7 +122,7 @@ it('counts catalog assistance when a caller asks for it', () => {
   const answer = catalog(doc, [{
     kind: 'operation',
     provider: 'A',
-    revision: 'v1',
+    contractVersion: 'v1',
     operationId: get.operationId,
     alias: requirement.operation,
     ...get['x-identity']!,
@@ -136,7 +136,7 @@ it('counts catalog assistance when a caller asks for it', () => {
 
 describe('the hand-written client accepts and refuses what a session does', () => {
   const inputs = { station: 'S17', start, end };
-  function both(reply: { revision?: string; body?: unknown }, station = 'S17') {
+  function both(reply: { contractVersion?: string; body?: unknown }, station = 'S17') {
     const source = { ...offline(() => original, () => undefined), dispatch: () => reply };
     const caller = {
       ...requirement,
@@ -154,22 +154,25 @@ describe('the hand-written client accepts and refuses what a session does', () =
       outcome(() => session().read('A', source, caller)),
     ];
   }
-  const body = (rain: unknown) => ({ revision: 'v1', body: { observed: { rain } } });
+  const body = (rain: unknown) => ({ contractVersion: 'v1', body: { observed: { rain } } });
 
   it.each([
     ['zero', body(0), { amount: 0 }],
     ['null', body(null), 'refused'],
     ['a string', body('13'), 'refused'],
     ['an infinite number', body(Infinity), 'refused'],
-    ['a missing field', { revision: 'v1', body: { observed: {} } }, 'refused'],
-    ['another revision', { ...body(13), revision: 'v2' }, 'refused'],
-    ['no revision', { body: { observed: { rain: 13 } } }, 'refused'],
+    ['a missing field', { contractVersion: 'v1', body: { observed: {} } }, 'refused'],
+    ['another contract version', { ...body(13), contractVersion: 'v2' }, 'refused'],
+    ['no contract version', { body: { observed: { rain: 13 } } }, 'refused'],
   ])('%s', (_, reply, expected) => {
     expect(both(reply)).toEqual([expected, expected]);
   });
 
   it.each(['', '.', '..'])('station %j', station => {
-    expect(both({ revision: 'v1', body: reading(1) }, station)).toEqual(['refused', 'refused']);
+    expect(both({ contractVersion: 'v1', body: reading(1) }, station)).toEqual([
+      'refused',
+      'refused',
+    ]);
   });
 });
 

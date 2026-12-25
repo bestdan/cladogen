@@ -3,7 +3,15 @@
 // The default revision is the one the first record measured.
 // writes <output prefix>.json (summary) and <output prefix>.csv (every batch).
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { cpus, loadavg, release, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -36,6 +44,20 @@ try {
   git('archive', '--format=tar', '--output=' + join(temp, 'src.tar'), commit, 'src');
   execFileSync('tar', ['-xf', 'src.tar'], { cwd: temp });
   for (const path of harnessPaths) cpSync(join(root, path), join(temp, path), { recursive: true });
+  // Older commits call the contract version `revision`. Rewriting the copy, rather than reading either
+  // name, gives the timed clients no extra work.
+  if (!readFileSync(join(temp, 'src/session.ts'), 'utf8').includes('expectedContractVersion')) {
+    for (const path of harnessPaths) {
+      for (const name of readdirSync(join(temp, path), { recursive: true })) {
+        if (!name.endsWith('.ts')) continue;
+        const file = join(temp, path, name);
+        const code = readFileSync(file, 'utf8')
+          .replaceAll('expectedContractVersion', 'expectedRevision')
+          .replaceAll('contractVersion', 'revision');
+        writeFileSync(file, code);
+      }
+    }
+  }
   writeFileSync(
     join(temp, 'tsconfig.json'),
     JSON.stringify({
@@ -45,7 +67,8 @@ try {
         outDir: join(temp, 'dist'),
         typeRoots: [join(root, 'node_modules/@types')],
       },
-      include: ['src', experiments],
+      // Only what the harness imports. Other fixtures beside it follow the current source.
+      include: [experiments + '/overhead'],
     }),
   );
   const tsc = createRequire(join(root, 'package.json')).resolve('typescript/bin/tsc');

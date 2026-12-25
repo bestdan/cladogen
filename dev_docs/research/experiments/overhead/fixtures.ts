@@ -31,7 +31,7 @@ export const multipleRequirement: Requirement = {
   ],
 };
 
-// The publisher advances the revision without moving anything this client reads.
+// The publisher advances the contract version without moving anything this client reads.
 export const reissued: Publication = { ...original, info: { title: 'A', version: 'v1-reissued' } };
 
 // Each field has its own fraction, so reading the wrong one changes the value.

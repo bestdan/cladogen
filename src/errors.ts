@@ -8,7 +8,7 @@ const actions = {
   ambiguous_match: 'Supply evidence that selects one candidate.',
   incompatible_definition: 'Require a definition compatible with the request.',
   invalid_proposal: 'Discard the proposal and correct its source.',
-  stale_binding: 'Rebuild the binding against the current revision.',
+  stale_binding: 'Rebuild the binding against the current contract version.',
   stale_reply: 'Withhold the value until a reply and its contract name the same version.',
   invalid_reply: 'Withhold the result and investigate the provider response.',
   provider_failed: 'Apply the host transport policy.',

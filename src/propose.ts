@@ -59,7 +59,7 @@ function proposeCall(c: Capability, doc: Publication, prior: Prior, facts?: Alia
     }),
   );
   const { operationId } = operation;
-  return { operation, call: { provider: title, revision: version, operationId, inputs } };
+  return { operation, call: { provider: title, contractVersion: version, operationId, inputs } };
 }
 
 function proposeOutputs(
