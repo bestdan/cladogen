@@ -194,14 +194,14 @@ export function validateCall(
     return [role, choice.basis];
   });
   const omitted = operation.parameters.filter(p => !used.has(p));
+  // The request would fill it too, because a request names a parameter only by its wire name.
+  if (omitted.some(p => p.in === 'query' && query.has(p.name))) {
+    refuse('invalid_publication', 'duplicate query parameter', { kind: 'operation' });
+  }
   if (omitted.some(p => p.required)) {
     refuse('incompatible_definition', 'operation requires another input', { kind: 'operation' });
   }
   if (omitted.length) {
-    // The request would fill it too, because a request names a parameter only by its wire name.
-    if (omitted.some(p => p.in === 'query' && query.has(p.name))) {
-      refuse('invalid_publication', 'duplicate query parameter', { kind: 'operation' });
-    }
     // The caller may have meant the one left out, even if it could not carry the value.
     for (const role of roles) {
       const named = namedParameters('validate', c, operation, role, prior, facts);

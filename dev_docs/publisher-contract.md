@@ -60,6 +60,8 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   - **Do not reuse an input's label, ID or query name** for an optional parameter, even of another type. The read is
     [refused](decisions/2026-12-25-leave-out-optional-parameters.md), unless only the label is shared and the session
     already knows the input's ID.
+  - **Do not give a property of an optional object parameter an input's query name.** By default, OpenAPI sends each
+    property under its own name, so one value would fill both. Cladogen cannot detect this.
   - **Give it a label.** Cladogen cannot tell that a parameter with no label means the same as an input.
   - **A required parameter can become optional.** An input still fills it. An optional one that becomes required refuses
     every caller that does not fill it.

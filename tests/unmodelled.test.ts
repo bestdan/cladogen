@@ -216,6 +216,10 @@ const refused: [string, FailureCode, (f: Fixture) => void][] = [
   ['an optional parameter with the wire name of an input', 'invalid_publication', ({ get }) => {
     get.parameters.push({ name: 'from', in: 'query', description: 'Rounding' });
   }],
+  // No other input could repair it, so this is the publisher's fault even though one is required.
+  ['a required parameter with the wire name of an input', 'invalid_publication', ({ get }) => {
+    get.parameters.push({ name: 'from', in: 'query', required: true, description: 'Rounding' });
+  }],
   ['an optional parameter with the ID of an input', 'invalid_publication', ({ get }) => {
     const { 'x-identity': identity } = get.parameters[1];
     get.parameters.push({ name: 'zone', in: 'query', 'x-identity': identity });
