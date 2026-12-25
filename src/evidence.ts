@@ -3,6 +3,7 @@ import type { Publication } from './contract';
 import {
   type Element,
   type Field,
+  isTexts,
   type Operation,
   operationElements,
   type ParameterElement,
@@ -25,6 +26,19 @@ export type Requirement = {
 export type Capability = Omit<Requirement, 'allowedProviders' | 'inputs'> & {
   inputs: Record<string, Omit<Requirement['inputs'][string], 'value'>>;
 };
+// Text, with every value that the caller can handle. Only `string` is read, but as with a number the
+// type is wider, so that a request need not be declared as constant.
+type TextOutput = Label & {
+  name: string;
+  scope: string | null;
+  type: string;
+  values: string[];
+  unit?: undefined;
+};
+export type Wanted = Requirement['outputs'][number] | TextOutput;
+// Wider than `Requirement`, so that a caller of numbers alone is never given text.
+export type MixedRequirement = Omit<Requirement, 'outputs'> & { outputs: Wanted[] };
+export type MixedCapability = Omit<Capability, 'outputs'> & { outputs: Wanted[] };
 export type Prior = Map<
   string,
   { role: string; version: string; labels: string[]; scopes: Set<string | null> }
@@ -167,7 +181,7 @@ function readable<T extends { item: Element }>(
 
 export function operations(
   stage: FailureStage,
-  c: Capability,
+  c: MixedCapability,
   doc: Publication,
   prior: Prior,
   facts: Alias[] = [],
@@ -199,7 +213,7 @@ export function operations(
 
 // A unique declaration constrains the role even when its wire format is
 // incompatible. Filtering by format first would hide a contradiction.
-function declaredRole(c: Capability, { label: published }: ParameterElement) {
+function declaredRole(c: MixedCapability, { label: published }: ParameterElement) {
   if (published === undefined) return undefined;
   const matches = Object.entries(c.inputs).filter(([, input]) =>
     [input.label, ...input.aliases ?? []].some(label => normalize(label) === normalize(published))
@@ -210,7 +224,7 @@ function declaredRole(c: Capability, { label: published }: ParameterElement) {
 // Every parameter that an input may name, even one that cannot carry its value.
 export function namedParameters(
   stage: FailureStage,
-  c: Capability,
+  c: MixedCapability,
   operation: Operation,
   role: string,
   prior: Prior,
@@ -233,7 +247,7 @@ export function namedParameters(
 
 export function parameters(
   stage: FailureStage,
-  c: Capability,
+  c: MixedCapability,
   operation: Operation,
   role: string,
   prior: Prior,
@@ -256,7 +270,7 @@ export function parameters(
 // Ordinary operation descriptions and immediate parent names have meaning
 // only in the caller's vocabulary. All recognized declarations must agree.
 type Declaration = Pick<Field, 'scope' | 'holder'>;
-function declaredScopes(c: Capability, operation: Operation, { scope, holder }: Declaration) {
+function declaredScopes(c: MixedCapability, operation: Operation, { scope, holder }: Declaration) {
   const scopes = new Set<unknown>();
   if (scope !== undefined) scopes.add(scope);
   const publicLabels = [operation.description, holder];
@@ -274,7 +288,7 @@ function declaredScopes(c: Capability, operation: Operation, { scope, holder }: 
 
 // Null if nothing declares a scope. Undefined if no request can match what is declared, because
 // the declarations disagree or `x-scope` is not text.
-function context(c: Capability, operation: Operation, field: Declaration) {
+function context(c: MixedCapability, operation: Operation, field: Declaration) {
   const [scope, ...others] = declaredScopes(c, operation, field);
   if (scope === undefined) return null;
   return typeof scope === 'string' && !others.length ? scope : undefined;
@@ -282,39 +296,43 @@ function context(c: Capability, operation: Operation, field: Declaration) {
 
 // A caller without type checking can leave the scope out. That would match an output whose scopes
 // disagree, because `context` gives both as undefined.
-export function requireScope(
-  stage: FailureStage,
-  { name, scope }: Requirement['outputs'][number],
-) {
+export function requireScope(stage: FailureStage, { name, scope }: Wanted) {
   if (scope === null || typeof scope === 'string') return;
   throw new ReadError('invalid_request', stage, 'scope is neither text nor null', {
     target: { kind: 'output', name },
   });
 }
 
-// A notice says nothing about a type, so it covers whatever the caller asks for by label, scope and
-// unit.
-export function outputRemoved(
-  c: Capability,
-  operation: Operation,
-  wanted: Requirement['outputs'][number],
-) {
+// The values a caller accepts, if it asks for text.
+export function acceptedValues(wanted: Wanted) {
+  return 'values' in wanted ? wanted.values : undefined;
+}
+function representable(wanted: Wanted) {
+  const { type, unit } = wanted;
+  const values = acceptedValues(wanted);
+  if (type === 'number') return values === undefined;
+  return type === 'string' && unit === undefined && isTexts(values) && values.length > 0;
+}
+
+// A notice with a unit is for a number, whatever type it gives. One without is for text.
+export function outputRemoved(c: MixedCapability, operation: Operation, wanted: Wanted) {
+  const unitless = acceptedValues(wanted) !== undefined;
   return operation.removed.some(({ labels, unit, scope, parent }) =>
-    unit === wanted.unit && accepts(wanted, labels)
+    (unit === undefined ? unitless : unit === wanted.unit) && accepts(wanted, labels)
     && context(c, operation, { scope, holder: parent }) === wanted.scope
   );
 }
 
 export function outputs(
   stage: FailureStage,
-  c: Capability,
+  c: MixedCapability,
   operation: Operation,
-  wanted: Requirement['outputs'][number],
+  wanted: Wanted,
   prior: Prior,
   facts: Alias[] = [],
 ) {
   const target: FailureTarget = { kind: 'output', name: wanted.name };
-  if (c.mediaType !== 'application/json' || wanted.type !== 'number') {
+  if (c.mediaType !== 'application/json' || !representable(wanted)) {
     throw new ReadError('invalid_request', stage, 'unsupported representation', { target });
   }
   const fields = replyFields(stage, target, operation);
@@ -339,12 +357,32 @@ export function outputs(
     if (named.some(({ item }) => isReference(item))) throw unresolved(stage, target);
     throw new ReadError('incompatible_definition', stage, 'incompatible scope', { target });
   }
-  return readable(
-    stage,
-    target,
-    scoped,
-    removed,
-    'incompatible representation',
-    ({ item }) => item.type !== undefined && item.units.has(wanted.unit),
-  );
+  const reason = 'incompatible representation';
+  const values = acceptedValues(wanted);
+  if (!values) {
+    return readable(
+      stage,
+      target,
+      scoped,
+      removed,
+      reason,
+      ({ item }) => item.type !== undefined && wanted.unit !== null && item.units.has(wanted.unit),
+    );
+  }
+  // Text that is still there contradicts its notice, even if it cannot be read. Validation refuses it.
+  const live = scoped.filter(({ item }) => item.textual && !isReference(item));
+  if (removed && live.length) return live;
+  // All text competes, whatever it lists. A list changes more often than a unit, so choosing by it
+  // could switch to another field without warning.
+  const found = readable(stage, target, scoped, removed, reason, ({ item }) => item.textual);
+  const [{ item: { values: listed } }, ...others] = found;
+  if (!others.length && !listed?.some(value => values.includes(value))) {
+    throw new ReadError(
+      'incompatible_definition',
+      stage,
+      listed ? 'no accepted value is listed' : reason,
+      { target },
+    );
+  }
+  return found;
 }

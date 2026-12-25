@@ -31,21 +31,26 @@ export type OutputSchema =
     | { type?: undefined; anyOf: [OptionalNumber, Null] | [Null, OptionalNumber] }
   );
 
+// Text that lists every value it can hold, in `enum`, or in `const` if there is only one.
+export type TextSchema =
+  & { type: 'string'; title: string; 'x-identity'?: Identity; 'x-scope'?: string }
+  & ({ enum: string[]; const?: undefined } | { const: string; enum?: undefined });
+
 export type ObjectSchema = {
   type: 'object';
-  properties: Record<string, ObjectSchema | OutputSchema>;
+  properties: Record<string, ObjectSchema | OutputSchema | TextSchema>;
 };
 
 // What a publisher removed on purpose. `document.ts` checks each notice, and a malformed one matches
 // nothing. `reason` is for people.
 export type OutputNotice = {
   labels: string[];
-  unit: string;
   scope?: string;
   // The name of the object that directly held the output.
   parent?: string;
   reason?: string;
-};
+  // A number has a unit. Text has none, so its notice gives the type instead.
+} & ({ unit: string; type?: string } | { unit?: undefined; type: 'string' });
 export type OperationNotice = { labels: string[]; operationIds: string[]; reason?: string };
 
 // What a host passes with a reply it already has. Its operations can use any method, and

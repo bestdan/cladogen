@@ -488,7 +488,10 @@ export const plantedBugs = [
   {
     rule: 'dev_docs/decisions/2026-12-25-keep-removal-notices-where-the-part-was.md',
     bugs: [
-      ['a notice covers the output in every unit', 'evidence.ts', ['unit === wanted.unit && ', '']],
+      ['a notice covers the output in every unit', 'evidence.ts', [
+        'unit === wanted.unit)',
+        'true)',
+      ]],
       ['the parent in a notice is ignored', 'evidence.ts', ['holder: parent', 'holder: undefined']],
       ['a label that is not text blocks the read', 'document.ts', [
         "value.every(item => typeof item === 'string')",
@@ -502,6 +505,86 @@ export const plantedBugs = [
       ['only the first label in a notice counts', 'evidence.ts', [
         'published.some(name =>',
         'published.slice(0, 1).some(name =>',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-keep-a-unit-on-every-number.md',
+    bugs: [
+      ['a requested unit of null matches a published null', 'evidence.ts', [
+        'wanted.unit !== null && ',
+        '',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-refuse-only-replies-with-a-new-value.md',
+    bugs: [
+      ['a value the caller does not accept is returned', 'engine.ts', [
+        '!accepted.includes(listed)',
+        'false',
+      ]],
+      ['a value added to the list refuses every reply', 'evidence.ts', [
+        '!listed?.some(',
+        '!listed?.every(',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-require-text-to-list-its-values.md',
+    bugs: [
+      [
+        'text with no list is checked against the caller’s list alone',
+        'evidence.ts',
+        ['!listed?.some(value => values.includes(value))', 'false'],
+      ],
+      ['a value the publisher does not list is not told apart', 'engine.ts', [
+        'values?.find(item => item === value)',
+        'value',
+      ]],
+      ['text that states a unit is read without it', 'document.ts', ['units.size || ', '']],
+      ['a schema beside the list is ignored', 'document.ts', [
+        'units.size || refined',
+        'units.size',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-never-choose-text-by-its-list.md',
+    bugs: [
+      ['the text whose list fits is chosen', 'evidence.ts', [
+        'reason, ({ item }) => item.textual)',
+        'reason, ({ item }) => item.values?.some(value => values.includes(value)))',
+      ]],
+      ['text with no list is dropped from a tie', 'evidence.ts', [
+        'reason, ({ item }) => item.textual)',
+        'reason, ({ item }) => item.values !== undefined)',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-reuse-a-code-for-a-value-not-accepted.md',
+    bugs: [
+      ['a value the caller does not accept is blamed on the reply', 'engine.ts', [
+        "'incompatible_definition', stage, 'value not accepted'",
+        "'invalid_reply', stage, 'value not accepted'",
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-give-the-type-in-a-notice-for-text.md',
+    bugs: [
+      ['a notice whose unit was forgotten is taken for text', 'document.ts', [
+        "unit === undefined && type === 'string'",
+        'unit === undefined',
+      ]],
+      ['a notice for text covers a number too', 'evidence.ts', [
+        'unit === undefined ? unitless : ',
+        'unit === undefined || ',
+      ]],
+      ['live text that cannot be read is reported as removed', 'evidence.ts', [
+        'if (removed && live.length) return live;',
+        '',
       ]],
     ],
   },

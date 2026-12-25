@@ -2,11 +2,21 @@ import type { OpenApiDocument } from './contract';
 import { type Operation, operationElements, removedOperations, replySource } from './document';
 import { recorder, validateOutputs } from './engine';
 import { type FailureCode, type FailureTarget, ReadError } from './errors';
-import { type Capability, outputs, type Prior, type Requirement, requireScope } from './evidence';
+import {
+  type MixedCapability,
+  type MixedRequirement,
+  outputs,
+  type Prior,
+  type Requirement,
+  requireScope,
+} from './evidence';
 
 // What a host wants from an operation that it calls itself. It names the operation, because it has
 // already chosen what to call, and Cladogen never sees the inputs.
 export type HeldRequirement = Pick<Requirement, 'contexts' | 'outputs'> & { operationId: string };
+export type HeldMixedRequirement =
+  & Pick<MixedRequirement, 'contexts' | 'outputs'>
+  & { operationId: string };
 
 const target: FailureTarget = { kind: 'operation' };
 function refuse(code: FailureCode, reason: string): never {
@@ -39,7 +49,7 @@ function calledOperation(operationId: string, doc: OpenApiDocument) {
 }
 
 // The output checks of an ordinary read, for an operation that Cladogen does not call.
-export function selectOutputs(wanted: HeldRequirement, doc: OpenApiDocument, prior: Prior) {
+export function selectOutputs(wanted: HeldMixedRequirement, doc: OpenApiDocument, prior: Prior) {
   const { operation, identity } = calledOperation(wanted.operationId, doc);
   const { identities, record } = recorder(prior);
   if (identity) {
@@ -53,7 +63,7 @@ export function selectOutputs(wanted: HeldRequirement, doc: OpenApiDocument, pri
     }
     record(target, { key, identity, role: operation.operationId, labels: [] });
   }
-  const c: Capability = {
+  const c: MixedCapability = {
     operation: operation.operationId,
     contexts: wanted.contexts,
     inputs: {},

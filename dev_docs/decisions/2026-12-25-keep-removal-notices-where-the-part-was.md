@@ -6,6 +6,10 @@ convention: ../publisher-contract.md
 
 # Keep a removal notice where the removed part was
 
+> [!NOTE]
+> 2026-12-25: Cladogen now reads text, which has no unit. Its notice
+> [gives the type instead](2026-12-25-give-the-type-in-a-notice-for-text.md). The rest is unchanged.
+
 ## Context
 
 A notice has to identify what is gone to a client that knows only its old wording. Other tools read the same document, and
