@@ -123,8 +123,9 @@ with the caller's, however live outputs state theirs.
   has to allow for that.
 - **A live output behind a `$ref` is not seen.** The contradiction is then missed, and the client is told `removed`.
 
-**Outputs with no scope.** [Issue #39](https://github.com/bestdan/cladogen/issues/39) proposes `scope: null` for a caller
-that asks for no fixed condition, and matches it only to outputs that declare none. A notice follows the same rule:
+**Outputs with no scope.** A caller that asks for no fixed condition sends `scope: null`, which
+[matches only outputs that declare none](../decisions/2026-12-25-read-outputs-that-declare-no-scope.md). A notice follows
+the same rule:
 
 | Notice     | Live output with the same label and unit | Caller asks for `Observed` | Caller asks for `null` |
 | ---------- | ---------------------------------------- | -------------------------- | ---------------------- |
@@ -196,7 +197,7 @@ Cladogen does not see the inputs of such a call, so it checks only the operation
 ### Order of work
 
 Build this before the first host releases a client. A client released without it reports every removal as a failure until
-it is updated. Reads that name a scope do not depend on issue #39. A publisher that declares no scopes needs both.
+it is updated.
 
 Notices must also work for issue #34, so its entry point has to accept them from the start. A host that makes its own
 calls gets nothing from this design until both are built.

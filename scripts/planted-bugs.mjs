@@ -272,4 +272,29 @@ export const plantedBugs = [
       ]],
     ],
   },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-read-outputs-that-declare-no-scope.md',
+    bugs: [
+      ['scopes that disagree count as none', 'evidence.ts', [
+        '&& !others.length ? scope : undefined',
+        '&& !others.length ? scope : others.length ? null : undefined',
+      ]],
+      ['an x-scope that is not text counts as none', 'evidence.ts', [
+        "typeof scope === 'string' && !others.length ? scope : undefined",
+        "others.length ? undefined : typeof scope === 'string' ? scope : null",
+      ]],
+      ['asking for no scope accepts any scope', 'evidence.ts', [
+        'context(c, operation, item) === wanted.scope)',
+        '[context(c, operation, item), null].includes(wanted.scope))',
+      ]],
+      ['a missing scope counts as asking for none', 'evidence.ts', [
+        "if (scope === null || typeof scope === 'string') return;",
+        "if (scope == null || typeof scope === 'string') return;",
+      ]],
+      ['history forgets that an ID was read with no scope', 'engine.ts', [
+        'if (scope !== undefined) scopes.add(scope);',
+        'if (scope) scopes.add(scope);',
+      ]],
+    ],
+  },
 ];

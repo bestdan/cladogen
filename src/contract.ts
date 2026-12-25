@@ -1,5 +1,5 @@
 export type Location = { name: string; in: 'path' | 'query' };
-type Output = { name: string; scope: string; path: [string, ...string[]] };
+type Output = { name: string; scope: string | null; path: [string, ...string[]] };
 
 export type Binding = {
   provider: string;

@@ -23,7 +23,7 @@ import { ordinaryKey, originalKey, revisedKey } from './keys';
 // behind earlier decoded reads. It never inspects the cache, so any cache must pass it.
 // dev_docs/verification.md explains how to search further and replay a failure.
 
-type Kind = 'Observed' | 'Forecast' | 'inches';
+type Kind = 'Observed' | 'Forecast' | 'undeclared' | 'inches';
 type Trouble =
   | 'none'
   | 'denied'
@@ -61,6 +61,8 @@ const contract = fc.record({
     'none',
     'forecast',
     'forecast',
+    'undeclared',
+    'twin',
     'twin',
     'twin',
     'inches',
@@ -73,7 +75,7 @@ const healthy = contract.map((c): Contract => ({
   title: 'Precipitation amount',
   ids: 'kept',
   version: '1',
-  extra: c.extra === 'forecast' ? 'forecast' : 'none',
+  extra: c.extra === 'forecast' || c.extra === 'undeclared' ? c.extra : 'none',
 }));
 // Few contracts per provider, so that sequences return to them, and a good one to start from.
 const contracts = fc.tuple(healthy, contract, contract);
@@ -104,7 +106,15 @@ const worlds: fc.Arbitrary<World> = fc.record({
   shapes: fc.tuple(
     fc.record({ outputs: fc.constant<Kind[]>(['Observed']), alias }),
     fc.record({
-      outputs: pick<Kind[][]>(['Observed', 'Forecast'], ['Forecast'], ['inches'], ['inches']),
+      outputs: pick<Kind[][]>(
+        ['Observed', 'Forecast'],
+        ['Observed', 'Forecast'],
+        ['Forecast'],
+        ['Observed', 'undeclared'],
+        ['undeclared'],
+        ['inches'],
+        ['inches'],
+      ),
       alias,
     }),
   ),
@@ -125,7 +135,7 @@ function ask({ outputs, alias }: World['shapes'][0], station: string): Requireme
       ...wanted,
       ...(alias && { aliases: ['Gauge catch'] }),
       name: kind,
-      scope: kind === 'Forecast' ? kind : 'Observed',
+      scope: kind === 'undeclared' ? null : kind === 'Forecast' ? kind : 'Observed',
       unit: kind === 'inches' ? 'in' : 'mm',
     })),
   };
@@ -198,6 +208,7 @@ function truth(provider: Name, { moved, ids, extra }: Contract, station: string)
     measures: {
       Observed: observed,
       Forecast: [{ id: sibling, path: ['forecast', 'outlook'] }],
+      undeclared: [{ id: sibling, path: ['observed', 'undeclared'] }],
       inches: [{ id: 'inches', path: ['observed', 'inches'] }],
     } as Record<string, Measure[]>,
   };
@@ -213,6 +224,7 @@ const states = [
   'only history allowed the read',
   'only history refused the read',
   'one known ID settled a tie',
+  'read an output that declares no scope',
   'refused a tie between known measures',
   'drift withheld a reply',
   'refresh failed after drift',
@@ -446,6 +458,7 @@ function run(
     }
     if ('code' in cold) reach('only history allowed the read');
     if (live.extra === 'twin') reach('one known ID settled a tie');
+    if (asked.outputs.some(o => o.scope === null)) reach('read an output that declares no scope');
     reads.push({ revision, shape, station });
   }
 }

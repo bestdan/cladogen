@@ -6,6 +6,10 @@ convention: ../publisher-contract.md
 
 # Published IDs are optional, and strict when supplied
 
+> [!NOTE]
+> 2026-12-25: A scope is no longer required. See
+> [reading outputs that declare no scope](2026-12-25-read-outputs-that-declare-no-scope.md). The rules for IDs are unchanged.
+
 ## Context
 
 Cladogen matches a caller's request against a publisher's contract by label, and by ID once a session has learned one.

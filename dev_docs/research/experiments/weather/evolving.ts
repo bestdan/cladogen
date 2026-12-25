@@ -9,7 +9,7 @@ export type Contract = {
   title: 'Precipitation amount' | 'Gauge catch' | 'Reworded';
   ids: 'kept' | 'replaced' | 'none' | 'swapped';
   version: '1' | '2';
-  extra: 'none' | 'forecast' | 'twin' | 'inches' | 'clutter';
+  extra: 'none' | 'forecast' | 'undeclared' | 'twin' | 'inches' | 'clutter';
   release: 1 | 2;
 };
 
@@ -38,7 +38,8 @@ export function evolve(name: Name, contract: Contract): Publication {
     [start['x-identity'], end['x-identity']] = [end['x-identity'], start['x-identity']];
   }
 
-  // Another measure under the same label: in its own scope, beside this one, or in another unit.
+  // Another measure under the same label: in its own scope, in none, beside this one, or in another
+  // unit.
   const sibling = {
     ...leaf,
     'x-identity': { id: ids === 'replaced' ? 'first' : 'second', version: '1' },
@@ -48,6 +49,10 @@ export function evolve(name: Name, contract: Contract): Publication {
       type: 'object',
       properties: { outlook: { ...sibling, 'x-scope': 'Forecast' } },
     };
+  }
+  if (extra === 'undeclared') {
+    const { 'x-scope': _, ...unscoped } = sibling;
+    observed.properties = { undeclared: unscoped, [field]: leaf };
   }
   if (extra === 'twin') observed.properties = { twin: sibling, [field]: leaf };
   if (extra === 'inches') {
