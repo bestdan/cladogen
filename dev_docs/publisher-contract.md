@@ -108,6 +108,73 @@ accept it.
 | An [alias catalog](../README.md#how-reads-work)  | A host can match new wording it was not given. It needs IDs, versions and new facts for each revision |
 | Declining to run a request for an older revision | It avoids a wasted request. Cladogen discards the reply either way                                    |
 
+## Removing something on purpose
+
+If an operation or an output is gone for good, add a notice in the same contract version that drops it. A client that asks for it
+is then refused with [`removed`](../README.md#when-something-was-removed), and can carry on without it. With no notice, the
+client gets a refusal that looks like a mistake, or the value of another field that took the label.
+
+An output's notice goes in `x-removed` on its operation:
+
+```json
+"x-removed": [
+  {
+    "labels": ["Wind run", "Wind distance"],
+    "scope": "Observed",
+    "unit": "km",
+    "parent": "observed",
+    "reason": "The stations no longer have wind sensors."
+  }
+]
+```
+
+| Field    | Needed                                | Meaning                                                                      |
+| -------- | ------------------------------------- | ---------------------------------------------------------------------------- |
+| `labels` | Always                                | Every `title` the output has had, because an old client may know only one    |
+| `unit`   | Always                                | Its unit                                                                     |
+| `scope`  | If it had an `x-scope`                | That `x-scope`                                                               |
+| `parent` | Unless it was at the top of the reply | The name of the object that directly held it. A caller can use it as a scope |
+| `reason` | Never                                 | Text for people. Cladogen ignores it, and any field not listed here          |
+
+An output that was published in two scopes or units needs one entry for each.
+
+An operation's notice goes in `x-removed` at the top of the document, and covers all its outputs:
+
+```json
+"x-removed": [
+  {
+    "labels": ["Observed wind"],
+    "operationIds": ["observedWind"],
+    "reason": "The stations no longer have wind sensors."
+  }
+]
+```
+
+| Field          | Needed | Meaning                                                                                                                   |
+| -------------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `labels`       | Always | Every `summary` the operation has had                                                                                     |
+| `operationIds` | Always | Every `operationId` it has had, for a host that [names the operation it calls](../README.md#when-the-host-makes-the-call) |
+| `reason`       | Never  | As for an output                                                                                                          |
+
+Labels and scopes are compared as they are for a live output, and units exactly. So a notice with no `scope` matches a caller
+that asks with `scope: null`, unless the caller's `contexts` recognize the `parent` or the operation's description. An output's
+entry with a needed field missing or empty, or with a field of the wrong type, matches nothing. In an operation's entry, each of
+the two lists stands on its own.
+
+- **Keep the notice for good.** Clients save nothing between runs, and can return after any time.
+- **Delete it only if the same operation or value comes back.** While a notice describes something live, a read of it is
+  [refused](decisions/2026-12-25-refuse-a-notice-for-something-live.md) as `invalid_publication`.
+- **Never reuse a label that a notice lists,** even an early one, for another meaning. Nor an `operationId`.
+- **Tell apart what shares a label.** A notice for one of two operations with the same label blocks the other. So does one for an
+  output that declares no scope, if another such output has its label and unit. Give the one that remains its own label.
+- **Keep the operation's description if it supplies a scope.** If it changes, a caller that knows only the old wording no longer
+  matches the notice.
+- **Check it in CI.** Compare the new contract with the last one. An operation, or an output's label, scope and unit, that is no
+  longer published needs a notice, or a person to confirm that it was renamed. Cladogen sees one contract at a time, so it
+  cannot do this.
+- **A live output behind a `$ref`, or split across an `allOf`, may not be recognized as live.** Its caller is then told
+  `removed` if a notice describes it.
+
 ## Never relied on
 
 The same ID at two publishers is not evidence that they mean the same thing. Each publisher's history is separate.

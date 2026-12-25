@@ -1,5 +1,5 @@
 import type { OpenApiDocument } from './contract';
-import { type Operation, operationElements } from './document';
+import { type Operation, operationElements, removedOperations, replySource } from './document';
 import { recorder, validateOutputs } from './engine';
 import { type FailureCode, type FailureTarget, ReadError } from './errors';
 import { type Capability, outputs, type Prior, type Requirement, requireScope } from './evidence';
@@ -20,6 +20,12 @@ function calledOperation(operationId: string, doc: OpenApiDocument) {
   const elements = operationElements('validate', doc);
   const [found, ...others] = elements.filter(o => o.operationId === operationId);
   if (others.length) refuse('invalid_publication', 'duplicate operation ID');
+  if (removedOperations(doc).some(notice => notice.operationIds.includes(operationId))) {
+    if (found && found.skipped !== 'reference') {
+      refuse('invalid_publication', 'removal notice for a live operation');
+    }
+    refuse('removed', 'removed operation');
+  }
   if (found ? found.skipped === 'reference' : elements.some(o => o.skipped === 'reference')) {
     refuse('invalid_publication', 'unresolved reference for operation');
   }
@@ -28,14 +34,7 @@ function calledOperation(operationId: string, doc: OpenApiDocument) {
   if (identity && elements.some(o => o !== found && o.identity?.id === identity.id)) {
     refuse('invalid_publication', 'duplicate identity');
   }
-  const { description } = body;
-  const operation: Operation = {
-    route,
-    operationId,
-    description: typeof description === 'string' ? description : undefined,
-    parameters: [],
-    responses: body.responses,
-  };
+  const operation: Operation = { route, operationId, parameters: [], ...replySource(body) };
   return { operation, identity };
 }
 

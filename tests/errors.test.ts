@@ -303,6 +303,11 @@ const leaks: [string, FailureCode, (f: Fixture) => void][] = [
   ['reworded prose', 'no_match', ({ rain }) => {
     rain.title = secret;
   }],
+  ['a removal notice', 'removed', ({ get, rain }) => {
+    const { title, 'x-scope': scope } = rain;
+    rain.title = secret;
+    get['x-removed'] = [{ labels: [title, secret], unit: 'mm', scope, reason: secret }];
+  }],
   ['an ambiguous field', 'ambiguous_match', ({ observed, rain }) => {
     observed.properties[secret] = { ...rain, 'x-identity': { id: secret, version: secret } };
   }],

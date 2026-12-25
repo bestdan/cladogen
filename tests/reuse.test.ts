@@ -73,14 +73,28 @@ const contract = fc.record({
     'clutter',
   ),
   form: pick<Contract['form'][]>('plain', 'plain', 'prose', 'integer', 'optional', 'either'),
+  removal: pick<Pick<Contract, 'notice' | 'dropped'>[]>(
+    ...Array(36).fill({ notice: 'none', dropped: false }),
+    { notice: 'none', dropped: true },
+    { notice: 'operation', dropped: true },
+    { notice: 'operation', dropped: false },
+    { notice: 'Observed', dropped: true },
+    { notice: 'Observed', dropped: true },
+    { notice: 'Observed', dropped: false },
+    { notice: 'Forecast', dropped: false },
+    { notice: 'undeclared', dropped: false },
+    { notice: 'inches', dropped: false },
+  ),
   release: pick<Contract['release'][]>(1, 2),
-});
+}).map(({ removal, ...c }): Contract => ({ ...c, ...removal }));
 const healthy = contract.map((c): Contract => ({
   ...c,
   title: 'Precipitation amount',
   ids: 'kept',
   version: '1',
   extra: c.extra === 'forecast' || c.extra === 'undeclared' ? c.extra : 'none',
+  notice: 'none',
+  dropped: false,
 }));
 // Few contracts per provider, so that sequences return to them, and a good one to start from.
 const contracts = fc.tuple(healthy, contract, contract);
@@ -223,11 +237,11 @@ const published: Record<Contract['ids'], [string | undefined, string]> = {
   swapped: ['first', 'second'],
 };
 type Measure = { id?: string; path: string[] };
-function truth(provider: Name, { moved, ids, extra }: Contract, station: string) {
+function truth(provider: Name, { moved, ids, extra, dropped }: Contract, station: string) {
   const { request, path } =
     { A: [originalKey, revisedKey], B: [ordinaryKey, movedB] }[provider][Number(moved)];
   const [own, sibling] = published[ids];
-  const observed: Measure[] = [{ id: own, path }];
+  const observed: Measure[] = dropped ? [] : [{ id: own, path }];
   if (extra === 'twin') observed.push({ id: sibling, path: ['observed', 'twin'] });
   return {
     request: {
@@ -261,6 +275,11 @@ function known({ outputs }: Requirement, measures: Record<string, Measure[]>, ta
   return { right, accepted };
 }
 
+// Whether a notice covers something the caller asks for. Its labels are always accepted.
+function noticed({ outputs }: Requirement, { notice }: Contract) {
+  return notice === 'operation' || outputs.some(o => o.name === notice);
+}
+
 // The contract as if its operation took no inputs, because Cladogen is not told what the host sent.
 function withoutInputs(doc: Publication): Publication {
   const [{ get }, ...others] = Object.values(doc.paths);
@@ -282,6 +301,7 @@ const states = [
   'only history allowed reading a held reply',
   'only a held reply allowed the read',
   'refused a held reply',
+  'refused a held reply for a removal',
   'refused a held value that was not declared',
   'refused a tie between known measures',
   'drift withheld a reply',
@@ -300,6 +320,9 @@ const states = [
   'refused as incompatible_definition',
   'refused as invalid_proposal',
   'refused as invalid_publication',
+  'refused as removed',
+  'a removal stopped a read that had succeeded',
+  'read beside a notice for something else',
   'refused as unexpected',
 ] as const;
 // The built-in proposer has its own cache key, so a wrapped one never exercises it.
@@ -369,7 +392,9 @@ function run(
       const doc = evolve(step.name, live);
       const { revision, body, fields } = reply(doc, step.trouble);
       const asked = { ...ask(shapes[step.shape], 'S17'), inputs: {} };
-      const [{ get: { operationId } }] = Object.values(doc.paths);
+      // The host still calls the operation it was written for, which may be gone.
+      const intended = evolve(step.name, { ...live, notice: 'none' });
+      const [{ get: { operationId } }] = Object.values(intended.paths);
       const outcome = attempt(() =>
         client.readReply(
           step.name,
@@ -391,6 +416,10 @@ function run(
         const faults = asked.outputs.map(o => propound({ ...asked, outputs: [o] }, bare, history));
         expect([fresh, ...faults]).toContainEqual(outcome);
         reach('refused a held reply');
+        if ('code' in outcome && outcome.code === 'removed') {
+          expect(noticed(asked, live)).toBe(true);
+          reach('refused a held reply for a removal');
+        }
         continue;
       }
       if (step.trouble === 'garbled' || undeclared(step.trouble, live)) {
@@ -400,6 +429,7 @@ function run(
       }
       if (!('value' in outcome)) throw Error('refused a good held reply as ' + outcome.code);
       expect(outcome.value).toEqual(fresh.value.decode(body));
+      expect(noticed(asked, live)).toBe(false);
       const { right, accepted } = known(asked, truth(step.name, live, 'S17').measures, taught);
       if (step.trouble === 'empty') {
         expect(outcome.value).toEqual(Object.fromEntries(asked.outputs.map(o => [o.name, null])));
@@ -473,6 +503,9 @@ function run(
       if (reads.length) reach('permission withdrawn between reads');
       continue;
     }
+    // The contract that the session read, which may no longer be the live one.
+    const contractOf = (doc: Publication) =>
+      contracts[step.name].find(c => evolve(step.name, c).info.version === doc.info.version)!;
     const [dispatched] = sent;
     expect(sent.length).toBeLessThan(2);
     const basis = dispatched ? dispatched.basis : provider.held;
@@ -516,6 +549,12 @@ function run(
         reach('refused a tie between known measures');
       }
       reach('refused as ' + code);
+      if (code === 'removed') {
+        expect(noticed(asked, contractOf(basis))).toBe(true);
+        if (reads.some(r => r.shape === shape)) {
+          reach('a removal stopped a read that had succeeded');
+        }
+      }
       continue;
     }
 
@@ -553,6 +592,7 @@ function run(
     if (!('value' in outcome)) throw Error('refused a good reply as ' + outcome.code);
     const checked = fresh.value;
     expect(outcome.value).toEqual(checked.decode(body));
+    expect(noticed(asked, live)).toBe(false);
     expect(dispatched.request).toMatchObject(request);
     // Exactly one measure may be right. Two known ones must have been refused.
     if (trouble === 'empty') {
@@ -585,6 +625,7 @@ function run(
       reach('returned to an earlier revision');
     }
     if (live.moved) reach('read a moved contract');
+    if (live.notice !== 'none') reach('read beside a notice for something else');
     if (providers[step.name === 'A' ? 'B' : 'A'].reads.length) {
       reach('read one provider after learning another');
     }
@@ -606,6 +647,8 @@ const plain: Contract = {
   version: '1',
   extra: 'none',
   form: 'plain',
+  notice: 'none',
+  dropped: false,
   release: 1,
 };
 const reading = (shape: number, station = 'S17'): Step => (
@@ -638,6 +681,9 @@ const examples = [
       reading(0),
       reading(0),
       reading(0, 'S18'),
+      reading(0),
+      reading(1),
+      reading(1, 'S18'),
     ],
   ),
 ];
