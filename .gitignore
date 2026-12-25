@@ -6,3 +6,4 @@ coverage/
 .env*
 .DS_Store
 dev_docs/co-review/
+dev_docs/research/experiments/public-apis/.cache/

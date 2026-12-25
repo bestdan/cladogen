@@ -1,0 +1,123 @@
+{
+  "GitHub": {
+    "as published": {
+      "invalid_publication, unresolved reference for output": 592,
+      "no_match, unresolved output": 38,
+      "incompatible_definition, unsupported representation": 33,
+      "invalid_publication, unresolved response reference": 12
+    },
+    "where numbers sit": {
+      "list": 6044,
+      "object": 1169,
+      "combined schema": 180,
+      "map": 4
+    },
+    "definition": {
+      "value": 846,
+      "ambiguous_match, ambiguous output": 323
+    },
+    "operations left out": {
+      "no 200 reply": 31,
+      "no application/json reply": 2
+    },
+    "tie with the parent as scope": {
+      "ambiguous_match, ambiguous output": 155,
+      "value": 168
+    },
+    "name in several places": {
+      "incompatible_definition, incompatible representation": 846,
+      "ambiguous_match, ambiguous output": 199
+    },
+    "name in one place": {
+      "incompatible_definition, incompatible representation": 1561,
+      "value": 594
+    }
+  },
+  "Stripe": {
+    "as published": {
+      "invalid_publication, unresolved reference for output": 272,
+      "incompatible_definition, unsupported representation": 1
+    },
+    "operations left out": {
+      "too large": 149,
+      "no application/json reply": 1
+    },
+    "where numbers sit": {
+      "list": 701,
+      "combined schema": 239,
+      "object": 154,
+      "map": 28
+    },
+    "definition": {
+      "value": 154
+    },
+    "name in one place": {
+      "incompatible_definition, incompatible representation": 236,
+      "value": 108
+    },
+    "name in several places": {
+      "incompatible_definition, incompatible representation": 170,
+      "ambiguous_match, ambiguous output": 33
+    }
+  },
+  "Twilio": {
+    "as published": {
+      "invalid_publication, unresolved reference for output": 102,
+      "incompatible_definition, unsupported representation": 1
+    },
+    "where numbers sit": {
+      "object": 256,
+      "list": 39
+    },
+    "definition": {
+      "value": 256
+    },
+    "operations left out": {
+      "no 200 reply": 1
+    },
+    "name in one place": {
+      "value": 256,
+      "incompatible_definition, incompatible representation": 39
+    }
+  },
+  "DigitalOcean": {
+    "as published": {
+      "invalid_publication, unresolved reference for output": 143,
+      "invalid_publication, unresolved response reference": 365,
+      "incompatible_definition, unsupported representation": 7
+    },
+    "where numbers sit": {
+      "object": 440,
+      "list": 2055,
+      "combined schema": 435,
+      "map": 6
+    },
+    "definition": {
+      "value": 284,
+      "incompatible_definition, incompatible representation": 69,
+      "ambiguous_match, ambiguous output": 87
+    },
+    "definition, refused though in one plain object": {
+      "an object around it has no type": 65
+    },
+    "operations left out": {
+      "no application/json reply": 8,
+      "no 200 reply": 3
+    },
+    "tie with the parent as scope": {
+      "ambiguous_match, ambiguous output": 33,
+      "value": 54
+    },
+    "name in one place": {
+      "value": 262,
+      "incompatible_definition, incompatible representation": 1000
+    },
+    "name in several places": {
+      "incompatible_definition, incompatible representation": 361,
+      "ambiguous_match, ambiguous output": 82
+    },
+    "name in one place, refused though in one plain object": {
+      "an object around it has no type": 57
+    }
+  }
+}
