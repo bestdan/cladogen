@@ -1,7 +1,8 @@
 # Verifying the read path
 
-Two things hold the read path up: a property that searches for cache mistakes, and a check that the
-tests as a whole still notice mistakes. This page covers the property first.
+Three things hold the read path up: a property that searches for cache mistakes, a check that runs the
+library on real API documents, and a check that the tests as a whole still notice mistakes. This page covers the
+property first.
 
 [`tests/reuse.test.ts`](../tests/reuse.test.ts) is the contract for anything that changes how
 `session` caches, refreshes or learns. It runs random sequences of publications and reads against
@@ -33,9 +34,31 @@ each state was reached with each proposer.
 PROPERTY_SEED=$(date +%s) PROPERTY_RUNS=10000 pnpm test reuse
 ```
 
+## Check real documents
+
+Run the library on four public OpenAPI documents before merging a change to `src/document.ts` or `src/evidence.ts`, and
+paste the summary it prints into the pull request.
+
+```sh
+node dev_docs/research/experiments/public-apis/run.mjs
+```
+
+It takes under a minute. The first run downloads 25 MB, so a sandboxed agent needs network access for it.
+
+| It reports               | What to do                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| A crash or a wrong value | It is a bug. Fix it, and add the smallest document that shows it to `tests`                                                    |
+| Changed counts           | Explain why in the pull request, then run again with `--update` to accept them. A higher number of reads is not a reason alone |
+| The same counts          | Nothing                                                                                                                        |
+
+A pass shows little beyond ties and unusual shapes, and does not replace the property test or `test-integrity`. The
+[check's own page](research/experiments/public-apis/README.md) explains how it knows the right answer. The decisions say
+[what it is for](decisions/2026-12-25-check-public-api-documents-for-faults.md) and
+[why it is run by hand](decisions/2026-12-25-pin-public-api-documents-and-run-by-hand.md).
+
 ## Replay a failure
 
-A failure prints its `seed`, its `path` and the shortest sequence the search could reduce it to. Pass
+A failure of the property prints its `seed`, its `path` and the shortest sequence the search could reduce it to. Pass
 both back to run only that sequence:
 
 ```sh
