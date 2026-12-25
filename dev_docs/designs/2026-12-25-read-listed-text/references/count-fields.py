@@ -40,7 +40,8 @@ def kind(schema):
     if name == "boolean":
         return "boolean"
     listed = "enum" in schema or "const" in schema
-    if name is None and all(isinstance(v, (str, type(None))) for v in schema.get("enum", [0])):
+    values = schema.get("enum") or [schema.get("const", 0)]
+    if name is None and all(isinstance(v, (str, type(None))) for v in values):
         name = "string"
     if name != "string":
         return "other"

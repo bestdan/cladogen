@@ -18,21 +18,21 @@ and free text stops here. A number always needs a unit, so one whose unit was fo
 publisher that labels them on purpose. The other aim is most of an API.
 
 Five public APIs show what each aim is up against. The [script](references/count-fields.py) counts every field that a GET
-reply can hold:
+operation's `200` JSON reply can hold:
 
-| API             | Fields | With a `title` | Numbers | Numbers with a unit | Listed text | Free text | Dates | Booleans | Only inside a list | Only through a `$ref` |
-| --------------- | ------ | -------------- | ------- | ------------------- | ----------- | --------- | ----- | -------- | ------------------ | --------------------- |
-| GitHub          | 6,573  | 19             | 1,080   | 0                   | 10%         | 55%       | 6%    | 12%      | 46%                | 83%                   |
-| Stripe          | 5,330  | 0              | 767     | 0                   | 24%         | 53%       | 0%    | 9%       | 12%                | 92%                   |
-| DigitalOcean    | 3,748  | 184            | 708     | 0                   | 10%         | 54%       | 9%    | 7%       | 39%                | 100%                  |
-| Twilio          | 1,360  | 0              | 279     | 0                   | 6%          | 66%       | 1%    | 6%       | 30%                | 65%                   |
-| Weather Service | 284    | 0              | 24      | 0                   | 17%         | 58%       | 14%   | 2%       | 27%                | 96%                   |
+| API             | Fields | With a `title` | Numbers | Numbers with a unit Cladogen reads | Listed text | Free text | Dates | Booleans | Only inside a list | Only through a `$ref` |
+| --------------- | ------ | -------------- | ------- | ---------------------------------- | ----------- | --------- | ----- | -------- | ------------------ | --------------------- |
+| GitHub          | 6,573  | 19             | 1,080   | 0                                  | 10%         | 55%       | 6%    | 12%      | 46%                | 83%                   |
+| Stripe          | 5,330  | 0              | 767     | 0                                  | 24%         | 53%       | 0%    | 9%       | 12%                | 92%                   |
+| DigitalOcean    | 3,748  | 184            | 708     | 0                                  | 10%         | 54%       | 9%    | 7%       | 39%                | 100%                  |
+| Twilio          | 1,360  | 0              | 279     | 0                                  | 6%          | 66%       | 1%    | 6%       | 30%                | 65%                   |
+| Weather Service | 284    | 0              | 24      | 0                                  | 17%         | 58%       | 14%   | 2%       | 27%                | 96%                   |
 
 **Labels and units are the first obstacle, not types.** Cladogen needs a `title` on every output and a unit on every
 number, in the forms the [publisher contract](../../publisher-contract.md) gives. About 1% of these fields have a title,
-and none of the 2,858 numbers states a unit. So Cladogen can read nothing from these documents as published. Adding
-lists and `$ref` would not change that, and adding listed text would open at most 30 fields. These five are well known, not
-a random sample.
+and none of the 2,858 numbers states a unit in a form Cladogen reads. So Cladogen can read nothing from these documents
+as published. Adding lists and `$ref` would not change that, and adding listed text would open at most 30 fields, 19 in
+GitHub and 11 in DigitalOcean, because the rest have no title. These five are well known, not a random sample.
 
 | Aim                    | What it would take                                                                                                                                                                                   |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -45,7 +45,8 @@ What each gap costs today:
   another field takes the name, the host uses the wrong one.
 - **Lists.** Cladogen reads no row of a list, such as one station's rain in a list of stations. An operation that returns
   one item avoids this, if the publisher has one.
-- **`$ref`.** The host resolves references before it passes the document. That is ordinary work, done once.
+- **`$ref`.** The host resolves references before it passes the document. A tool can do that for each version, but a schema
+  that refers to itself cannot be expanded fully.
 
 **This design holds under either aim.** Both need listed text, and nothing here would have to be undone for the wider one.
 
@@ -81,6 +82,9 @@ These results come from running `main` at `99d1ee4` on changed copies of the wea
   a schema such as `anyOf` beside it. Neither is text that may be null.
 - **Text that states a unit is not read either.** `"13.5"` with `"x-unit": "mm"` is an amount written as text, and
   returning it would drop the unit.
+- **Text that is not read is still compared,** [as every other part is](../../decisions/2026-12-23-compare-what-is-not-read.md).
+  If it is the only match, the read is refused as `incompatible_definition`. Beside text that can be read, with the same
+  label and scope, it is a tie.
 
 ### What the caller asks for
 
@@ -97,15 +101,16 @@ outputs: [
 ];
 ```
 
-This returns `{ amount: 13, correction: 'as_measured' }`. `values` takes the place of `unit`, and an output that has both,
-neither or an empty list is refused as `invalid_request`. Values are compared exactly, so `As_Measured` is another value.
+This returns `{ amount: 13, correction: 'as_measured' }`. `values` takes the place of `unit`, and must be a list
+of one or more strings. Text with a `unit` or without `values`, and a number with `values`, are refused as `invalid_request`.
+Values are compared exactly, so `As_Measured` is another value.
 
 ### What is checked
 
 | Situation                                                       | Result                                     |
 | --------------------------------------------------------------- | ------------------------------------------ |
 | The publisher's list has none of the caller's values            | `incompatible_definition`, before the call |
-| The publisher declares no list                                  | `incompatible_definition`, before the call |
+| The text is not read, for example because it has no list        | `incompatible_definition`, before the call |
 | Two text fields have the label and scope, whatever their lists  | `ambiguous_match`, before the call         |
 | The reply holds a value on both lists                           | The value                                  |
 | The reply holds a value that only the publisher lists           | `incompatible_definition`, after the reply |
@@ -115,7 +120,8 @@ Each refusal covers the whole read, so the amount is withheld too. The host can 
 nothing checks it.
 
 `incompatible_definition` after a reply is new. The stage, `decode` or `reply`, tells it apart from a refusal before the
-call. The error names the output but not the value, because an error never repeats a reply.
+call. The error names the output but not the value, because an error
+[never repeats a reply](../../read-failures.md#rules).
 
 The same rules apply when [the host makes the call](../../../README.md#when-the-host-makes-the-call), where `checkOutputs`
 gives the refusals that come before it. A refusal there never means calling again.
@@ -145,7 +151,8 @@ so the caller asks for it with `scope: null`.
 | Adds `wind_corrected`, and the reply says `as_measured`     | Both values are still read                                    |
 | Adds `wind_corrected`, and the reply says `wind_corrected`  | Refused, so the amount is not shown as if it were as measured |
 | Replaces the constant with `wind_corrected`                 | Refused before the call                                       |
-| Removes the field, or lets it be null                       | Refused before the call                                       |
+| Removes the field                                           | Refused before the call, as `no_match`                        |
+| Lets the text be null                                       | Refused before the call, as `incompatible_definition`         |
 | Splits the object into an `anyOf` with one shape per method | Refused before the call. One object with both values is read  |
 | Fills in `factor` but still says `as_measured`              | **Not noticed.** Cladogen does not read the other two keys    |
 | Makes the text describe another amount                      | **Not noticed,** unless its label or scope changes            |
@@ -164,15 +171,15 @@ prototype passed all 437 tests with none of them edited.
   wider type.
 - **Result type.** A read that asks only for numbers still returns `number | null` for each output. One that asks for any
   text returns `number | string | null`, so the host checks which it has.
-- **`validate` and custom proposers** keep their present types for requests that ask only for numbers. The type checker
-  rejected the first prototype because it had widened them.
+- **`validate` and custom proposers** keep their present types for requests that ask only for numbers. Widening
+  them would break a proposer typed for number requests, and code that uses what `validate` decodes as a number.
 - **Types derived from `read` (unusual).** Code that uses `ReturnType` on `read`, `readReply` or `validate` would get the wider type,
   because TypeScript takes the last form of a function that has two.
 - **Alias catalogs** stay limited to numbers.
 - **Number reads** give the same results. Text that shares a number's label is still no tie, because the type tells them
   apart.
 - **A unit of `null` (unusual).** Asking for a unit of `null`, which the types already forbid, will no longer match
-  `"x-unit": null`. Only untyped code that does this would notice.
+  `"x-unit": null`. It is refused as `incompatible_definition`, as a missing unit is today. Only untyped code would notice.
 
 ## Which wrong results become possible
 
