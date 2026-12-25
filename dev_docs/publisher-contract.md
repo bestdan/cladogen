@@ -46,8 +46,9 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   it. A number that has its own, or its own `anyOf`, is not read.
 - **What can be read:** a `get` operation whose inputs are all required string parameters in the path or query, listed
   on the operation itself. Its `200` response is JSON, and the output is reached through objects that list it under
-  `properties`. Parameters listed on the path instead of the operation refuse the read. So does any other parameter the read
-  does not fill, such as one in a header, whatever its label.
+  `properties`. Each of those objects must say `type: object`, or nothing inside it is read. Parameters listed on the
+  path instead of the operation refuse the read. So does any other parameter the read does not fill, such as one in a
+  header, whatever its label.
 - **If the host makes the call:** it [names the operation](../README.md#when-the-host-makes-the-call) by `operationId`, and
   Cladogen reads only the outputs. The operation can use any method and needs no accepted label, and nothing in its inputs
   can refuse the read. The reply must still be the `200` JSON one, and everything else here still applies.
@@ -126,5 +127,6 @@ again from labels.
 
 ## Limits
 
-Every publisher tested so far was synthetic. Nothing here shows how many real publishers can meet this list, or what it
-would cost them.
+No real publisher is known to meet this list. In December 2026, Cladogen could read nothing in the documents of
+[five public APIs](research/2026-12-25-public-api-documents/README.md) as published, because they carry almost no labels and
+no units in a form it reads. Nothing here shows what meeting the list would cost a publisher.
