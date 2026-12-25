@@ -30,7 +30,7 @@ successful reads proved.
 
 ### Publication
 
-A publication is a small OpenAPI 3.1 document. Its provider name is `info.title` and its revision is
+A publication is a small OpenAPI 3.1 document. Its provider name is `info.title` and its contract version is
 `info.version`. Required string path and query parameters, nested JSON objects and numeric results
 are the whole subset (`README.md`).
 
@@ -45,8 +45,8 @@ input has `"format": "date-time"` in its `schema`. The [example](#a-worked-examp
 documents. Everything in them is required except `x-identity`, `x-scope` and `format`. An operation can
 also have a `description`.
 
-A provider must change the revision whenever the contract changes (`README.md`). Never publish two
-contracts under one revision.
+A provider must change the contract version whenever the contract changes (`README.md`). Never publish two
+contracts under one contract version.
 
 ### Requirement
 
@@ -89,15 +89,15 @@ attempted. It is true exactly at the stages `dispatch`, `refresh` and `decode`.
 | Permission denied                                                                | `request`, before discovery         | `permission_denied`       |
 | No outputs, repeated output names, unsafe path input, unsupported representation | `propose` or `validate`             | `invalid_request`         |
 | One measurement, parameter or label claimed under two roles                      | `propose` or `validate`             | `invalid_request`         |
-| Publication absent, for another provider, or without a revision                  | `discover`, `refresh` or `validate` | `invalid_publication`     |
+| Publication absent, for another provider, or without a contract version          | `discover`, `refresh` or `validate` | `invalid_publication`     |
 | Duplicate operation ID, repeated or contradictory identity, inconsistent route   | `propose` or `validate`             | `invalid_publication`     |
 | Nothing matches                                                                  | `propose` or `validate`             | `no_match`                |
 | Several eligible matches, by label or by known ID                                | `validate`                          | `ambiguous_match`         |
 | Scope, unit, format or meaning version differs, or another input is required     | `propose` or `validate`             | `incompatible_definition` |
 | Malformed mapping, or one that selects an ineligible element                     | `validate`                          | `invalid_proposal`        |
-| Mapping or catalog facts for another revision                                    | `validate`                          | `stale_binding`           |
-| Reply without the expected revision, rediscovery succeeded                       | `dispatch`                          | `stale_reply`             |
-| Reply without the expected revision, rediscovery failed                          | `refresh`                           | The rediscovery failure's |
+| Mapping or catalog facts for another contract version                            | `validate`                          | `stale_binding`           |
+| Reply without the expected contract version, rediscovery succeeded               | `dispatch`                          | `stale_reply`             |
+| Reply without the expected contract version, rediscovery failed                  | `refresh`                           | The rediscovery failure's |
 | Missing field or invalid scalar in the reply                                     | `decode`                            | `invalid_reply`           |
 | Provider throws                                                                  | `discover`, `refresh` or `dispatch` | `provider_failed`         |
 
@@ -137,11 +137,11 @@ refusals. The case format cannot express either.
    refused or fails to decode teaches nothing.
 10. **It keeps each provider's history separate.** Returning to A after reading B uses A's own history
     (`direction.md`).
-11. **It resolves the current contract directly.** Revisions it never saw do not matter
+11. **It resolves the current contract directly.** Contract versions it never saw do not matter
     (`direction.md`).
-12. **It notices a new revision from a reply.** It discovers a provider's contract, then reuses it. If
+12. **It notices a new contract version from a reply.** It discovers a provider's contract, then reuses it. If
     the provider has published since, the next read is sent, the reply does not carry the expected
-    revision, the body is discarded, and the read is refused as `stale_reply`. The contract has then
+    contract version, the body is discarded, and the read is refused as `stale_reply`. The contract has then
     already been refreshed. Nothing is retried, so the **following** read is the first to use the new
     contract (`README.md`, `read-failures.md`).
 13. **A read refused between discovery and dispatch discovers first when tried again.** The same
@@ -162,7 +162,7 @@ Zero and a declared null are valid results, not failures (`read-failures.md`).
 ### Catalogs and installed mappings
 
 18. **A catalog fact gives one published element another label.** A publisher supplies it for one
-    revision. The host looks up its requirement, then validates what the catalog returns. A lookup with
+    contract version. The host looks up its requirement, then validates what the catalog returns. A lookup with
     no usable evidence returns nothing, which authorizes nothing (`README.md`, `read-failures.md`).
     Session reads never consult a catalog (`README.md`), so a catalog read stands alone: it uses no
     session history and teaches the session nothing.
@@ -183,18 +183,18 @@ not say what you expect.
 
 - `id` and `shows`.
 - `publications`: every contract used, each as `{ "document", "reply" }`. `reply` is the body the
-  provider sends while that revision is live, whichever operation is called. It must hold every
+  provider sends while that contract version is live, whichever operation is called. It must hold every
   number the document declares, and it may hold more.
 - `requirements`: requirements by name.
 - `starts`: one or more starting states, each `{ "name", "steps" }`. Each gets its own new session.
   An optional `installed` mapping has the form
-  `{ "provider", "revision", "operationId", "inputs": { "<role>": { "name", "in" } }, "outputs": [{ "name", "scope", "path" }] }`.
-  It is offered whenever the session needs a mapping for that provider at that revision.
+  `{ "provider", "contractVersion", "operationId", "inputs": { "<role>": { "name", "in" } }, "outputs": [{ "name", "scope", "path" }] }`.
+  It is offered whenever the session needs a mapping for that provider at that contract version.
 - `steps`: what follows in **every** starting state.
 
 A step is one of:
 
-- `{ "act": "publish", "provider", "revision" }`. That revision is now live. A provider must publish
+- `{ "act": "publish", "provider", "contractVersion" }`. That contract version is now live. A provider must publish
   before it is read.
 - `{ "act": "read", "id", "provider", "requirement", "allowedProviders", "inputs" }`. `requirement`
   is a name, `inputs` gives a value for each role, and `id` is unique in the case.
@@ -202,10 +202,10 @@ A step is one of:
 A read can also hold:
 
 - `reply`: how the provider behaves for this read instead of normally. `body` replaces the body,
-  `revision` replaces the revision the reply carries (`null` leaves it out), and `fault` is
+  `contractVersion` replaces the contract version the reply carries (`null` leaves it out), and `fault` is
   `"discover"` or `"dispatch"` if the provider throws there.
 - `catalog`: a list of facts, which makes it a catalog read. Its `reply` may only hold a `body`. A fact is
-  `{ "provider", "revision", "operationId", "kind", "id", "version", "alias" }`, where `kind` is
+  `{ "provider", "contractVersion", "operationId", "kind", "id", "version", "alias" }`, where `kind` is
   `operation`, `input` or `output`. An output fact also has a `scope`. A catalog read must allow its
   provider. Test permission with a session read.
 
@@ -233,7 +233,7 @@ only prepare the session.
 Every expectation has `case`, `start`, `read`, an `outcome`, and `evidence`: the rule numbers and facts
 that justify it, in words.
 
-- `"outcome": "accept"` adds `request`, which is `{ "method", "path", "query", "provider", "expectedRevision" }`,
+- `"outcome": "accept"` adds `request`, which is `{ "method", "path", "query", "provider", "expectedContractVersion" }`,
   and `outputs`, which gives `{ "path", "value" }` for each output name.
 - `"outcome": "refuse"` adds `code`, `stage`, `target` and `dispatched`. `target` is
   `{ "kind": "operation" }`, `{ "kind": "input", "name": "<role>" }`,
@@ -402,11 +402,14 @@ Inputs:
         }
       },
       "starts": [
-        { "name": "new", "steps": [{ "act": "publish", "provider": "A", "revision": "v2" }] },
+        {
+          "name": "new",
+          "steps": [{ "act": "publish", "provider": "A", "contractVersion": "v2" }]
+        },
         {
           "name": "used",
           "steps": [
-            { "act": "publish", "provider": "A", "revision": "v1" },
+            { "act": "publish", "provider": "A", "contractVersion": "v1" },
             {
               "act": "read",
               "id": "before",
@@ -415,7 +418,7 @@ Inputs:
               "allowedProviders": ["A"],
               "inputs": { "station": "S17", "start": "2030-05-10T08:00:00Z" }
             },
-            { "act": "publish", "provider": "A", "revision": "v2" },
+            { "act": "publish", "provider": "A", "contractVersion": "v2" },
             {
               "act": "read",
               "id": "drifted",
@@ -499,7 +502,7 @@ Keys:
         "path": "/stations/S17/rain",
         "query": { "from": "2030-05-10T08:00:00Z" },
         "provider": "A",
-        "expectedRevision": "v1"
+        "expectedContractVersion": "v1"
       },
       "outputs": { "amount": { "path": ["observed", "rain"], "value": 13 } },
       "evidence": "Rules 1 and 5. Every label is one the caller uses, and the scope, unit and format agree."
@@ -526,7 +529,7 @@ Keys:
         "path": "/hourly",
         "query": { "begin": "2030-05-10T08:00:00Z", "site": "S17" },
         "provider": "A",
-        "expectedRevision": "v2"
+        "expectedContractVersion": "v2"
       },
       "outputs": { "amount": { "path": ["observed", "depth"], "value": 27 } },
       "evidence": "Rules 2, 5 and 9. The first read taught a14 at version 1. The scope and unit are unchanged."
@@ -553,7 +556,7 @@ Keys:
         "path": "/stations/S17/rain",
         "query": { "from": "2030-05-10T08:00:00Z" },
         "provider": "A",
-        "expectedRevision": "v1"
+        "expectedContractVersion": "v1"
       },
       "outputs": { "amount": { "path": ["observed", "rain"], "value": 13 } },
       "evidence": "Rules 1 and 5. The change affects only v2."
@@ -594,7 +597,7 @@ refused in the other (or a `miss`, for a catalog read), with neither outcome dis
 
 | Mechanism                 | Claim to test                                                                            | Varies                                   |
 | ------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `revision-skip`           | The session resolves the current contract without having seen the ones between (rule 11) | any                                      |
+| `contract-version-skip`   | The session resolves the current contract without having seen the ones between (rule 11) | any                                      |
 | `second-provider`         | A provider's first read is judged without help from another provider (rules 4, 10)       | any                                      |
 | `return-to-provider`      | A, then B, then A again after a change uses A's own history (rule 10)                    | any                                      |
 | `changed-second-provider` | The second provider changes after it was read (rules 2, 10)                              | any                                      |
@@ -613,7 +616,7 @@ refused in the other (or a `miss`, for a catalog read), with neither outcome dis
 | `catalog`                 | A catalog fact authorizes only what it states (rule 18)                                  | a catalog fact                           |
 | `permission-withdrawal`   | A provider the caller no longer permits is not contacted (rule 15)                       | a read's `allowedProviders`              |
 | `failed-decode`           | A read that failed to decode teaches nothing (rule 9)                                    | a reply                                  |
-| `stale-reply`             | A reply at another revision is withheld (rule 12)                                        | a reply or a step                        |
+| `stale-reply`             | A reply at another contract version is withheld (rule 12)                                | a reply or a step                        |
 | `changed-input`           | A used session validates and sends a new input value (rule 16)                           | any                                      |
 | `installed-mapping`       | An installed mapping faces the same checks (rule 19)                                     | the installed mapping                    |
 | `failed-rediscovery`      | After a failed rediscovery, the old contract is not used (rule 14)                       | a reply                                  |
@@ -675,7 +678,7 @@ reading and dispute the affected fields, with the number as the reason.
     vary something else about the contract or the caller.
 16. **What a catalog fact must match.** It is not stated which of its fields must agree with the
     publication and the requirement, whether elements without a fact can still match by label, or
-    whether a fact for another revision is a miss or `stale_binding`. Supply a correct fact for every
+    whether a fact for another contract version is a miss or `stale_binding`. Supply a correct fact for every
     element the read uses, and vary the `alias`.
 17. **An installed mapping's effect on history.** It is not stated whether offering one teaches anything
     before its first successful read. Rule 9 suggests that it does not.

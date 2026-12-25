@@ -97,12 +97,16 @@ export function validate(
 ) {
   const { title, version } = documentInfo('validate', doc);
   if (!c.allowedProviders.includes(title)) refuse('permission_denied', 'unauthorized provider');
-  exact(b, ['provider', 'revision', 'operationId', 'inputs', 'outputs'], 'malformed binding');
+  exact(
+    b,
+    ['provider', 'contractVersion', 'operationId', 'inputs', 'outputs'],
+    'malformed binding',
+  );
   if (b.provider !== title || facts.some(f => f.provider !== title)) {
     refuse('invalid_proposal', 'binding or catalog facts name another provider');
   }
-  if (b.revision !== version || facts.some(f => f.revision !== version)) {
-    refuse('stale_binding', 'binding or catalog facts name another revision');
+  if (b.contractVersion !== version || facts.some(f => f.contractVersion !== version)) {
+    refuse('stale_binding', 'binding or catalog facts name another contract version');
   }
   const { operation, request, identities, record, usedCatalog, proof } = validateCall(
     c,

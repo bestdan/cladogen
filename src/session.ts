@@ -36,11 +36,11 @@ function utf8Length(text: string) {
 
 export type Request = ReturnType<typeof validate>['request'] & {
   provider: string;
-  expectedRevision: string;
+  expectedContractVersion: string;
 };
 export type Provider = {
   discover(): Publication;
-  dispatch(request: Request): { revision?: string; body?: unknown };
+  dispatch(request: Request): { contractVersion?: string; body?: unknown };
 };
 
 // A reply to a call that the host made, and the contract version it names.
@@ -54,11 +54,11 @@ export function offline(current: () => Publication, execute: (request: Request) 
       return executions;
     },
     dispatch(request: Request) {
-      const { title, version: revision } = current().info;
+      const { title, version: contractVersion } = current().info;
       if (request.provider !== title) throw new Error('unexpected provider identity');
-      if (revision !== request.expectedRevision) return { revision };
+      if (contractVersion !== request.expectedContractVersion) return { contractVersion };
       executions++;
-      return { revision, body: execute(request) };
+      return { contractVersion, body: execute(request) };
     },
   };
 }
@@ -73,7 +73,7 @@ type State = {
 };
 const maxRejected = 1000;
 
-// Provider state owns exactly one discovered revision. Each entry carries the
+// Provider state owns exactly one discovered contract version. Each entry carries the
 // versions of just the elements it used, so unrelated changes need no repair.
 export function session(proposer = propose) {
   const providers = new Map<string, State>();
@@ -128,14 +128,14 @@ export function session(proposer = propose) {
     state.entries = new Map();
     for (const [key, entry] of entries) {
       counts.revalidations++;
-      const binding = { ...entry.binding, revision: doc.info.version };
+      const binding = { ...entry.binding, contractVersion: doc.info.version };
       try {
         const checked = validate(entry.caller, doc, state.prior, binding);
         state.entries.set(key, { ...entry, binding, meanings: checked.identities });
       } catch (error) {
         if (error instanceof ReadError) counts.evictions++;
         // An unexpected fault says nothing about this entry's meaning, and must
-        // not block unrelated reads. If the revision changed, the entry's old one
+        // not block unrelated reads. If the contract version changed, the entry's old one
         // forces a new proposal. If not, validation before dispatch still applies.
         // Either way a read that needs the faulty part meets the fault itself.
         else state.entries.set(key, entry);
@@ -174,7 +174,7 @@ export function session(proposer = propose) {
         counts.lookups++;
         let entry = reuse ? entries.get(key) : undefined;
         if (
-          entry && entry.binding.revision === doc.info.version
+          entry && entry.binding.contractVersion === doc.info.version
           && [...entry.meanings].every(([id, m]) =>
             !prior.has(id) || prior.get(id)?.version === m.version
           )
@@ -238,14 +238,14 @@ export function session(proposer = propose) {
       reply = source.dispatch({
         ...checked.request,
         provider: name,
-        expectedRevision: doc.info.version,
+        expectedContractVersion: doc.info.version,
       });
     } catch (cause) {
       throw new ReadError('provider_failed', 'dispatch', 'dispatch failed', { cause });
     }
-    if (reply?.revision !== doc.info.version) {
+    if (reply?.contractVersion !== doc.info.version) {
       refresh(name, state, source, 'refresh');
-      throw new ReadError('stale_reply', 'dispatch', 'stale revision');
+      throw new ReadError('stale_reply', 'dispatch', 'stale contract version');
     }
     const values = checked.decode(reply.body);
     for (const [id, meaning] of checked.identities) prior.set(id, meaning);

@@ -14,9 +14,9 @@ meaning of the request, authorization and checks on the result.
 
 | Change                                         | What success would look like                                                                                                                             |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Revision of A                                  | Start with a verified mapping. Skip intermediate releases, inspect the current contract and repair only affected selections. Refuse a change in meaning. |
+| New contract version of A                      | Start with a verified mapping. Skip intermediate releases, inspect the current contract and repair only affected selections. Refuse a change in meaning. |
 | First switch to B                              | Keep the same requirement. Start without a translation table. An identical ID in A and B supplies no evidence of equivalence.                            |
-| Return to A, then revisit B after a change     | Reuse each provider's own verified history. Exercise A → B → A and a separate B revision.                                                                |
+| Return to A, then revisit B after a change     | Reuse each provider's own verified history. Exercise A → B → A and a separate contract version of B.                                                     |
 | Evidence disappears                            | Try the same request without IDs and with conflicting scopes. Accept a unique justified mapping, or refuse before dispatch.                              |
 | New capability while existing reads still work | Separately test whether an unchanged host can discover and offer a compatible new read without waiting for an error.                                     |
 
@@ -30,7 +30,7 @@ that an installed app survives arbitrary upgrades.
 1. **Caller.** Describe the operation, authorized providers, input roles, accepted labels,
    output names, scopes and representations independently of wire paths. A separate installed
    mapping can provide a starting point. A manually supplied mapping faces the same checks.
-2. **Publisher.** Meet the [publisher contract](publisher-contract.md): a revision for every contract change,
+2. **Publisher.** Meet the [publisher contract](publisher-contract.md): a new contract version for every contract change,
    unambiguous labels and units, a scope for any fixed condition, and strict rules for any ID it chooses to publish. A
    publisher that silently reuses an ID for a different meaning can defeat these checks.
 3. **Resolver.** Distinguish the proposed binding from the evidence that authorizes it.

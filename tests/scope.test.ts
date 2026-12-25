@@ -149,7 +149,7 @@ it('uses a catalog fact only for the scope it names, including none', () => {
   rain.title = 'Gauge catch';
   const fact: Alias = {
     provider: 'A',
-    revision: 'v1',
+    contractVersion: 'v1',
     operationId: 'readRain',
     kind: 'output',
     scope: null,

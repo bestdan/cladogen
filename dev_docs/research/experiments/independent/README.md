@@ -36,6 +36,9 @@ checks completeness before anything runs.
 
 A runtime or packet that changes after step 5 needs new cases.
 
+The first set and the tree in step 6 call the contract version `revision`. The kit now calls it `contractVersion`, so
+a new evaluation must freeze a later tree and set `frozen` in [run.ts](run.ts) to it.
+
 ## Who may see what
 
 | Party               | Before the run                                                          | Never before the run                         |

@@ -4,15 +4,20 @@ export type Inputs = { station: string; start: string; end: string };
 export type Values = Record<string, number | null>;
 export type Client = (inputs: Inputs) => Values;
 
-function get(source: Provider, revision: string, path: string, query: Record<string, string>) {
+function get(
+  source: Provider,
+  contractVersion: string,
+  path: string,
+  query: Record<string, string>,
+) {
   const reply = source.dispatch({
     method: 'GET',
     path,
     query,
     provider: 'A',
-    expectedRevision: revision,
+    expectedContractVersion: contractVersion,
   });
-  if (reply.revision !== revision) throw new Error('stale revision');
+  if (reply.contractVersion !== contractVersion) throw new Error('stale contract version');
   return reply.body;
 }
 
@@ -37,18 +42,18 @@ function scalar(body: unknown, parent: string, field: string) {
 }
 
 // Each function is what a developer would ship after reading one published contract.
-export function originalClient(source: Provider, revision: string): Client {
+export function originalClient(source: Provider, contractVersion: string): Client {
   return ({ station, start, end }) => {
     const path = `/stations/${segment(station)}/rain`;
-    const body = get(source, revision, path, { from: start, until: end });
+    const body = get(source, contractVersion, path, { from: start, until: end });
     return { amount: scalar(body, 'observed', 'rain') };
   };
 }
 
-export function multipleClient(source: Provider, revision: string): Client {
+export function multipleClient(source: Provider, contractVersion: string): Client {
   return ({ station, start, end }) => {
     const path = `/stations/${segment(station)}/rain`;
-    const body = get(source, revision, path, { from: start, until: end });
+    const body = get(source, contractVersion, path, { from: start, until: end });
     return {
       amount: scalar(body, 'observed', 'rain'),
       snow: scalar(body, 'observed-snow', 'depth'),
@@ -58,9 +63,9 @@ export function multipleClient(source: Provider, revision: string): Client {
   };
 }
 
-export function revisedClient(source: Provider, revision: string): Client {
+export function revisedClient(source: Provider, contractVersion: string): Client {
   return ({ station, start, end }) => {
     const query = { site: station, begin: start, finish: end };
-    return { amount: scalar(get(source, revision, '/hourly', query), 'observed', 'depth') };
+    return { amount: scalar(get(source, contractVersion, '/hourly', query), 'observed', 'depth') };
   };
 }

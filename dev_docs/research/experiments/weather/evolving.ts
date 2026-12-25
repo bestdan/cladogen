@@ -2,8 +2,8 @@ import type { OutputSchema, Publication } from '../../../../src/contract';
 import { original } from './client/installed';
 import { ordinary, revised } from './publications';
 
-// One contract a provider may publish. The revision spells out every choice, so two contracts
-// share a revision only if they are identical, and a provider can return to an earlier one.
+// One contract a provider may publish. The contract version spells out every choice, so two contracts
+// share one only if they are identical, and a provider can return to an earlier one.
 export type Contract = {
   moved: boolean;
   title: 'Precipitation amount' | 'Gauge catch' | 'Reworded';

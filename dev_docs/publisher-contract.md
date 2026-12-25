@@ -5,19 +5,20 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 
 ## Always required
 
-| Fact                                                                             | If it is missing or wrong                                                        |
-| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| A new revision, in `info.version`, for every contract change                     | Cladogen keeps using the old contract and can return the wrong value             |
-| Each reply names the revision that produced it                                   | A missing or different revision is refused. A false one can hide a changed value |
-| The unit an output states is true of every reply in the revision                 | **Cannot detect this.** The number is returned as if it were in the stated unit  |
-| An `operationId` that no other operation under `paths` uses, whatever its method | Refused                                                                          |
-| Labels in wording the caller accepts, for the first read in each session         | Refused                                                                          |
-| Each output is a `number` or an `integer` and states one unit                    | Refused                                                                          |
-| At most one scope for each output                                                | Refused                                                                          |
+| Fact                                                                             | If it is missing or wrong                                                                |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| A new contract version, in `info.version`, for every contract change             | Cladogen keeps using the old contract and can return the wrong value                     |
+| Each reply names the contract version that produced it                           | A missing or different contract version is refused. A false one can hide a changed value |
+| The unit an output states is true of every reply that names the version          | **Cannot detect this.** The number is returned as if it were in the stated unit          |
+| An `operationId` that no other operation under `paths` uses, whatever its method | Refused                                                                                  |
+| Labels in wording the caller accepts, for the first read in each session         | Refused                                                                                  |
+| Each output is a `number` or an `integer` and states one unit                    | Refused                                                                                  |
+| At most one scope for each output                                                | Refused                                                                                  |
 
-- **Provider and revision:** `info.title` and `info.version` are strings that are not empty. Anything else is refused.
-- **Reply revision:** Cladogen does not fix where it travels. The host's adapter reads it from the reply and returns it
-  as `revision`, beside `body`.
+- **Provider and contract version:** `info.title` and `info.version` are strings that are not empty. Anything else
+  is refused.
+- **Contract version in a reply:** Cladogen does not fix where it travels. The host's adapter reads it from the reply and
+  returns it as `contractVersion`, beside `body`.
 - **Labels:** an operation's `summary`, an input's `description` and an output's `title`. Each is compared as a
   whole, ignoring case and spacing. On a first read the accepted wording must match only one operation in the document,
   one input of that type and format in the operation, and one output in that scope and unit. Otherwise the read is
@@ -102,12 +103,12 @@ accept it.
 
 ## Optional
 
-| Fact                                             | What it buys                                                                                          |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| IDs                                              | A session follows an element whose label changed, and can settle a tie with elements it does not know |
-| `x-scope`                                        | A caller can ask for that condition by name, without listing wording for it                           |
-| An [alias catalog](../README.md#how-reads-work)  | A host can match new wording it was not given. It needs IDs, versions and new facts for each revision |
-| Declining to run a request for an older revision | It avoids a wasted request. Cladogen discards the reply either way                                    |
+| Fact                                                     | What it buys                                                                                                  |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| IDs                                                      | A session follows an element whose label changed, and can settle a tie with elements it does not know         |
+| `x-scope`                                                | A caller can ask for that condition by name, without listing wording for it                                   |
+| An [alias catalog](../README.md#how-reads-work)          | A host can match new wording it was not given. It needs IDs, versions and new facts for each contract version |
+| Declining to run a request for an older contract version | It avoids a wasted request. Cladogen discards the reply either way                                            |
 
 ## Removing something on purpose
 
