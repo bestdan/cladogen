@@ -281,6 +281,10 @@ Listed text goes first because it is the smallest step that makes a read return 
 strongest check, and a host needs it now. Lists come before `$ref` because a host can fill in most references itself, but it
 can do nothing about a list. If the first publishers have documents that cannot be filled in, `$ref` moves up.
 
+**Leaving `$ref` until last is a cost to hosts for now, not the end state.** Every host has to fill in what the contract
+already says. If a host does not, a publisher that only moves a schema into `components` stops installed clients: on `main`
+at `9e69f78`, the read is refused as `invalid_publication`.
+
 **Free text gets a weaker promise.** Cladogen would say that this is the field the publisher labelled, but could not say that
 the value makes sense. A caller would ask for `type: 'string'` with no `values`, which stage 1 refuses, so allowing it later
 breaks nobody. A caller that does list values would still be refused on a field with no list.
