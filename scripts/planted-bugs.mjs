@@ -344,6 +344,47 @@ export const plantedBugs = [
     ],
   },
   {
+    rule: 'dev_docs/decisions/2026-12-25-leave-out-optional-parameters.md',
+    bugs: [
+      ['an optional parameter that no input names refuses the read', 'engine.ts', [
+        'omitted.some(p => p.required)',
+        'omitted.length',
+      ]],
+      ['a required parameter that no input fills is left out', 'engine.ts', [
+        'omitted.some(p => p.required)',
+        'false',
+      ]],
+      ['an input cannot fill an optional parameter', 'evidence.ts', [
+        '&& p.type === input.type',
+        '&& p.required && p.type === input.type',
+      ]],
+      ['the request carries an optional parameter that no input names', 'engine.ts', [
+        'const omitted = operation.parameters.filter(p => !used.has(p));',
+        "const omitted = operation.parameters.filter(p => !used.has(p)); for (const p of omitted) if (p.in === 'query' && !query.has(p.name)) query.set(p.name, '');",
+      ]],
+      ['an optional parameter with the label of an input is left out', 'engine.ts', [
+        'omitted.includes(item)',
+        'false',
+      ]],
+      ['an optional parameter that could not carry the input is not compared', 'engine.ts', [
+        'omitted.includes(item)',
+        '!item.skipped && item.type === c.inputs[role].type && omitted.includes(item)',
+      ]],
+      ['an optional parameter with the query name of an input is left out', 'engine.ts', [
+        "p.in === 'query' && query.has(p.name)",
+        'false',
+      ]],
+      ['a path parameter that says it is optional is left out', 'document.ts', [
+        'optionalPlaces.includes(place)',
+        'true',
+      ]],
+      ['a parameter whose required is not a boolean is left out', 'document.ts', [
+        '(p.required === undefined || p.required === false)',
+        'p.required !== true',
+      ]],
+    ],
+  },
+  {
     rule: 'dev_docs/decisions/2026-12-25-read-replies-the-host-already-has.md',
     bugs: [
       ['a held reply that names no contract version is read', 'session.ts', [

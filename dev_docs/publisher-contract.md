@@ -10,6 +10,7 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 | A new contract version, in `info.version`, for every contract change             | Cladogen keeps using the old contract and can return the wrong value                     |
 | Each reply names the contract version that produced it                           | A missing or different contract version is refused. A false one can hide a changed value |
 | The unit an output states is true of every reply from its contract version       | **Cannot detect this.** The number is returned as if it were in the stated unit          |
+| Leaving out an optional parameter never changes what an output means             | **Cannot detect this.** A default that changes the meaning returns the wrong value       |
 | An `operationId` that no other operation under `paths` uses, whatever its method | Refused                                                                                  |
 | Labels in wording the caller accepts, for the first read in each session         | Refused                                                                                  |
 | Each output is a `number` or an `integer` and states one unit                    | Refused                                                                                  |
@@ -45,19 +46,31 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   OpenAPI 3.0, declares nothing.
 - **Unit in an `anyOf`:** beside the `anyOf`, inside its number, or both if they agree. The label, scope and ID go beside
   it. A number that has its own, or its own `anyOf`, is not read.
-- **What can be read:** a `get` operation whose inputs are all required string parameters in the path or query, listed
+- **What can be read:** a `get` operation whose inputs are string parameters in the path or query, listed
   on the operation itself. Its `200` response is JSON, and the output is reached through objects that list it under
   `properties`. Each of those objects must say `type: object`, or nothing inside it is read. Parameters listed on the
-  path instead of the operation refuse the read. So does any other parameter the read does not fill, such as one in a
+  path instead of the operation refuse the read. So does a required parameter that no input fills, such as one in a
   header, whatever its label.
+- **Optional parameters:** Cladogen leaves out an optional parameter that no input names, so the reply uses your
+  default. A parameter is optional if it is in the query, a header or a cookie and its `required` is `false` or absent.
+  - **Never let a default change what an output means.** Suppose an operation that returns `Observed` rainfall gains an
+    optional `basis` parameter. If leaving it out now returns a forecast, Cladogen returns that forecast as observed
+    rainfall. Keep observations as the default, or give the output a new label, scope or unit. Cladogen does not read a
+    parameter's `default`.
+  - **Do not reuse an input's label, ID or query name** for an optional parameter, even of another type. The read is
+    [refused](decisions/2026-12-25-leave-out-optional-parameters.md), unless only the label is shared and the session
+    already knows the input's ID.
+  - **Give it a label.** Cladogen cannot tell that a parameter with no label means the same as an input.
+  - **A required parameter can become optional.** An input still fills it. An optional one that becomes required refuses
+    every caller that does not fill it.
 - **If the host makes the call:** it [names the operation](../README.md#when-the-host-makes-the-call) by `operationId`, and
   Cladogen reads only the outputs. The operation can use any method and needs no accepted label, and nothing in its inputs
   can refuse the read. The reply must still be the `200` JSON one, and everything else here still applies.
-- **A unit that varies:** Cladogen compares the stated unit only with the one the caller asks for. It reads no unit from a
-  parameter, such as `?units=`, or from a reply, such as `{"value": 13, "unit": "mm"}`. If the unit depends on
-  either, or on what is asked about, as when each station reports in its own unit, leave the unit out of that output.
-  Cladogen then refuses it. If there are only a few units, publish one output for each. If any of those has an ID,
-  [more rules apply](#required-if-the-publisher-supplies-ids).
+- **A unit that varies:** Cladogen compares the stated unit only with the one the caller asks for. It reads no unit
+  from a parameter, such as `?units=`, or from a reply, such as `{"value": 13, "unit": "mm"}`. If the unit depends on
+  either, even on an optional parameter, or on what is asked about, as when each station reports in its own unit,
+  leave the unit out of that output. Cladogen then refuses it. If there are only a few units, publish one output for
+  each. If any of those has an ID, [more rules apply](#required-if-the-publisher-supplies-ids).
 
 ## Everything else in the document
 
@@ -72,7 +85,8 @@ operation's own parameters and the schema of its JSON reply.
 | A number whose units disagree, or that has both a `type` and an `anyOf`                                                              | Never selects it. Refuses the read if it shares the label or ID in the same scope, whatever the units     |
 | An object that lists its fields                                                                                                      | Never selects it. Refuses the read if it shares the ID in the same scope. Its own `title` labels no value |
 | An operation, input or field with no label                                                                                           | Matches it to no wording. A known ID still finds it                                                       |
-| A `$ref` in the wanted operation's parameters or response, or around the wanted output                                               | Refuses the read. References are not resolved                                                             |
+| An optional parameter of the wanted operation that no input names, even one with a `$ref` as its schema                              | Leaves it out of the request. Refuses the read if it shares an input's label, ID or query name            |
+| Any other `$ref` in the wanted operation's parameters, or one in its response or around the wanted output                            | Refuses the read. References are not resolved                                                             |
 | A `$ref` anywhere else                                                                                                               | Skips it. **It cannot see a shared label or ID behind it**                                                |
 | Anything else, such as `webhooks`, `callbacks`, request bodies, other responses or a schema under `not`                              | Skips it and compares nothing in it. A caller cannot request it, or it does not describe the reply        |
 

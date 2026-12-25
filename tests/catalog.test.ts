@@ -96,6 +96,20 @@ it('resolves renamed operations and inputs only with matching catalog facts', ()
   );
 });
 
+it('refuses an optional parameter that catalog facts name as an input', () => {
+  const doc = structuredClone(interpretive);
+  // A header cannot carry an input, so only the rule for what is left out can notice this one.
+  const other = { name: 'x-gauge', in: 'header', 'x-identity': { id: 'b09', version: '1' } };
+  doc.paths['/totals/{sensor}'].get.parameters.push(other as never);
+  const facts: Alias[] = [gauge, { ...gauge, kind: 'input', id: 'b09', alias: 'Station' }];
+  const { binding } = catalog(doc, facts)(query)!;
+  expect(validate(requirement, doc, new Map(), binding, [gauge]).request)
+    .toEqual(interpretiveKey.request);
+  expect(() => validate(requirement, doc, new Map(), binding, facts)).toThrow(
+    refusal('ambiguous_match', 'station'),
+  );
+});
+
 it('separates a miss from a fault while searching', () => {
   expect(catalog(interpretive, [])(query)).toBeNull();
   const fault = new RangeError('bug');

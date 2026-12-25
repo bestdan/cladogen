@@ -42,9 +42,8 @@ On 2026-12-25:
 
 - **[Nothing learned is saved](publisher-contract.md#what-a-session-remembers).** A session follows a
   renamed label by its ID, but after a restart the app is refused.
-- **Harmless changes can stop a read.** An optional parameter added to an operation
-  [refuses every read of it](publisher-contract.md#always-required). Moving the wanted definition behind a `$ref`
-  [refuses the read too](publisher-contract.md#everything-else-in-the-document).
+- **Harmless changes can stop a read.** Moving the wanted definition behind a `$ref`
+  [refuses the read](publisher-contract.md#everything-else-in-the-document).
 - **[Nothing lists what a contract offers](../src/index.ts).** An app states the label, scope and unit of every
   output in advance.
 - **A refusal can withhold too much.** If one output of a read is missing,

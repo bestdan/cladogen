@@ -6,6 +6,10 @@ convention: ../publisher-contract.md
 
 # Skip the parts of a document that are not read, but compare them
 
+> [!NOTE]
+> 2026-12-25: A parameter that the read does not fill now refuses it only if the parameter is required, or if an input may
+> name it. See [leaving out optional parameters](2026-12-25-leave-out-optional-parameters.md). The rest is unchanged.
+
 ## Context
 
 A read compares every operation and every field to find ties and repeated IDs. It used to assume that each one had the
