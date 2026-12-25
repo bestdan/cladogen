@@ -67,6 +67,9 @@ const client = session();
 const { amount } = client.read('A', source, requirement);
 ```
 
+- Each requested output names a `scope`, a condition the publisher declares, such as `Observed`. Use `scope: null` to ask
+  for an output that declares none. A condition that you choose, such as a station, is an input. Cladogen does
+  not check that the publisher honored it. See [the rule](dev_docs/decisions/2026-12-25-read-outputs-that-declare-no-scope.md).
 - Use a session per trust boundary. Each provider name identifies one trusted publisher. It must
   advance the revision on every contract change and name it in each reply. See
   [what a publisher must provide](dev_docs/publisher-contract.md).

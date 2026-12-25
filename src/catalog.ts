@@ -10,7 +10,7 @@ export type Alias = Identity & {
   revision: string;
   operationId: string;
   alias: string;
-} & ({ kind: 'operation' | 'input' } | { kind: 'output'; scope: string });
+} & ({ kind: 'operation' | 'input' } | { kind: 'output'; scope: string | null });
 
 export type Answer = { binding: Binding; facts: Alias[] };
 export type Catalog = (query: Capability) => Answer | null;

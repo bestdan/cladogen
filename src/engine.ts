@@ -2,7 +2,14 @@ import type { Alias } from './catalog';
 import type { Binding, Publication } from './contract';
 import { documentInfo, openOperation, operationElements } from './document';
 import { type FailureCode, type FailureTarget, ReadError } from './errors';
-import { operations, outputs, parameters, type Prior, type Requirement } from './evidence';
+import {
+  operations,
+  outputs,
+  parameters,
+  type Prior,
+  type Requirement,
+  requireScope,
+} from './evidence';
 
 type Request = { method: 'GET'; path: string; query: Record<string, string> };
 
@@ -74,7 +81,7 @@ export function validate(
       role: string;
       labels: string[];
     },
-    scope?: string,
+    scope?: string | null,
   ) {
     if (key && identity) {
       const placement = JSON.stringify([key, scope]);
@@ -152,6 +159,8 @@ export function validate(
   exact(b.outputs, c.outputs.map((_, i) => String(i)), 'malformed outputs');
   const measured = new Set<string>();
   const selections = c.outputs.map(w => {
+    // First, because a proposal cannot name a scope that the caller left out.
+    requireScope('validate', w);
     const target: FailureTarget = { kind: 'output', name: w.name };
     const [selected, ...repeated] = b.outputs.filter(o => o?.name === w.name);
     if (repeated.length) refuse('invalid_proposal', 'malformed output', target);
