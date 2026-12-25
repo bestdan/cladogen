@@ -100,9 +100,9 @@ export const plantedBugs = [
         checkBeforeDispatch,
         checkBeforeDispatch.replace('(caller,', '(c,'),
       ]],
-      ['any reply that names a revision is accepted', 'session.ts', [
-        'reply?.revision !== doc.info.version',
-        '!reply?.revision',
+      ['any reply that names a contract version is accepted', 'session.ts', [
+        'reply?.contractVersion !== doc.info.version',
+        '!reply?.contractVersion',
       ]],
       [
         'history is updated before the reply decodes',
@@ -362,12 +362,290 @@ export const plantedBugs = [
         'false',
       ]],
       ['a known ID under another meaning falls back to its label', 'evidence.ts', [
-        'if (inScope(item) && (supported || labels.includes(normalize(label)))) {',
+        'if (inScope(item) && (supported || named)) {',
         'if (false) {',
       ]],
       ['an element without an ID is refused', 'engine.ts', [
         'if (selected.repeated)',
         'if (!selected.identity || selected.repeated)',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-23-compare-what-is-not-read.md',
+    bugs: [
+      ['a part that cannot be read is dropped from a tie', 'evidence.ts', [
+        'return [...eligible, ...found.filter(m => m.item.skipped)];',
+        'return eligible;',
+      ]],
+      ['only GET operations are compared', 'document.ts', [
+        "const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace', 'query'];",
+        "const methods = ['get'];",
+      ]],
+      ['additional operations are not compared', 'document.ts', [
+        '...additional.map(',
+        '...[].map(',
+      ]],
+      ['an identity with no usable ID is learned', 'document.ts', [
+        'text(published?.id) ? published as Identity : undefined',
+        'published as Identity | undefined',
+      ]],
+      ['schemas inside an unread field are not compared', 'document.ts', [
+        'const name = path.at(-1);',
+        'if (!plain && !listsFields) return [own]; const name = path.at(-1);',
+      ]],
+      ['schemas inside a plain value are not compared', 'document.ts', [
+        'const name = path.at(-1);',
+        'if (plain) return [own]; const name = path.at(-1);',
+      ]],
+      ['a match hidden by a reference is reported as no match', 'evidence.ts', [
+        'if (items.some(isReference)) throw unresolved(stage, target);',
+        '',
+      ]],
+      ['parameters shared by a whole path are ignored', 'document.ts', [
+        "method === 'get' && !shared",
+        "method === 'get'",
+      ]],
+      ['the ID of an object that lists its fields is not compared', 'document.ts', [
+        'identity: identity(schema),',
+        'identity: container ? undefined : identity(schema),',
+      ]],
+      ['the title of an object that lists its fields is a label', 'document.ts', [
+        'container ? undefined : text(schema.title)',
+        'text(schema.title)',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-24-read-ordinary-units-and-types.md',
+    bugs: [
+      ['x-unit is compared without its case', 'document.ts', [
+        '[unit]),',
+        '[String(unit).toLowerCase()]),',
+      ]],
+      ['either of two units that disagree is accepted', 'document.ts', ['units.size < 2', 'true']],
+      ['an output whose units disagree is dropped from a tie', 'document.ts', [
+        'units.size < 2',
+        'true',
+      ], [
+        '    units,\n',
+        '    units: units.size < 2 ? units : new Set(),\n',
+      ]],
+      ['a type hides the anyOf beside it', 'document.ts', [
+        '(optional !== undefined || schema.anyOf === undefined)',
+        'true',
+      ]],
+      ['a type beside an anyOf is dropped from a tie', 'document.ts', [
+        "optional ? [optional.type, 'null'] : type",
+        "optional ? [optional.type, 'null'] : schema.anyOf === undefined ? type : undefined",
+      ]],
+      ['a unit inside an anyOf is ignored', 'document.ts', [', ...declaredUnits(optional)', '']],
+      ['any second schema in an anyOf passes for null', 'document.ts', [
+        "other?.type !== 'null' || Object.keys(other).length !== 1",
+        'false',
+      ]],
+      ['an anyOf inside an anyOf is ignored', 'document.ts', [
+        'number.anyOf !== undefined',
+        'false',
+      ]],
+      ['a label, scope or ID inside an anyOf is ignored', 'document.ts', [
+        'named || isReference(number)',
+        'isReference(number)',
+      ]],
+      ['a null that was not declared is returned', 'engine.ts', [
+        'value === null && nullable',
+        'value === null',
+      ]],
+      ['a fraction is returned for an integer', 'engine.ts', [
+        "type === 'integer' ? Number.isInteger(value) : Number.isFinite(value)",
+        'Number.isFinite(value)',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-read-outputs-that-declare-no-scope.md',
+    bugs: [
+      ['scopes that disagree count as none', 'evidence.ts', [
+        '&& !others.length ? scope : undefined',
+        '&& !others.length ? scope : others.length ? null : undefined',
+      ]],
+      ['an x-scope that is not text counts as none', 'evidence.ts', [
+        "typeof scope === 'string' && !others.length ? scope : undefined",
+        "others.length ? undefined : typeof scope === 'string' ? scope : null",
+      ]],
+      ['asking for no scope accepts any scope', 'evidence.ts', [
+        'context(c, operation, item) === wanted.scope)',
+        '[context(c, operation, item), null].includes(wanted.scope))',
+      ]],
+      ['a missing scope counts as asking for none', 'evidence.ts', [
+        "if (scope === null || typeof scope === 'string') return;",
+        "if (scope == null || typeof scope === 'string') return;",
+      ]],
+      ['history forgets that an ID was read with no scope', 'engine.ts', [
+        'if (scope !== undefined) scopes.add(scope);',
+        'if (scope) scopes.add(scope);',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-leave-out-optional-parameters.md',
+    bugs: [
+      ['an optional parameter that no input names refuses the read', 'engine.ts', [
+        'omitted.some(p => p.required)',
+        'omitted.length',
+      ]],
+      ['a required parameter that no input fills is left out', 'engine.ts', [
+        'omitted.some(p => p.required)',
+        'false',
+      ]],
+      ['an input cannot fill an optional parameter', 'evidence.ts', [
+        '&& p.type === input.type',
+        '&& p.required && p.type === input.type',
+      ]],
+      ['the request carries an optional parameter that no input names', 'engine.ts', [
+        'const omitted = operation.parameters.filter(p => !used.has(p));',
+        "const omitted = operation.parameters.filter(p => !used.has(p)); for (const p of omitted) if (p.in === 'query' && !query.has(p.name)) query.set(p.name, '');",
+      ]],
+      ['an optional parameter with the label of an input is left out', 'engine.ts', [
+        'omitted.includes(item)',
+        'false',
+      ]],
+      ['an optional parameter that could not carry the input is not compared', 'engine.ts', [
+        'omitted.includes(item)',
+        '!item.skipped && item.type === c.inputs[role].type && omitted.includes(item)',
+      ]],
+      ['an optional parameter with the query name of an input is left out', 'engine.ts', [
+        "p.in === 'query' && query.has(p.name)",
+        'false',
+      ]],
+      ['a path parameter that says it is optional is left out', 'document.ts', [
+        'optionalPlaces.includes(place)',
+        'true',
+      ]],
+      ['a parameter whose required is not a boolean is left out', 'document.ts', [
+        '(p.required === undefined || p.required === false)',
+        'p.required !== true',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-read-replies-the-host-already-has.md',
+    bugs: [
+      ['a held reply that names no contract version is read', 'session.ts', [
+        "if (reply?.contractVersion !== documentInfo('validate', doc).version) {",
+        "const { version } = documentInfo('validate', doc);\n    if ((reply?.contractVersion ?? version) !== version) {",
+      ]],
+      ['a held reply is matched before its contract version is compared', 'session.ts', [
+        'if (reply?.contractVersion !== documentInfo(',
+        'selectOutputs(wanted, doc, stateOf(name).prior);\n    if (reply?.contractVersion !== documentInfo(',
+      ]],
+      [
+        'another provider’s document is refused before the contract version is compared',
+        'session.ts',
+        [
+          'if (reply?.contractVersion !== documentInfo(',
+          'requireProvider(name, doc);\n    if (reply?.contractVersion !== documentInfo(',
+        ],
+      ],
+      ['a held reply teaches nothing', 'session.ts', [
+        'for (const [key, meaning] of identities) prior.set(key, meaning);',
+        '',
+      ]],
+      ['a held reply teaches before it decodes', 'session.ts', [
+        "const values = decode(reply.body, 'reply');",
+        "for (const [key, meaning] of identities) prior.set(key, meaning);\n    const values = decode(reply.body, 'reply');",
+      ], [
+        'prior.set(key, meaning);\n    return values;',
+        ';\n    return values;',
+      ]],
+      ['another provider’s document is accepted with a held reply', 'session.ts', [
+        "if (documentInfo('validate', doc).title !== name) {",
+        'if (false) {',
+      ]],
+      ['a held reply is refused as if Cladogen had sent a request', 'session.ts', [
+        "decode(reply.body, 'reply')",
+        'decode(reply.body)',
+      ]],
+      ['parameters of an operation the host calls refuse the reply', 'reply.ts', [
+        'import { type Operation, operationElements,',
+        'import { type Operation, openOperation, operationElements,',
+      ], [
+        'parameters: [],',
+        "parameters: openOperation('validate', found).parameters,",
+      ]],
+      ['a changed meaning version of a called operation is accepted', 'reply.ts', [
+        'prior.get(k)?.version !== identity.version',
+        'false',
+      ]],
+      ['a called operation’s ID is tied to a label that no caller gave', 'reply.ts', [
+        "['called', 'operation']",
+        "['operation', 'called']",
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-report-a-removal-with-its-own-code.md',
+    bugs: [
+      ['a removed output is reported as no match', 'evidence.ts', [
+        'if (removed) throw gone(stage, target);\n    // What the caller',
+        '// What the caller',
+      ]],
+      ['a removal is hidden by the same label in another scope', 'evidence.ts', [
+        'if (removed) throw gone(stage, target);\n    if (named.some(',
+        'if (named.some(',
+      ]],
+      ['a removal is hidden by a part that cannot be read', 'evidence.ts', [
+        'if (removed) throw gone(stage, target);\n  if (found.some(',
+        'if (found.some(',
+      ]],
+      ['a reference around the whole reply is reported as a removal', 'evidence.ts', [
+        '!isReference(fields[0]) && ',
+        '',
+      ]],
+      ['an output is reported as removed from the wrong operation', 'propose.ts', [
+        "if (error instanceof ReadError && error.code === 'removed') validateCall(c, doc, prior, call);",
+        '',
+      ]],
+      ['a removed operation is not reported to a host that calls it', 'reply.ts', [
+        'notice.operationIds.includes(operationId)',
+        'false',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-refuse-a-notice-for-something-live.md',
+    bugs: [
+      ['a live output is returned although a notice describes it', 'engine.ts', [
+        'if (outputRemoved(c, operation, w)) {',
+        'if (false) {',
+      ]],
+      ['a live operation is read although a notice describes it', 'evidence.ts', [
+        'if (removed) {',
+        'if (false) {',
+      ]],
+      ['a live operation that the host calls is reported as removed', 'reply.ts', [
+        "if (found && found.skipped !== 'reference') {",
+        'if (false) {',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-keep-removal-notices-where-the-part-was.md',
+    bugs: [
+      ['a notice covers the output in every unit', 'evidence.ts', ['unit === wanted.unit && ', '']],
+      ['the parent in a notice is ignored', 'evidence.ts', ['holder: parent', 'holder: undefined']],
+      ['a label that is not text blocks the read', 'document.ts', [
+        "value.every(item => typeof item === 'string')",
+        'true',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-match-removal-notices-by-label-not-id.md',
+    bugs: [
+      ['only the first label in a notice counts', 'evidence.ts', [
+        'published.some(name =>',
+        'published.slice(0, 1).some(name =>',
       ]],
     ],
   },

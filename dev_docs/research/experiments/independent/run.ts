@@ -27,7 +27,8 @@ import {
   timeline,
 } from './check.ts';
 
-// `git rev-parse HEAD:src` at 8d62df7512e084f73ce590e41e9863323719970d.
+// `git rev-parse HEAD:src` at 8d62df7512e084f73ce590e41e9863323719970d. That tree calls the contract
+// version `revision`, which this runner no longer does, so a new evaluation must freeze a later one.
 export const frozen = 'e6fd4483bcad204c654e929fc64e3d87d98d26e9';
 
 // The hash git would give this directory, from the files themselves. Asking git would miss an
@@ -122,7 +123,7 @@ export function observe(library: typeof Library, c: Case, start: string): Map<st
   // A session has no way to be handed a mapping except through its proposer. It proposes one output
   // at a time, so narrow the installed mapping to the outputs it asks about.
   const client = !installed ? library.session() : library.session((caller, doc, prior) => {
-    if (doc.info.title !== installed.provider || doc.info.version !== installed.revision) {
+    if (doc.info.title !== installed.provider || doc.info.version !== installed.contractVersion) {
       return library.propose(caller, doc, prior);
     }
     const asked = caller.outputs.map(o => o.name);
@@ -149,9 +150,12 @@ export function observe(library: typeof Library, c: Case, start: string): Map<st
       dispatch(request) {
         sent.push({ ...request, query: { ...request.query } });
         if (read.reply?.fault === 'dispatch') throw Error('dispatch fault from the case');
-        // The body goes out even when the revision has moved on, so accepting it would show.
-        const { revision = document.info.version } = read.reply ?? {};
-        return { revision: revision ?? undefined, body: structuredClone(body(read, live)) };
+        // The body goes out even when the contract version has moved on, so accepting it would show.
+        const { contractVersion = document.info.version } = read.reply ?? {};
+        return {
+          contractVersion: contractVersion ?? undefined,
+          body: structuredClone(body(read, live)),
+        };
       },
     };
     let values: Record<string, number | null>;
@@ -199,7 +203,7 @@ function lookUp(
   const reply = source.dispatch({
     ...checked.request,
     provider: read.provider,
-    expectedRevision: document.info.version,
+    expectedContractVersion: document.info.version,
   });
   return checked.decode(reply.body);
 }

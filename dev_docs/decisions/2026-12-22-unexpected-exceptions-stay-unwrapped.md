@@ -6,6 +6,10 @@ convention: ../read-failures.md
 
 # Unexpected exceptions leave the read path unwrapped
 
+> [!NOTE] 2026-12-23: a malformed contract now gets a code, by
+> [compare what is not read](2026-12-23-compare-what-is-not-read.md). The rest still holds for defects in the library and
+> in a custom proposer.
+
 ## Context
 
 A read can fail because of a defect in the library, in a custom proposer or in a malformed

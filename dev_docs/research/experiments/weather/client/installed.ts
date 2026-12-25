@@ -18,7 +18,7 @@ export const original = publish(
 
 export const binding: Binding = {
   provider: 'A',
-  revision: 'v1',
+  contractVersion: 'v1',
   operationId: 'readRain',
   inputs: {
     station: { name: 'code', in: 'path' },

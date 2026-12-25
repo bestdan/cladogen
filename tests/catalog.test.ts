@@ -7,7 +7,7 @@ import { interpretiveKey, responses } from './keys';
 
 const gauge: Alias = {
   provider: 'B',
-  revision: 'r2',
+  contractVersion: 'r2',
   operationId: 'readTotals',
   kind: 'output',
   scope: 'Observed',
@@ -42,7 +42,7 @@ it('projects a symbolic query and validates the returned evidence independently'
 
 it.each(
   [
-    [{ revision: 'r1' }, 'stale_binding'],
+    [{ contractVersion: 'r1' }, 'stale_binding'],
     [{ provider: 'A' }, 'invalid_proposal'],
     [{ operationId: 'other' }, 'no_match'],
     [{ version: '2' }, 'no_match'],
@@ -78,7 +78,7 @@ it('resolves renamed operations and inputs only with matching catalog facts', ()
   const get = doc.paths['/totals/{sensor}'].get;
   get.summary = 'Water data';
   get.parameters[0].description = 'Instrument';
-  const shared = { provider: 'B', revision: 'r2', operationId: 'readTotals', version: '1' };
+  const shared = { provider: 'B', contractVersion: 'r2', operationId: 'readTotals', version: '1' };
   const facts: Alias[] = [
     gauge,
     { ...shared, kind: 'operation', id: 'b01', alias: 'Hourly precipitation' },
@@ -96,9 +96,27 @@ it('resolves renamed operations and inputs only with matching catalog facts', ()
   );
 });
 
+it('refuses an optional parameter that catalog facts name as an input', () => {
+  const doc = structuredClone(interpretive);
+  // A header cannot carry an input, so only the rule for what is left out can notice this one.
+  const other = { name: 'x-gauge', in: 'header', 'x-identity': { id: 'b09', version: '1' } };
+  doc.paths['/totals/{sensor}'].get.parameters.push(other as never);
+  const facts: Alias[] = [gauge, { ...gauge, kind: 'input', id: 'b09', alias: 'Station' }];
+  const { binding } = catalog(doc, facts)(query)!;
+  expect(validate(requirement, doc, new Map(), binding, [gauge]).request)
+    .toEqual(interpretiveKey.request);
+  expect(() => validate(requirement, doc, new Map(), binding, facts)).toThrow(
+    refusal('ambiguous_match', 'station'),
+  );
+});
+
 it('separates a miss from a fault while searching', () => {
   expect(catalog(interpretive, [])(query)).toBeNull();
-  const { paths: _, ...malformed } = interpretive;
-  const broken = catalog(malformed as typeof interpretive, [gauge]);
-  expect(() => broken(query)).toThrow(TypeError);
+  const fault = new RangeError('bug');
+  const faulty = Object.defineProperty({ ...interpretive }, 'paths', {
+    get() {
+      throw fault;
+    },
+  });
+  expect(() => catalog(faulty, [gauge])(query)).toThrow(fault);
 });

@@ -23,8 +23,8 @@ metadata and how to tell whether adaptation saves work.
 Cladogen comes from _cladogenesis_, the splitting of one evolutionary lineage into several. The
 root is the Greek _klados_, "branch".
 
-APIs evolve too. Each provider is a lineage, and each revision is a descendant that may have moved or
-renamed its fields. A client built for one ancestor has to adapt, and it faces a biologist's question:
+APIs evolve too. Each provider is a lineage, and each contract version is a descendant that may have
+moved or renamed its fields. A client built for one ancestor has to adapt, and it faces a biologist's question:
 are these two things related, or do they only look alike?
 
 | In biology                                                        | In Cladogen                                                             |
@@ -67,8 +67,11 @@ const client = session();
 const { amount } = client.read('A', source, requirement);
 ```
 
+- Each requested output names a `scope`, a condition the publisher declares, such as `Observed`. Use `scope: null` to ask
+  for an output that declares none. Leaving `scope` out is refused as `invalid_request`. A condition that you choose, such
+  as a station, is an input. Cladogen does not check that the publisher honored it. See [the rule](dev_docs/decisions/2026-12-25-read-outputs-that-declare-no-scope.md).
 - Use a session per trust boundary. Each provider name identifies one trusted publisher. It must
-  advance the revision on every contract change and name it in each reply. See
+  publish a new contract version with every contract change and name it in each reply. See
   [what a publisher must provide](dev_docs/publisher-contract.md).
 - Each selection has its own cache entry, keyed on the full caller context except input values. One
   binding serves every station and interval, and each read validates and sends its own values.
@@ -80,45 +83,126 @@ const { amount } = client.read('A', source, requirement);
 - A successful decode teaches provider-local identities, meaning versions, scopes and approved
   labels. Revoking an alias removes its authority. An incompatible version can block a label match.
   One known ID settles a tie with unknown candidates. If several known IDs fit, the read is refused.
-- Each read validates the assembled binding and requests fresh values. Revision drift discards
-  the reply, rediscovers and revalidates entries. The caller decides whether to try another read.
+- Each read validates the assembled binding and requests fresh values. Cladogen discards a
+  reply that names another contract version, or none. It then discovers the contract again and
+  revalidates entries. The caller decides whether to try another read.
   Failed discovery leaves old entries unavailable. There is no automatic retry.
 - A cooperating publisher may supply a local alias catalog. Pass `symbolic(requirement)` to the
   catalog, then pass its binding and facts to `validate` with the original requirement and
   provider-specific history. Only use trusted facts. See [catalog controls](tests/catalog.test.ts).
   Session reads never consult the catalog automatically.
 
-The synchronous API accepts typed plain JSON in a narrow OpenAPI subset. It supports required string
-path and query parameters, JSON object paths and finite numbers or null. Callers supply trusted
-contracts and adapters. Cladogen does not authenticate publishers or parse arbitrary OpenAPI.
+The synchronous API accepts typed plain JSON in a narrow OpenAPI subset. It supports string
+path and query parameters, JSON object paths, and finite numbers, integers or a declared null. The
+rest of a document can stay in place: Cladogen
+[skips it](dev_docs/publisher-contract.md#everything-else-in-the-document).
+Callers supply trusted contracts and adapters. Cladogen does not authenticate publishers or resolve
+references, so a `$ref` in what it reads refuses the read.
 See the [migration inventory](dev_docs/migration.md) for evidence and limits.
+
+## When the host makes the call
+
+Some hosts have to make the call themselves, for example because it is a POST. They can still use Cladogen to find the
+values in the reply:
+
+```ts
+const wanted = {
+  operationId: 'estimateRain',
+  outputs: [{
+    name: 'amount',
+    label: 'Precipitation amount',
+    scope: null,
+    type: 'number',
+    unit: 'mm',
+  }],
+};
+client.checkOutputs('A', contract, wanted); // Optional. Throws if this contract cannot supply the outputs.
+const response = await estimate(station); // The host's own call.
+const { amount } = client.readReply('A', contract, wanted, {
+  contractVersion: response.contractVersion,
+  body: response.body,
+});
+```
+
+`contract` is the publisher's whole OpenAPI document, already parsed. `'A'` is the provider's name, which must be the
+document's `info.title`. The operation can use any method, and its inputs can take any form.
+
+- **The outputs get the same checks as in a read,** and what they teach is shared with the session's reads. Making the check
+  before the call teaches nothing, and `readReply` checks again.
+- **The reply must name its contract version.** If it names another one, or none, the refusal is `stale_reply`. For another
+  one, get the document for that version, and read the same reply with it. If the response names none anywhere, its reply
+  cannot be read. Never pass the version of the document you hold instead, because that turns the check off.
+- **A refusal never means that you should call again.** You can read one reply any number of times. If a refusal names one
+  output, read the same reply without it. That includes an output that [was removed](#when-something-was-removed) while the
+  call ran.
+- **You are responsible for the call.** Cladogen does not see the inputs. It cannot tell whether you sent the right ones,
+  or called the operation that `operationId` names. It does refuse an operation whose meaning version changed.
+- **Only a `200` JSON reply can be read.** Do not pass the body of any other. An operation that
+  declares its outputs only under another status, such as `201`, is refused.
+- A custom proposer given to `session` is not used here.
 
 ## When a read fails
 
 A refusal throws a `ReadError`. Branch on `code`, which is stable. Messages are for people and can
 change. `stage` says where the read stopped, `target` names the affected operation, input role or
-output, `dispatched` says whether a request was attempted, and `action` describes the remedy.
+output, `dispatched` says whether Cladogen attempted a request, and `action` describes the remedy. For
+[a call the host made](#when-the-host-makes-the-call), `dispatched` is always false. It does not mean that nothing was called.
 
-| `code`                    | What the host does                                                               |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| `permission_denied`       | Obtain explicit authorization for the provider                                   |
-| `invalid_request`         | Correct the caller's requirement                                                 |
-| `invalid_publication`     | Report the contract to its publisher                                             |
-| `no_match`                | Supply missing evidence, such as an accepted label                               |
-| `ambiguous_match`         | Supply evidence that selects one candidate                                       |
-| `incompatible_definition` | Require a definition with a compatible scope, unit, format and meaning version   |
-| `invalid_proposal`        | Discard the binding and correct whatever proposed it                             |
-| `stale_binding`           | Rebuild the binding, and any catalog facts, against the current revision         |
-| `stale_reply`             | Read again if the value is still wanted. The contract has already been refreshed |
-| `invalid_reply`           | Show no value and investigate the provider's response                            |
-| `provider_failed`         | Apply the host's own retry policy. `cause` holds the provider's error            |
+| `code`                    | What the host does                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `permission_denied`       | Obtain explicit authorization for the provider                                                                      |
+| `invalid_request`         | Correct the caller's requirement                                                                                    |
+| `invalid_publication`     | Report the contract to its publisher                                                                                |
+| `removed`                 | [Do without it, or use a fallback](#when-something-was-removed). `target` names the operation or the output         |
+| `no_match`                | Supply missing evidence, such as an accepted label                                                                  |
+| `ambiguous_match`         | Supply evidence that selects one candidate                                                                          |
+| `incompatible_definition` | Require a definition with a compatible scope, unit, format and meaning version                                      |
+| `invalid_proposal`        | Discard the binding and correct whatever proposed it                                                                |
+| `stale_binding`           | Rebuild the binding, and any catalog facts, against the current contract version                                    |
+| `stale_reply`             | Read again if the value is still wanted. If the host called, read the same reply with the contract version it names |
+| `invalid_reply`           | Show no value and investigate the provider's response                                                               |
+| `provider_failed`         | Apply the host's own retry policy. `cause` holds the provider's error                                               |
 
 - A failure at stage `refresh` means a reply drifted and rediscovery then failed. The next read
   discovers again.
 - Public fields contain only fixed text and names the caller chose. They omit input values, replies
   and publication prose. `cause` is the provider's own error and can contain any of them, so redact
   it before logging.
-- Any other exception is a fault in the library, a custom proposer or a malformed contract. It
+- Any other exception is a fault in the library, a custom proposer or a malformed requirement. It
   propagates unchanged and has no `dispatched` field. Compare `counts.dispatches` before and after
   the read to learn whether a request was attempted.
 - `catalog` returns null when it has no usable evidence. That authorizes nothing.
+
+### When something was removed
+
+A publisher can [declare that it removed](dev_docs/publisher-contract.md#removing-something-on-purpose) an operation or an
+output. A read that asks for it is refused as `removed`, before any request is sent. `checkOutputs` reports it before the
+host's own call.
+
+```ts
+try {
+  return client.read('A', source, wanted);
+} catch (error) {
+  if (!(error instanceof ReadError) || error.code !== 'removed') throw error;
+  // { kind: 'operation' }, or { kind: 'output', name: 'wind' } with the name you gave the output.
+  return withoutRemoved(error.target);
+}
+```
+
+- **If `target` is an output,** ask again without it. Each refusal names one, so repeat until the read succeeds or nothing is
+  left. The request must change: repeating the same one is refused again, and downloads the contract each time.
+- **If `target` is the operation,** every output of that read is gone. There is nothing to ask again.
+- **Do not ask again for what was removed until the next session.**
+
+Cladogen says what is gone, and you [decide what to do](dev_docs/decisions/2026-12-25-leave-the-response-to-a-removal-to-the-host.md).
+Choose in advance for every output you ask for:
+
+| Your choice          | When `removed` names that output                                                  |
+| -------------------- | --------------------------------------------------------------------------------- |
+| Hide it              | Read again without it, and leave the figure out                                   |
+| Say so               | Read again without it, and show that the value is no longer available             |
+| Use a known fallback | Read again asking for the fallback, which is a requirement of its own             |
+| Close the feature    | If the feature means nothing without it, say that the service no longer offers it |
+
+Do not tell people to update the app. An update may not exist, and may not be needed. To test your choices, add a notice for each
+output in turn to a copy of the contract, and check that the app still works.

@@ -34,7 +34,8 @@ function fixture() {
 }
 
 it('reads fresh zero and null with one discovery and one proposal', () => {
-  const { doc } = fixture();
+  const { doc, rain } = fixture();
+  rain.type = ['number', 'null'];
   const execute = jest.fn<() => unknown>().mockReturnValueOnce({ observed: { rain: 0 } })
     .mockReturnValueOnce({ observed: { rain: null } });
   const source = offline(() => doc, execute);
@@ -42,7 +43,7 @@ it('reads fresh zero and null with one discovery and one proposal', () => {
   expect(client.read('A', source, requirement)).toEqual({ amount: 0 });
   expect(client.read('A', source, requirement)).toEqual({ amount: null });
   expect(execute.mock.calls).toEqual(
-    Array(2).fill([{ ...originalKey.request, provider: 'A', expectedRevision: 'v1' }]),
+    Array(2).fill([{ ...originalKey.request, provider: 'A', expectedContractVersion: 'v1' }]),
   );
   expect(client.counts).toEqual({
     discoveries: 1,
@@ -72,13 +73,13 @@ it('withholds a result when the contract changes after discovery, then retries s
 });
 
 it.each([undefined, 'unexpected'])(
-  'rejects reply revision %s before accessing the body',
-  revision => {
+  'rejects reply contract version %s before accessing the body',
+  contractVersion => {
     const { source, client, read } = fixture();
     read();
     const body = jest.fn(() => responses.original);
     const dispatch = jest.fn(() => ({
-      revision,
+      contractVersion,
       get body() {
         return body();
       },
@@ -201,8 +202,8 @@ const forgeries: Record<string, (b: Binding) => unknown> = {
   operation: b => {
     b.operationId = 'archive';
   },
-  revision: b => {
-    b.revision = 'v2';
+  contractVersion: b => {
+    b.contractVersion = 'v2';
   },
   roles: b => {
     [b.inputs.start, b.inputs.end] = [b.inputs.end, b.inputs.start];
@@ -248,7 +249,7 @@ it.each(Object.keys(forgeries))('refuses injected %s forgery before dispatch', n
     return b;
   });
   expect(() => client.read('A', source, requirement)).toThrow(
-    refusal(name === 'revision' ? 'stale_binding' : 'invalid_proposal'),
+    refusal(name === 'contractVersion' ? 'stale_binding' : 'invalid_proposal'),
   );
   expect(client.counts.dispatches).toBe(0);
   expect(source.executions).toBe(0);
@@ -417,6 +418,52 @@ it('lets the one known ID settle an input tie, then refuses the unknown input it
   const unfilled = refusal('incompatible_definition', 'operation requires another input');
   expect(() => read('S17')).toThrow(unfilled);
   expect(() => read('S18')).toThrow(unfilled);
+});
+
+const evolutions: [string, (f: ReturnType<typeof fixture>) => void][] = [
+  ['the operation gains an optional parameter', ({ get }) => {
+    get.parameters.unshift({
+      name: 'round',
+      in: 'query',
+      description: 'Rounding',
+      schema: { type: 'string' },
+    });
+  }],
+  ['a required parameter becomes optional', ({ get }) => {
+    delete get.parameters[1].required;
+    get.parameters[2].required = false;
+  }],
+];
+it.each(evolutions)('sends the same request and reads the same value after %s', (_, evolve) => {
+  const f = fixture();
+  expect(f.read()).toEqual({ amount: 13 });
+  evolve(f);
+  f.doc.info.version = 'v2';
+  expect(f.read).toThrow(refusal('stale_reply'));
+  expect(f.read()).toEqual({ amount: 13 });
+  expect(session().read('A', f.source, f.caller)).toEqual({ amount: 13 });
+  const request = { ...originalKey.request, provider: 'A' };
+  expect(f.execute.mock.calls).toEqual(
+    ['v1', 'v2', 'v2'].map(expectedContractVersion => [{ ...request, expectedContractVersion }]),
+  );
+  // The binding from before the change still serves.
+  expect(f.client.counts).toMatchObject({ proposals: 1, evictions: 0 });
+});
+
+it('leaves out an optional parameter that shares a label only if a known ID names the input', () => {
+  const { read, doc, get, execute, source, caller } = fixture();
+  expect(read()).toEqual({ amount: 13 });
+  const { 'x-identity': _, ...start } = get.parameters[1];
+  get.parameters.unshift({ ...start, name: 'since', required: false });
+  doc.info.version = 'v2';
+  expect(read).toThrow(refusal('stale_reply'));
+  expect(read()).toEqual({ amount: 13 });
+  expect(execute.mock.lastCall).toEqual([
+    { ...originalKey.request, provider: 'A', expectedContractVersion: 'v2' },
+  ]);
+  expect(() => session().read('A', source, caller)).toThrow(
+    refusal('ambiguous_match', 'ambiguous input: start'),
+  );
 });
 
 it('keeps an inherited result and prototype segments out of decoding', () => {
@@ -763,7 +810,7 @@ const at = (path: string, from = '08', until = '09') => ({
   path,
   query: { from: `2030-05-10T${from}:00:00Z`, until: `2030-05-10T${until}:00:00Z` },
   provider: 'A',
-  expectedRevision: 'v1',
+  expectedContractVersion: 'v1',
 });
 
 it('sends each read’s own station and interval through one binding', () => {
@@ -847,7 +894,7 @@ it('repairs a shared binding once for every station after a move', () => {
     ...revisedKey.request,
     query: { ...revisedKey.request.query, site: value },
     provider: 'A',
-    expectedRevision: 'v2',
+    expectedContractVersion: 'v2',
   }];
   expect(read()).toEqual({ amount: 27 });
   station.value = '..';

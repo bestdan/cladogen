@@ -23,10 +23,22 @@ import { ordinaryKey, originalKey, revisedKey } from './keys';
 // behind earlier decoded reads. It never inspects the cache, so any cache must pass it.
 // dev_docs/verification.md explains how to search further and replay a failure.
 
-type Kind = 'Observed' | 'Forecast' | 'inches';
-type Trouble = 'none' | 'denied' | 'revoked' | 'mutated' | 'outage' | 'refused' | 'garbled';
+type Kind = 'Observed' | 'Forecast' | 'undeclared' | 'inches';
+type Trouble =
+  | 'none'
+  | 'denied'
+  | 'revoked'
+  | 'mutated'
+  | 'outage'
+  | 'refused'
+  | 'garbled'
+  | 'empty'
+  | 'fractional'
+  | 'crashed';
+type HeldTrouble = 'none' | 'garbled' | 'empty' | 'fractional' | 'drifted';
 type Step =
   | { act: 'publish'; name: Name; contract: number }
+  | { act: 'held'; name: Name; shape: number; trouble: HeldTrouble }
   | { act: 'read'; name: Name; shape: number; station: string; trouble: Trouble };
 type World = {
   contracts: Record<Name, Contract[]>;
@@ -53,19 +65,46 @@ const contract = fc.record({
     'none',
     'forecast',
     'forecast',
+    'undeclared',
+    'twin',
     'twin',
     'twin',
     'inches',
-    'broken',
+    'clutter',
+  ),
+  form: pick<Contract['form'][]>('plain', 'plain', 'prose', 'integer', 'optional', 'either'),
+  removal: pick<Pick<Contract, 'notice' | 'dropped'>[]>(
+    ...Array(36).fill({ notice: 'none', dropped: false }),
+    { notice: 'none', dropped: true },
+    { notice: 'operation', dropped: true },
+    { notice: 'operation', dropped: false },
+    { notice: 'Observed', dropped: true },
+    { notice: 'Observed', dropped: true },
+    { notice: 'Observed', dropped: false },
+    { notice: 'Forecast', dropped: false },
+    { notice: 'undeclared', dropped: false },
+    { notice: 'inches', dropped: false },
+  ),
+  inputs: pick<Contract['inputs'][]>(
+    ...Array<Contract['inputs']>(8).fill('required'),
+    'relaxed',
+    'relaxed',
+    'added',
+    'added',
+    'rival',
+    'rival',
   ),
   release: pick<Contract['release'][]>(1, 2),
-});
+}).map(({ removal, ...c }): Contract => ({ ...c, ...removal }));
 const healthy = contract.map((c): Contract => ({
   ...c,
   title: 'Precipitation amount',
   ids: 'kept',
   version: '1',
-  extra: c.extra === 'forecast' ? 'forecast' : 'none',
+  extra: c.extra === 'forecast' || c.extra === 'undeclared' ? c.extra : 'none',
+  notice: 'none',
+  dropped: false,
+  inputs: c.inputs === 'rival' ? 'required' : c.inputs,
 }));
 // Few contracts per provider, so that sequences return to them, and a good one to start from.
 const contracts = fc.tuple(healthy, contract, contract);
@@ -83,10 +122,29 @@ const read = fc.record({
     'mutated',
     'outage',
     'outage',
+    'outage',
     'refused',
     'garbled',
     'garbled',
     'garbled',
+    'empty',
+    'empty',
+    'fractional',
+    'fractional',
+    'crashed',
+  ),
+});
+// The host calls the live contract itself, and hands over the reply.
+const held = fc.record({
+  act: fc.constant('held' as const),
+  name,
+  shape: pick(0, 0, 1),
+  trouble: pick<HeldTrouble[]>(
+    ...Array<HeldTrouble>(6).fill('none'),
+    'garbled',
+    'empty',
+    'fractional',
+    'drifted',
   ),
 });
 const publish = fc.record({ act: fc.constant('publish' as const), name, contract: fc.nat(2) });
@@ -95,16 +153,27 @@ const worlds: fc.Arbitrary<World> = fc.record({
   shapes: fc.tuple(
     fc.record({ outputs: fc.constant<Kind[]>(['Observed']), alias }),
     fc.record({
-      outputs: pick<Kind[][]>(['Observed', 'Forecast'], ['Forecast'], ['inches'], ['inches']),
+      outputs: pick<Kind[][]>(
+        ['Observed', 'Forecast'],
+        ['Observed', 'Forecast'],
+        ['Forecast'],
+        ['Observed', 'undeclared'],
+        ['undeclared'],
+        ['inches'],
+        ['inches'],
+      ),
       alias,
     }),
   ),
   erratic: pick(false, false, false, true),
-  steps: fc.array(fc.oneof({ weight: 5, arbitrary: read }, { weight: 1, arbitrary: publish }), {
-    minLength: 1,
-    maxLength: 30,
-    size: 'max',
-  }),
+  steps: fc.array(
+    fc.oneof(
+      { weight: 8, arbitrary: read },
+      { weight: 2, arbitrary: publish },
+      { weight: 4, arbitrary: held },
+    ),
+    { minLength: 1, maxLength: 35, size: 'max' },
+  ),
 });
 
 function ask({ outputs, alias }: World['shapes'][0], station: string): Requirement {
@@ -116,7 +185,7 @@ function ask({ outputs, alias }: World['shapes'][0], station: string): Requireme
       ...wanted,
       ...(alias && { aliases: ['Gauge catch'] }),
       name: kind,
-      scope: kind === 'Forecast' ? kind : 'Observed',
+      scope: kind === 'undeclared' ? null : kind === 'Forecast' ? kind : 'Observed',
       unit: kind === 'inches' ? 'in' : 'mm',
     })),
   };
@@ -136,10 +205,10 @@ function propound(c: Requirement, doc: Publication, history: Prior) {
 }
 
 // Fill a reply with numbers never used before, so a value names the reply and field it came from.
-type Node = { type: string; properties?: Record<string, Node | null> } | null;
+type Node = { type?: unknown; properties?: Record<string, Node | null> } | null;
 type Path = [string, ...string[]];
 let serial = 0;
-function reply(doc: Publication) {
+function reply(doc: Publication, trouble: Trouble | HeldTrouble) {
   const fields = new Map<unknown, Path>();
   const fill = (node: Node, path: string[]): unknown => {
     if (node?.properties) {
@@ -147,12 +216,20 @@ function reply(doc: Publication) {
         Object.entries(node.properties).map(([key, child]) => [key, fill(child, [...path, key])]),
       );
     }
-    fields.set(++serial, path as Path);
-    return serial;
+    const value = ++serial + (trouble === 'fractional' ? 0.5 : 0);
+    fields.set(value, path as Path);
+    return trouble === 'empty' ? null : value;
   };
   const [{ get }] = Object.values(doc.paths);
   const body = fill(get.responses['200'].content['application/json'].schema, []);
-  return { revision: doc.info.version, body, fields };
+  return { contractVersion: doc.info.version, body, fields };
+}
+
+// Whether the reply holds a kind of value that its contract does not declare.
+function undeclared(trouble: Trouble | HeldTrouble, { form }: Contract) {
+  return trouble === 'empty'
+    ? form !== 'optional' && form !== 'either'
+    : trouble === 'fractional' && form === 'integer';
 }
 
 // Where each contract really keeps things, as literals that owe nothing to the library.
@@ -171,11 +248,11 @@ const published: Record<Contract['ids'], [string | undefined, string]> = {
   swapped: ['first', 'second'],
 };
 type Measure = { id?: string; path: string[] };
-function truth(provider: Name, { moved, ids, extra }: Contract, station: string) {
+function truth(provider: Name, { moved, ids, extra, dropped }: Contract, station: string) {
   const { request, path } =
     { A: [originalKey, revisedKey], B: [ordinaryKey, movedB] }[provider][Number(moved)];
   const [own, sibling] = published[ids];
-  const observed: Measure[] = [{ id: own, path }];
+  const observed: Measure[] = dropped ? [] : [{ id: own, path }];
   if (extra === 'twin') observed.push({ id: sibling, path: ['observed', 'twin'] });
   return {
     request: {
@@ -189,40 +266,92 @@ function truth(provider: Name, { moved, ids, extra }: Contract, station: string)
     measures: {
       Observed: observed,
       Forecast: [{ id: sibling, path: ['forecast', 'outlook'] }],
+      undeclared: [{ id: sibling, path: ['observed', 'undeclared'] }],
       inches: [{ id: 'inches', path: ['observed', 'inches'] }],
     } as Record<string, Measure[]>,
   };
+}
+
+// The measures each output may return. An ID settles a tie only if an earlier read taught it under a
+// label this caller accepts.
+type Taught = { id: string; title: string }[];
+function known({ outputs }: Requirement, measures: Record<string, Measure[]>, taught: Taught) {
+  const accepted = outputs.flatMap(o => [o.label, ...o.aliases ?? []]);
+  const right = outputs.map(o => {
+    const fitting = measures[o.name];
+    return fitting.length === 1
+      ? fitting
+      : fitting.filter(({ id }) => taught.some(t => t.id === id && accepted.includes(t.title)));
+  });
+  return { right, accepted };
+}
+
+// Whether a notice covers something the caller asks for. Its labels are always accepted.
+function noticed({ outputs }: Requirement, { notice }: Contract) {
+  return notice === 'operation' || outputs.some(o => o.name === notice);
+}
+
+// The contract as if its operation took no inputs, because Cladogen is not told what the host sent.
+function withoutInputs(doc: Publication): Publication {
+  const [{ get }, ...others] = Object.values(doc.paths);
+  return { ...doc, paths: { '/held': { get: { ...get, parameters: [] } }, '/others': others[0] } };
 }
 
 const states = [
   'read again with another input value',
   'reused a binding',
   'reused a binding after drift',
-  'returned to an earlier revision',
+  'returned to an earlier contract version',
   'read a moved contract',
   'read one provider after learning another',
   'only history allowed the read',
   'only history refused the read',
   'one known ID settled a tie',
+  'one known ID settled a tie between parameters',
+  'filled an optional parameter',
+  'left out an optional parameter',
+  'reused a binding after a parameter became optional, required or was added',
+  'refused a parameter that may be an input',
+  'read an output that declares no scope',
+  'read a held reply',
+  'only history allowed reading a held reply',
+  'only a held reply allowed the read',
+  'refused a held reply',
+  'refused a held reply for a removal',
+  'refused a held value that was not declared',
   'refused a tie between known measures',
   'drift withheld a reply',
   'refresh failed after drift',
   'discovery failed before dispatch',
   'decode failed',
+  'returned a declared null',
+  'refused an undeclared null',
+  'refused a fraction for an integer',
+  'reused a binding for another published form',
   'permission withdrawn between reads',
   'revoked during a read',
   'mutated during a read',
+  'crashed during a read',
   'refused as ambiguous_match',
   'refused as incompatible_definition',
   'refused as invalid_proposal',
   'refused as invalid_publication',
+  'refused as removed',
+  'a removal stopped a read that had succeeded',
+  'read beside a notice for something else',
   'refused as unexpected',
 ] as const;
 // The built-in proposer has its own cache key, so a wrapped one never exercises it.
+// Nor can it fail in a way the library does not expect, whatever the publication holds.
+const needsWrapper = [
+  'refused as invalid_proposal',
+  'refused as unexpected',
+  'crashed during a read',
+];
 const proposers = {
   wrapped: states,
   default: [
-    ...states.filter(state => state !== 'refused as invalid_proposal'),
+    ...states.filter(state => !needsWrapper.includes(state)),
     'reused a binding for a new input value',
   ],
 };
@@ -239,21 +368,30 @@ function run(
     held?: Publication;
     history: Prior;
     // The evaluator's own record of the IDs that decoded reads returned, and their labels.
-    taught: { id: string; title: string }[];
-    reads: { revision: string; shape: number; station: string }[];
+    taught: Taught;
+    // The keys of the evidence that an ordinary read has confirmed.
+    own: Set<string>;
+    reads: (Pick<Contract, 'form' | 'inputs'> & {
+      contractVersion: string;
+      shape: number;
+      station: string;
+    })[];
   };
   const start = (live: Contract): Provider => ({
     live,
     history: new Map(),
     taught: [],
+    own: new Set(),
     reads: [],
   });
   const providers = { A: start(contracts.A[0]), B: start(contracts.B[0]) };
   let proposals = 0;
   let interrupt = () => {};
+  let crash = () => {};
   const client = proposer === 'default' ? session() : session((c, doc, prior) => {
     proposals++;
     interrupt();
+    crash();
     const binding = propose(c, doc, prior);
     if (!erratic || c.inputs.station.value !== 'S18') return binding;
     const { start, end } = binding.inputs;
@@ -267,6 +405,71 @@ function run(
     const provider = providers[step.name];
     if (step.act === 'publish') {
       provider.live = contracts[step.name][step.contract];
+      continue;
+    }
+    if (step.act === 'held') {
+      const { history, taught, live } = provider;
+      const doc = evolve(step.name, live);
+      const { contractVersion, body, fields } = reply(doc, step.trouble);
+      const asked = { ...ask(shapes[step.shape], 'S17'), inputs: {} };
+      // The host still calls the operation it was written for, which may be gone.
+      const intended = evolve(step.name, { ...live, notice: 'none' });
+      const [{ get: { operationId } }] = Object.values(intended.paths);
+      const outcome = attempt(() =>
+        client.readReply(
+          step.name,
+          doc,
+          { operationId, outputs: asked.outputs },
+          {
+            contractVersion: step.trouble === 'drifted' ? 'another' : contractVersion,
+            body: step.trouble === 'garbled' ? {} : body,
+          },
+        )
+      );
+      if (step.trouble === 'drifted') {
+        expect(outcome).toEqual({ code: 'stale_reply' });
+        continue;
+      }
+      const bare = withoutInputs(doc);
+      const fresh = propound(asked, bare, history);
+      if ('code' in fresh) {
+        const faults = asked.outputs.map(o => propound({ ...asked, outputs: [o] }, bare, history));
+        expect([fresh, ...faults]).toContainEqual(outcome);
+        reach('refused a held reply');
+        if ('code' in outcome && outcome.code === 'removed') {
+          expect(noticed(asked, live)).toBe(true);
+          reach('refused a held reply for a removal');
+        }
+        continue;
+      }
+      if (step.trouble === 'garbled' || undeclared(step.trouble, live)) {
+        expect(outcome).toEqual({ code: 'invalid_reply' });
+        if (step.trouble !== 'garbled') reach('refused a held value that was not declared');
+        continue;
+      }
+      if (!('value' in outcome)) throw Error('refused a good held reply as ' + outcome.code);
+      expect(outcome.value).toEqual(fresh.value.decode(body));
+      expect(noticed(asked, live)).toBe(false);
+      const { right, accepted } = known(asked, truth(step.name, live, 'S17').measures, taught);
+      if (step.trouble === 'empty') {
+        expect(outcome.value).toEqual(Object.fromEntries(asked.outputs.map(o => [o.name, null])));
+        expect(right.map(found => found.length)).toEqual(asked.outputs.map(() => 1));
+      } else {
+        expect(right.map(found => found.map(m => m.path)))
+          .toEqual(asked.outputs.map(o => [fields.get(outcome.value[o.name])]));
+      }
+      for (const [{ id }] of right) {
+        if (id && accepted.includes(live.title)) taught.push({ id, title: live.title });
+      }
+      // It teaches what the outputs mean, and nothing about the operation that ordinary reads use.
+      provider.history = new Map([
+        ...history,
+        ...[...fresh.value.identities].filter(([key]) => key.startsWith('["output"')),
+      ]);
+      reach('read a held reply');
+      if ('code' in propound(asked, bare, new Map())) {
+        reach('only history allowed reading a held reply');
+      }
       continue;
     }
     const { trouble, station, shape } = step;
@@ -284,6 +487,11 @@ function run(
       if (trouble === 'revoked') caller.allowedProviders = [];
       else caller.inputs.station.value = 'S99';
     };
+    crash = () => {
+      if (trouble !== 'crashed') return;
+      interrupted = true;
+      throw new TypeError('bug');
+    };
     const before = proposed();
     const outcome = attempt(() =>
       client.read(step.name, {
@@ -294,14 +502,14 @@ function run(
           if (trouble === 'outage') throw Error('outage');
           return provider.held = evolve(step.name, live);
         },
-        // Unlike `offline`, this provider answers with data even when its revision has moved on.
+        // Unlike `offline`, this provider answers with data even when its contract version has moved on.
         dispatch(request) {
           const dispatched: (typeof sent)[0] = { request, basis: provider.held };
           sent.push(dispatched);
           if (trouble === 'refused') throw Error('refused');
-          dispatched.reply = reply(evolve(step.name, live));
-          const { revision, body } = dispatched.reply;
-          return { revision, body: trouble === 'garbled' ? {} : body };
+          dispatched.reply = reply(evolve(step.name, live), trouble);
+          const { contractVersion, body } = dispatched.reply;
+          return { contractVersion, body: trouble === 'garbled' ? {} : body };
         },
       }, caller)
     );
@@ -315,6 +523,9 @@ function run(
       if (reads.length) reach('permission withdrawn between reads');
       continue;
     }
+    // The contract that the session read, which may no longer be the live one.
+    const contractOf = (doc: Publication) =>
+      contracts[step.name].find(c => evolve(step.name, c).info.version === doc.info.version)!;
     const [dispatched] = sent;
     expect(sent.length).toBeLessThan(2);
     const basis = dispatched ? dispatched.basis : provider.held;
@@ -327,23 +538,22 @@ function run(
 
     const { history, taught } = provider;
     const { request, measures } = truth(step.name, live, station);
-    // An ID settles a tie only if an earlier read taught it under a label this caller accepts.
-    const accepted = asked.outputs.flatMap(o => [o.label, ...o.aliases ?? []]);
-    const right = asked.outputs.map(o => {
-      const fitting = measures[o.name];
-      return fitting.length === 1
-        ? fitting
-        : fitting.filter(({ id }) => taught.some(t => t.id === id && accepted.includes(t.title)));
-    });
+    const { right, accepted } = known(asked, measures, taught);
     const fresh = propound(asked, basis, history);
     const cold = propound(asked, basis, new Map());
+    expect([fresh, cold]).not.toContainEqual({ code: 'unexpected' });
     // A read can have several faults at once. Which is met first is not part of the contract.
     const faults = 'code' in fresh
       ? [fresh, ...asked.outputs.map(o => propound({ ...asked, outputs: [o] }, basis, history))]
       : [];
     if (faults.length && station === '..') faults.push({ code: 'invalid_request' });
     if (interrupted) {
-      faults.push({ code: trouble === 'revoked' ? 'permission_denied' : 'invalid_request' });
+      const codes = {
+        revoked: 'permission_denied',
+        mutated: 'invalid_request',
+        crashed: 'unexpected',
+      };
+      faults.push({ code: codes[trouble as keyof typeof codes] });
     }
     if (dispatched) expect(faults).toEqual([]);
     if (!dispatched || !('value' in fresh)) {
@@ -359,21 +569,30 @@ function run(
         reach('refused a tie between known measures');
       }
       reach('refused as ' + code);
+      if (current && code === 'ambiguous_match' && live.inputs === 'rival' && !reads.length) {
+        reach('refused a parameter that may be an input');
+      }
+      if (code === 'removed') {
+        expect(noticed(asked, contractOf(basis))).toBe(true);
+        if (reads.some(r => r.shape === shape)) {
+          reach('a removal stopped a read that had succeeded');
+        }
+      }
       continue;
     }
 
-    const revision = basis.info.version;
+    const contractVersion = basis.info.version;
     expect(dispatched.request).toEqual({
       ...fresh.value.request,
       provider: step.name,
-      expectedRevision: revision,
+      expectedContractVersion: contractVersion,
     });
     if (!dispatched.reply) {
       refused('provider_failed');
       continue;
     }
     const { body, fields } = dispatched.reply;
-    if (dispatched.reply.revision !== revision) {
+    if (dispatched.reply.contractVersion !== contractVersion) {
       refused(trouble === 'outage' ? 'provider_failed' : 'stale_reply');
       reach(trouble === 'outage' ? 'refresh failed after drift' : 'drift withheld a reply');
       continue;
@@ -383,15 +602,38 @@ function run(
       reach('decode failed');
       continue;
     }
+    // The reply came from this contract version, so only its own declaration says what it may hold.
+    if (undeclared(trouble, live)) {
+      refused('invalid_reply');
+      reach(
+        trouble === 'empty' ? 'refused an undeclared null' : 'refused a fraction for an integer',
+      );
+      continue;
+    }
 
     // Each value names its field, so equal values mean the session used the fresh proposal's binding.
     if (!('value' in outcome)) throw Error('refused a good reply as ' + outcome.code);
     const checked = fresh.value;
     expect(outcome.value).toEqual(checked.decode(body));
-    expect(dispatched.request).toMatchObject(request);
+    expect(noticed(asked, live)).toBe(false);
+    // Exactly these inputs, whatever else the contract offers.
+    expect(dispatched.request).toEqual({
+      ...request,
+      provider: step.name,
+      expectedContractVersion: contractVersion,
+    });
+    // Only an ID that an earlier read taught can tell an input from a parameter that shares its label.
+    if (live.inputs === 'rival') expect(reads.length).toBeGreaterThan(0);
     // Exactly one measure may be right. Two known ones must have been refused.
-    const returned = asked.outputs.map(o => fields.get(outcome.value[o.name]));
-    expect(right.map(known => known.map(m => m.path))).toEqual(returned.map(path => [path]));
+    if (trouble === 'empty') {
+      // A null cannot name the field it came from. Still, exactly one measure must be right.
+      expect(outcome.value).toEqual(Object.fromEntries(asked.outputs.map(o => [o.name, null])));
+      expect(right.map(known => known.length)).toEqual(asked.outputs.map(() => 1));
+      reach('returned a declared null');
+    } else {
+      const returned = asked.outputs.map(o => fields.get(outcome.value[o.name]));
+      expect(right.map(known => known.map(m => m.path))).toEqual(returned.map(path => [path]));
+    }
     for (const [{ id }] of right) {
       if (id && accepted.includes(live.title)) taught.push({ id, title: live.title });
     }
@@ -400,24 +642,43 @@ function run(
     const last = reads.at(-1);
     if (reused) {
       reach('reused a binding');
-      if (last && last.revision !== revision) reach('reused a binding after drift');
+      if (last && last.contractVersion !== contractVersion) reach('reused a binding after drift');
+      if (last && last.form !== live.form) reach('reused a binding for another published form');
       if (reads.length && reads.every(r => r.station !== station)) {
         reach('reused a binding for a new input value');
       }
     }
-    if (reads.some(r => r.revision === revision && r.shape === shape && r.station !== station)) {
+    if (
+      reads.some(r =>
+        r.contractVersion === contractVersion && r.shape === shape && r.station !== station
+      )
+    ) {
       reach('read again with another input value');
     }
-    if (last && last.revision !== revision && reads.some(r => r.revision === revision)) {
-      reach('returned to an earlier revision');
+    if (
+      last && last.contractVersion !== contractVersion
+      && reads.some(r => r.contractVersion === contractVersion)
+    ) {
+      reach('returned to an earlier contract version');
     }
     if (live.moved) reach('read a moved contract');
+    if (live.notice !== 'none') reach('read beside a notice for something else');
     if (providers[step.name === 'A' ? 'B' : 'A'].reads.length) {
       reach('read one provider after learning another');
     }
     if ('code' in cold) reach('only history allowed the read');
+    const own = new Map([...history].filter(([key]) => provider.own.has(key)));
+    if ('code' in propound(asked, basis, own)) reach('only a held reply allowed the read');
+    for (const key of checked.identities.keys()) provider.own.add(key);
     if (live.extra === 'twin') reach('one known ID settled a tie');
-    reads.push({ revision, shape, station });
+    if (live.inputs === 'rival') reach('one known ID settled a tie between parameters');
+    if (live.inputs === 'relaxed') reach('filled an optional parameter');
+    if (live.inputs === 'added') reach('left out an optional parameter');
+    if (reused && last && last.inputs !== live.inputs) {
+      reach('reused a binding after a parameter became optional, required or was added');
+    }
+    if (asked.outputs.some(o => o.scope === null)) reach('read an output that declares no scope');
+    reads.push({ contractVersion, form: live.form, inputs: live.inputs, shape, station });
   }
 }
 
@@ -428,6 +689,10 @@ const plain: Contract = {
   ids: 'kept',
   version: '1',
   extra: 'none',
+  form: 'plain',
+  notice: 'none',
+  dropped: false,
+  inputs: 'required',
   release: 1,
 };
 const reading = (shape: number, station = 'S17'): Step => (
@@ -442,7 +707,7 @@ function world(first: Contract, second: Contract, kinds: Kind[], steps: Step[]):
   }];
 }
 const examples = [
-  // Within one revision, reading the inches makes the cached millimetre binding refusable.
+  // Within one contract version, reading the inches makes the cached millimetre binding refusable.
   world(
     { ...plain, ids: 'none', extra: 'inches' },
     plain,
@@ -460,6 +725,9 @@ const examples = [
       reading(0),
       reading(0),
       reading(0, 'S18'),
+      reading(0),
+      reading(1),
+      reading(1, 'S18'),
     ],
   ),
 ];
@@ -476,7 +744,7 @@ it.each(Object.keys(proposers) as Proposer[])(
         run(world, proposer, state => {
           reached[state] = (reached[state] ?? 0) + 1;
         })),
-      { seed: Number(seed ?? 1), numRuns: Number(runs ?? 300), path, examples },
+      { seed: Number(seed ?? 1), numRuns: Number(runs ?? 400), path, examples },
     );
     if (runs) console.log(proposer, reached);
     // A state the search stops reaching is one the property no longer checks.

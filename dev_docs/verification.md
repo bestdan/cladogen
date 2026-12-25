@@ -1,15 +1,16 @@
 # Verifying the read path
 
-Two things hold the read path up: a property that searches for cache mistakes, and a check that the
-tests as a whole still notice mistakes. This page covers the property first.
+Three things hold the read path up: a property that searches for cache mistakes, a check that runs the
+library on real API documents, and a check that the tests as a whole still notice mistakes. This page covers the
+property first.
 
 [`tests/reuse.test.ts`](../tests/reuse.test.ts) is the contract for anything that changes how
 `session` caches, refreshes or learns. It runs random sequences of publications and reads against
-one session. After each read it checks what was requested, returned or refused against a fresh
-proposal from the same evidence. It never inspects the cache, so a new cache design must pass it
+one session. Some of the reads are of replies that the host already has. After each read it checks what was
+requested, returned or refused against a fresh proposal from the same evidence. It never inspects the cache, so a new cache design must pass it
 unchanged.
 
-It runs in `just check` with a fixed seed and 300 generated worlds, so CI gives the same result every
+It runs in `just check` with a fixed seed and 400 generated worlds, so CI gives the same result every
 time. It searches. It does not prove.
 
 Every world runs twice, because `session` keys its cache differently for the two kinds of proposer.
@@ -25,17 +26,39 @@ that both qualify. That is gone, because such a read is now
 
 ## Search further
 
-Search with a new seed and more worlds before merging a change to `src/session.ts` or
-`src/evidence.ts`. 10,000 worlds take a few minutes. Setting `PROPERTY_RUNS` also prints how often
+Search with a new seed and more worlds before merging a change to `src/session.ts`,
+`src/evidence.ts` or `src/document.ts`. 10,000 worlds take a few minutes. Setting `PROPERTY_RUNS` also prints how often
 each state was reached with each proposer.
 
 ```sh
 PROPERTY_SEED=$(date +%s) PROPERTY_RUNS=10000 pnpm test reuse
 ```
 
+## Check real documents
+
+Run the library on four public OpenAPI documents before merging a change to `src/document.ts` or `src/evidence.ts`, and
+paste the summary it prints into the pull request.
+
+```sh
+node dev_docs/research/experiments/public-apis/run.mjs
+```
+
+It takes under a minute. The first run downloads 25 MB, so a sandboxed agent needs network access for it.
+
+| It reports               | What to do                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| A crash or a wrong value | It is a bug. Fix it, and add the smallest document that shows it to `tests`                                                    |
+| Changed counts           | Explain why in the pull request, then run again with `--update` to accept them. A higher number of reads is not a reason alone |
+| The same counts          | Nothing                                                                                                                        |
+
+A pass shows little beyond ties and unusual shapes, and does not replace the property test or `test-integrity`. The
+[check's own page](research/experiments/public-apis/README.md) explains how it knows the right answer. The decisions say
+[what it is for](decisions/2026-12-25-check-public-api-documents-for-faults.md) and
+[why it is run by hand](decisions/2026-12-25-pin-public-api-documents-and-run-by-hand.md).
+
 ## Replay a failure
 
-A failure prints its `seed`, its `path` and the shortest sequence the search could reduce it to. Pass
+A failure of the property prints its `seed`, its `path` and the shortest sequence the search could reduce it to. Pass
 both back to run only that sequence:
 
 ```sh
@@ -119,6 +142,9 @@ requirement, or if keeping the harness in step costs more than the change it che
 ```sh
 node dev_docs/research/2026-12-23-tla-ts-trial/references/run.mjs
 ```
+
+The trial is a dated record, and its harness calls the contract version `revision`. Run it in a checkout of an
+earlier commit, such as `9e69f78`. To check later code, use a copy of the harness and the runner with the name changed.
 
 It takes about four minutes and installs a pinned version into a temporary directory. Keep the default
 of one worker, because four workers crash. For a new operation, copy the harness and the runner, add the operation to

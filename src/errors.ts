@@ -3,18 +3,20 @@ const actions = {
   permission_denied: 'Obtain explicit authorization for this provider.',
   invalid_request: 'Correct the caller requirement.',
   invalid_publication: 'Ask the publisher to correct the contract.',
+  removed: 'Do without it, or use a fallback that the host already has.',
   no_match: 'Supply the missing evidence, such as an accepted label.',
   ambiguous_match: 'Supply evidence that selects one candidate.',
   incompatible_definition: 'Require a definition compatible with the request.',
   invalid_proposal: 'Discard the proposal and correct its source.',
-  stale_binding: 'Rebuild the binding against the current revision.',
-  stale_reply: 'Discard the reply. The contract is refreshed, so a separate read may proceed.',
+  stale_binding: 'Rebuild the binding against the current contract version.',
+  stale_reply: 'Withhold the value until a reply and its contract name the same version.',
   invalid_reply: 'Withhold the result and investigate the provider response.',
   provider_failed: 'Apply the host transport policy.',
 };
 
 export type FailureCode = keyof typeof actions;
 // 'discover' precedes dispatch. 'refresh' is rediscovery after a drifted reply.
+// 'reply' is a reply that the host already had, so Cladogen dispatched nothing.
 export type FailureStage =
   | 'request'
   | 'discover'
@@ -22,7 +24,8 @@ export type FailureStage =
   | 'validate'
   | 'dispatch'
   | 'refresh'
-  | 'decode';
+  | 'decode'
+  | 'reply';
 export type FailureTarget = { kind: 'operation' } | { kind: 'input' | 'output'; name: string };
 
 // Reasons are fixed text. Only names chosen by the caller may be added, so an

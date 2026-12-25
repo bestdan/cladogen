@@ -1,0 +1,26 @@
+[
+  {
+    "name": "GitHub",
+    "url": "https://raw.githubusercontent.com/github/rest-api-description/f95a79452bdf3101fda195f9f088f469158c705a/descriptions/api.github.com/api.github.com.json",
+    "sha256": "4dce9e1717057156657c7206ad42bff60f6ca1e6982a4525d75ad5fcc2f1ceb3",
+    "licence": "MIT"
+  },
+  {
+    "name": "Stripe",
+    "url": "https://raw.githubusercontent.com/stripe/openapi/bcfd59f49dcac84a84d63d304c62793dff6e5916/openapi/spec3.json",
+    "sha256": "7cff4cc46d0654101a36a3302f7544640f5f73e4f3cad6f264f0e23c19fa1776",
+    "licence": "MIT"
+  },
+  {
+    "name": "Twilio",
+    "url": "https://raw.githubusercontent.com/twilio/twilio-oai/67eef840d6932e4cb5f6f43db59cda2bbfcd82bf/spec/json/twilio_api_v2010.json",
+    "sha256": "8f8e40c6f0e3c9bda98cacb0610316ac2f86ceb5ef4cb68486bb2f6c99e37f3b",
+    "licence": "MIT"
+  },
+  {
+    "name": "DigitalOcean",
+    "file": "digitalocean/openapi.json.gz",
+    "sha256": "59bd2900508446b6a7c576bc2f761dc43902fa0b0072a71d91e338d2afcaf8b1",
+    "licence": "Apache-2.0"
+  }
+]

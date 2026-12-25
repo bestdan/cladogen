@@ -56,7 +56,7 @@ function inspect(doc: Publication) {
 
 it('resolves the installed assignments against A v1 and the independent key', () => {
   const { route, get, leaf, path } = inspect(original);
-  expect(original.info).toEqual({ title: binding.provider, version: binding.revision });
+  expect(original.info).toEqual({ title: binding.provider, version: binding.contractVersion });
   expect(binding.operationId).toBe(get.operationId);
   expect(get.summary).toBe(requirement.operation);
   const { station, start, end } = requirement.inputs;

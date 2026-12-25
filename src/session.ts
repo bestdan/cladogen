@@ -1,8 +1,10 @@
-import type { Binding, Publication } from './contract';
+import type { Binding, OpenApiDocument, Publication } from './contract';
+import { documentInfo } from './document';
 import { validate } from './engine';
 import { ReadError } from './errors';
 import type { Prior, Requirement } from './evidence';
 import { propose } from './propose';
+import { type HeldRequirement, selectOutputs } from './reply';
 
 // Publications, requirements and bindings are plain JSON. Evidence also owns sets.
 function copyJson<T>(data: T): T {
@@ -34,12 +36,15 @@ function utf8Length(text: string) {
 
 export type Request = ReturnType<typeof validate>['request'] & {
   provider: string;
-  expectedRevision: string;
+  expectedContractVersion: string;
 };
 export type Provider = {
   discover(): Publication;
-  dispatch(request: Request): { revision?: string; body?: unknown };
+  dispatch(request: Request): { contractVersion?: string; body?: unknown };
 };
+
+// A reply to a call that the host made, and the contract version it names.
+export type HeldReply = { contractVersion?: string; body?: unknown };
 
 export function offline(current: () => Publication, execute: (request: Request) => unknown) {
   let executions = 0;
@@ -49,11 +54,11 @@ export function offline(current: () => Publication, execute: (request: Request) 
       return executions;
     },
     dispatch(request: Request) {
-      const { title, version: revision } = current().info;
+      const { title, version: contractVersion } = current().info;
       if (request.provider !== title) throw new Error('unexpected provider identity');
-      if (revision !== request.expectedRevision) return { revision };
+      if (contractVersion !== request.expectedContractVersion) return { contractVersion };
       executions++;
-      return { revision, body: execute(request) };
+      return { contractVersion, body: execute(request) };
     },
   };
 }
@@ -68,7 +73,7 @@ type State = {
 };
 const maxRejected = 1000;
 
-// Provider state owns exactly one discovered revision. Each entry carries the
+// Provider state owns exactly one discovered contract version. Each entry carries the
 // versions of just the elements it used, so unrelated changes need no repair.
 export function session(proposer = propose) {
   const providers = new Map<string, State>();
@@ -83,6 +88,15 @@ export function session(proposer = propose) {
     dispatches: 0,
   };
 
+  function stateOf(name: string) {
+    let state = providers.get(name);
+    if (!state) {
+      state = { rejected: new Set(), prior: new Map(), entries: new Map() };
+      providers.set(name, state);
+    }
+    return state;
+  }
+
   function discover(name: string, source: Provider, stage: 'discover' | 'refresh') {
     let doc: Publication;
     try {
@@ -92,7 +106,7 @@ export function session(proposer = propose) {
     }
     counts.discoveries++;
     counts.discoveryBytes += utf8Length(JSON.stringify(doc));
-    if (doc?.info?.title !== name || !doc.info.version) {
+    if (documentInfo(stage, doc).title !== name) {
       throw new ReadError('invalid_publication', stage, 'invalid publication identity');
     }
     return doc;
@@ -114,14 +128,14 @@ export function session(proposer = propose) {
     state.entries = new Map();
     for (const [key, entry] of entries) {
       counts.revalidations++;
-      const binding = { ...entry.binding, revision: doc.info.version };
+      const binding = { ...entry.binding, contractVersion: doc.info.version };
       try {
         const checked = validate(entry.caller, doc, state.prior, binding);
         state.entries.set(key, { ...entry, binding, meanings: checked.identities });
       } catch (error) {
         if (error instanceof ReadError) counts.evictions++;
         // An unexpected fault says nothing about this entry's meaning, and must
-        // not block unrelated reads. If the revision changed, the entry's old one
+        // not block unrelated reads. If the contract version changed, the entry's old one
         // forces a new proposal. If not, validation before dispatch still applies.
         // Either way a read that needs the faulty part meets the fault itself.
         else state.entries.set(key, entry);
@@ -135,11 +149,7 @@ export function session(proposer = propose) {
       throw new ReadError('permission_denied', 'request', 'unauthorized provider');
     }
     const c = copyJson(caller);
-    let state = providers.get(name);
-    if (!state) {
-      state = { rejected: new Set(), prior: new Map(), entries: new Map() };
-      providers.set(name, state);
-    }
+    const state = stateOf(name);
     const lookup = JSON.stringify(c);
     // A rejected requirement may never reach dispatch to learn about drift.
     // Only a later attempt for this requirement, values included, forces another
@@ -164,7 +174,7 @@ export function session(proposer = propose) {
         counts.lookups++;
         let entry = reuse ? entries.get(key) : undefined;
         if (
-          entry && entry.binding.revision === doc.info.version
+          entry && entry.binding.contractVersion === doc.info.version
           && [...entry.meanings].every(([id, m]) =>
             !prior.has(id) || prior.get(id)?.version === m.version
           )
@@ -228,19 +238,52 @@ export function session(proposer = propose) {
       reply = source.dispatch({
         ...checked.request,
         provider: name,
-        expectedRevision: doc.info.version,
+        expectedContractVersion: doc.info.version,
       });
     } catch (cause) {
       throw new ReadError('provider_failed', 'dispatch', 'dispatch failed', { cause });
     }
-    if (reply?.revision !== doc.info.version) {
+    if (reply?.contractVersion !== doc.info.version) {
       refresh(name, state, source, 'refresh');
-      throw new ReadError('stale_reply', 'dispatch', 'stale revision');
+      throw new ReadError('stale_reply', 'dispatch', 'stale contract version');
     }
     const values = checked.decode(reply.body);
     for (const [id, meaning] of checked.identities) prior.set(id, meaning);
     for (const [key, entry] of parts) entries.set(key, entry);
     return values;
   }
-  return { read, counts };
+
+  function requireProvider(name: string, doc: OpenApiDocument) {
+    if (documentInfo('validate', doc).title !== name) {
+      throw new ReadError('invalid_publication', 'validate', 'invalid publication identity');
+    }
+  }
+
+  // For a host that makes the call itself. Refuses what `readReply` would refuse with this contract,
+  // so that the host can find out before it calls. It teaches nothing.
+  function checkOutputs(name: string, doc: OpenApiDocument, wanted: HeldRequirement) {
+    requireProvider(name, doc);
+    selectOutputs(wanted, doc, stateOf(name).prior);
+  }
+
+  // Read a reply that the host already has. It selects again, because another read may have taught
+  // an ID since the check. The same reply can be read any number of times.
+  function readReply(
+    name: string,
+    doc: OpenApiDocument,
+    wanted: HeldRequirement,
+    reply: HeldReply,
+  ) {
+    // Compared first, because the wrong contract's other faults say nothing about this reply.
+    if (reply?.contractVersion !== documentInfo('validate', doc).version) {
+      throw new ReadError('stale_reply', 'reply', 'reply names another contract version, or none');
+    }
+    requireProvider(name, doc);
+    const { prior } = stateOf(name);
+    const { identities, decode } = selectOutputs(wanted, doc, prior);
+    const values = decode(reply.body, 'reply');
+    for (const [key, meaning] of identities) prior.set(key, meaning);
+    return values;
+  }
+  return { read, checkOutputs, readReply, counts };
 }

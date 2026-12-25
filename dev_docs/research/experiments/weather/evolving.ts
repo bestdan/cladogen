@@ -1,15 +1,24 @@
-import type { Publication } from '../../../../src/contract';
+import type { OutputSchema, Parameter, Publication } from '../../../../src/contract';
 import { original } from './client/installed';
 import { ordinary, revised } from './publications';
 
-// One contract a provider may publish. The revision spells out every choice, so two contracts
-// share a revision only if they are identical, and a provider can return to an earlier one.
+// One contract a provider may publish. The contract version spells out every choice, so two contracts
+// share one only if they are identical, and a provider can return to an earlier one.
 export type Contract = {
   moved: boolean;
   title: 'Precipitation amount' | 'Gauge catch' | 'Reworded';
   ids: 'kept' | 'replaced' | 'none' | 'swapped';
   version: '1' | '2';
-  extra: 'none' | 'forecast' | 'twin' | 'inches' | 'broken';
+  extra: 'none' | 'forecast' | 'undeclared' | 'twin' | 'inches' | 'clutter';
+  // How every output states its unit and type.
+  form: 'plain' | 'prose' | 'integer' | 'optional' | 'either';
+  // What the publisher says it removed: the operation, or the output of that kind.
+  notice: 'none' | 'operation' | 'Observed' | 'Forecast' | 'undeclared' | 'inches';
+  // Whether the operation is really gone, if the notice names it. If not, whether the main output is.
+  dropped: boolean;
+  // Whether the inputs become optional, or the operation gains an optional parameter that no input
+  // names, or one that shares an input's label.
+  inputs: 'required' | 'relaxed' | 'added' | 'rival';
   release: 1 | 2;
 };
 
@@ -19,8 +28,29 @@ movedB.paths['/totals/{sensor}'].get.parameters[1].name = 'after';
 const bases = { A: [original, revised], B: [ordinary, movedB] };
 export type Name = keyof typeof bases;
 
+type Facts = Pick<OutputSchema, 'title' | 'x-scope' | 'x-identity'>;
+function output(facts: Facts, unit: string, form: Contract['form']): OutputSchema {
+  const description = 'Total since the last reading, or nothing if the gauge was off.';
+  switch (form) {
+    case 'prose':
+      return { ...facts, type: 'number', description, 'x-unit': unit };
+    case 'integer':
+      return { ...facts, type: 'integer', 'x-unit': unit };
+    case 'optional':
+      return { ...facts, type: ['number', 'null'], description, 'x-unit': unit };
+    case 'either':
+      return {
+        ...facts,
+        description,
+        anyOf: [{ type: 'number', 'x-unit': unit }, { type: 'null' }],
+      };
+    default:
+      return { ...facts, type: 'number', description: 'Unit: ' + unit };
+  }
+}
+
 export function evolve(name: Name, contract: Contract): Publication {
-  const { moved, title, ids, version, extra } = contract;
+  const { moved, title, ids, version, extra, form, notice, dropped, inputs } = contract;
   const doc = structuredClone(bases[name][Number(moved)]);
   doc.info.version = Object.values(contract).join('/');
   const [{ get }] = Object.values(doc.paths);
@@ -28,36 +58,83 @@ export function evolve(name: Name, contract: Contract): Publication {
   const { observed } = properties;
   if (observed.type !== 'object') throw Error('fixture');
   const [[field, leaf]] = Object.entries(observed.properties);
-  if (leaf.type !== 'number') throw Error('fixture');
+  if (leaf.type === 'object') throw Error('fixture');
 
-  leaf.title = title;
-  if (ids === 'none') delete leaf['x-identity'];
-  else leaf['x-identity'] = { id: ids === 'replaced' ? 'second' : 'first', version };
+  const facts: Facts = { title, 'x-scope': leaf['x-scope'] };
+  if (ids !== 'none') {
+    facts['x-identity'] = { id: ids === 'replaced' ? 'second' : 'first', version };
+  }
+  const own = output(facts, 'mm', form);
+  observed.properties = { [field]: own };
   if (ids === 'swapped') {
     const [start, end] = get.parameters.filter(p => p.schema.format);
     [start['x-identity'], end['x-identity']] = [end['x-identity'], start['x-identity']];
   }
 
-  // Another measure under the same label: in its own scope, beside this one, or in another unit.
+  if (inputs === 'relaxed') {
+    for (const parameter of get.parameters) {
+      if (parameter.in === 'query') parameter.required = false;
+    }
+  }
+  const [start] = get.parameters.filter(p => p.schema.format);
+  const added: Record<string, Parameter[]> = {
+    added: [
+      { name: 'round', in: 'query', description: 'Rounding', schema: { type: 'string' } },
+      // Nor is it of a kind that Cladogen could fill.
+      { name: 'trace', in: 'header', schema: { $ref: '#/components/schemas/Other' } } as never,
+    ],
+    rival: [{ name: 'since', in: 'query', description: start.description, schema: start.schema }],
+  };
+  // First, so that a proposal that ignores the tie takes it.
+  get.parameters.unshift(...added[inputs] ?? []);
+
+  // Another measure under the same label: in its own scope, in none, beside this one, or in another
+  // unit.
   const sibling = {
-    ...leaf,
+    ...facts,
     'x-identity': { id: ids === 'replaced' ? 'first' : 'second', version: '1' },
   };
   if (extra === 'forecast') {
     properties.forecast = {
       type: 'object',
-      properties: { outlook: { ...sibling, 'x-scope': 'Forecast' } },
+      properties: { outlook: output({ ...sibling, 'x-scope': 'Forecast' }, 'mm', form) },
     };
   }
-  if (extra === 'twin') observed.properties = { twin: sibling, [field]: leaf };
+  if (extra === 'undeclared') {
+    const { 'x-scope': _, ...unscoped } = sibling;
+    observed.properties = { undeclared: output(unscoped, 'mm', form), [field]: own };
+  }
+  if (extra === 'twin') observed.properties = { twin: output(sibling, 'mm', form), [field]: own };
   if (extra === 'inches') {
-    observed.properties.inches = {
-      ...sibling,
-      description: 'Unit: in',
-      'x-identity': { id: 'inches', version: '1' },
-    };
+    const inches = { ...facts, 'x-identity': { id: 'inches', version: '1' } };
+    observed.properties.inches = output(inches, 'in', form);
   }
-  // The library does not validate structure, so this surfaces as an unexpected exception.
-  if (extra === 'broken') Reflect.set(observed.properties, 'broken', null);
+  // Parts that Cladogen does not read, in a published shape it does not model. A read that finds its
+  // output must not notice. One that finds none is refused because of the reference.
+  if (extra === 'clutter') {
+    const unlisted = { type: 'object', additionalProperties: { type: 'number' } };
+    const reference = { $ref: '#/components/schemas/Other' };
+    Object.assign(observed.properties, { unlisted, reference, broken: null });
+    Object.assign(doc.paths, { '/clutter': { get: { parameters: [reference] }, post: {} } });
+  }
+
+  if (notice === 'operation') {
+    const { summary, operationId } = get;
+    doc['x-removed'] = [{ labels: [summary], operationIds: [operationId] }];
+    if (dropped) {
+      const archive = { id: 'archive', version: '1' };
+      Object.assign(get, { summary: 'Archive', operationId: 'archive', 'x-identity': archive });
+    }
+    return doc;
+  }
+  if (dropped) delete observed.properties[field];
+  if (notice !== 'none') {
+    const scope = notice === 'undeclared' ? undefined : notice === 'Forecast' ? notice : 'Observed';
+    get['x-removed'] = [{
+      labels: ['Precipitation amount', 'Gauge catch'],
+      unit: notice === 'inches' ? 'in' : 'mm',
+      scope,
+    }];
+  }
   return doc;
 }

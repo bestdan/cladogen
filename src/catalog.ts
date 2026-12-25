@@ -1,4 +1,5 @@
 import type { Binding, Identity, Publication } from './contract';
+import { documentInfo } from './document';
 import { ReadError } from './errors';
 import type { Capability, Requirement } from './evidence';
 import { normalize } from './evidence';
@@ -6,10 +7,10 @@ import { assemble } from './propose';
 
 export type Alias = Identity & {
   provider: string;
-  revision: string;
+  contractVersion: string;
   operationId: string;
   alias: string;
-} & ({ kind: 'operation' | 'input' } | { kind: 'output'; scope: string });
+} & ({ kind: 'operation' | 'input' } | { kind: 'output'; scope: string | null });
 
 export type Answer = { binding: Binding; facts: Alias[] };
 export type Catalog = (query: Capability) => Answer | null;
@@ -41,10 +42,11 @@ export function symbolic(c: Requirement): Capability {
 export function catalog(doc: Publication, definitions: Alias[]): Catalog {
   return query => {
     try {
+      const { title, version } = documentInfo('propose', doc);
       const requested = (label: string, aliases: string[] | undefined, alias: string) =>
         [label, ...aliases ?? []].some(word => normalize(word) === normalize(alias));
       const facts = definitions.filter(f => {
-        if (f.provider !== doc.info.title || f.revision !== doc.info.version) return false;
+        if (f.provider !== title || f.contractVersion !== version) return false;
         if (f.kind === 'operation') {
           return requested(query.operation, query.operationAliases, f.alias);
         }

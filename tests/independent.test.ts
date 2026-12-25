@@ -61,22 +61,43 @@ it('checks and runs a complete exposed set covering every mechanism', () => {
   expect(summary).toEqual({ match: keys.expectations.length - 1, disputed: 1 });
 });
 
+// Three of these reads return a null that their publication never declared, which the rules then
+// allowed. dev_docs/decisions/2026-12-24-read-ordinary-units-and-types.md now has them refused. A
+// refused reply teaches no ID, so the fourth cannot follow a new label.
+const superseded: Record<string, string> = {
+  'weather-61 first': 'invalid_reply',
+  'weather-61 after': 'no_match',
+  'infra-30 repeat': 'invalid_reply',
+  'infra-31 repeat': 'invalid_reply',
+};
+// The published files keep their recorded hashes, so they still use the names from before
+// `contractVersion`.
+const renamed = (source: string) =>
+  source
+    .replaceAll('"expectedRevision"', '"expectedContractVersion"')
+    .replaceAll('"revision"', '"contractVersion"')
+    .replaceAll('"revision-skip"', '"contract-version-skip"');
 // These cases were published after their one independent run, so they only catch regressions now.
 it.each([
-  ['weather', { match: 328, disputed: 33 }],
-  ['infra', { match: 141 }],
+  ['weather', { match: 326, disputed: 33, 'unnecessary refusal': 2 }],
+  ['infra', { match: 139, 'unnecessary refusal': 2 }],
   ['science', { match: 144, disputed: 8 }],
 ])('still meets every published %s prediction', (domain, counts) => {
   const file = (name: string) =>
-    readFileSync(
+    renamed(readFileSync(
       `dev_docs/research/2026-12-22-independent-run/references/${domain}.${name}.json`,
       'utf8',
-    );
+    ));
   const checked = check({ inputs: file('inputs'), keys: file('keys'), second: file('second') });
   expect(checked.problems).toEqual([]);
   const { reads, summary } = run(library, checked);
   expect(reads).toHaveLength(checked.keys.length);
-  expect(reads.filter(r => r.verdict !== 'match' && r.verdict !== 'disputed')).toEqual([]);
+  const differ = reads.filter(r => r.verdict !== 'match' && r.verdict !== 'disputed');
+  expect(differ).toEqual(differ.map(r => ({
+    ...r,
+    verdict: 'unnecessary refusal',
+    observed: expect.objectContaining({ code: superseded[r.case + ' ' + r.read] }),
+  })));
   // A read that newly differs in a field its key leaves open is no failure, but should be noticed.
   expect(summary).toEqual(counts);
 });
@@ -180,14 +201,17 @@ const incomplete: [string, (s: Set) => void, string[]][] = [
   ['an ID used by two cases', s => {
     whole(s, 'weather-30').id = 'weather-20';
   }, ['weather-20 is used twice', 'weather-31 must be a variant of a full case']],
-  ['one revision published twice', s => {
+  ['one contract version published twice', s => {
     const { publications } = whole(s, 'weather-80');
     publications.push(publications[0]);
-  }, ['weather-80 publishes one revision twice', 'weather-81 publishes one revision twice']],
-  ['a published revision that does not exist', s => {
-    whole(s, 'weather-70').steps[1] = { act: 'publish', provider: 'A', revision: 'v9' };
+  }, [
+    'weather-80 publishes one contract version twice',
+    'weather-81 publishes one contract version twice',
+  ]],
+  ['a published contract version that does not exist', s => {
+    whole(s, 'weather-70').steps[1] = { act: 'publish', provider: 'A', contractVersion: 'v9' };
     s.inputs.cases = [whole(s, 'weather-70')];
-  }, ['weather-70 step 5 publishes a revision that is not in publications']],
+  }, ['weather-70 step 5 publishes a contract version that is not in publications']],
   ['one read ID used in a start and after it', s => {
     const c = whole(s, 'weather-30');
     if (c.steps[0].act === 'read') c.steps[0].id = 'first';
@@ -223,7 +247,7 @@ const incomplete: [string, (s: Set) => void, string[]][] = [
   ]],
   ['a catalog read that expects drift', s => {
     const [lookup] = whole(s, 'weather-80').steps;
-    if (lookup.act === 'read') lookup.reply = { revision: 'r3' };
+    if (lookup.act === 'read') lookup.reply = { contractVersion: 'r3' };
   }, [
     'weather-80 start 1 read 1 uses a catalog, so its reply may only replace the body',
     'weather-81 start 1 read 1 uses a catalog, so its reply may only replace the body',
@@ -304,7 +328,7 @@ const accepted = (path: string[], value: number, station = 'S17') => ({
     path: `/stations/${station}/rain`,
     query: { from: '2030-05-10T08:00:00Z', until: '2030-05-10T09:00:00Z' },
     provider: 'A',
-    expectedRevision: 'v1',
+    expectedContractVersion: 'v1',
   },
   outputs: { amount: { path, value } },
 });
@@ -364,8 +388,12 @@ it('inserts one element and leaves the full case as it was', () => {
 });
 
 it.each<[string, Reply, Result]>([
-  ['a reply without a revision', { revision: null }, refusal('stale_reply', 'dispatch', true)],
-  ['another revision', { revision: 'v2' }, refusal('stale_reply', 'dispatch', true)],
+  [
+    'a reply without a contract version',
+    { contractVersion: null },
+    refusal('stale_reply', 'dispatch', true),
+  ],
+  ['another contract version', { contractVersion: 'v2' }, refusal('stale_reply', 'dispatch', true)],
   ['a dispatch fault', { fault: 'dispatch' }, refusal('provider_failed', 'dispatch', true)],
   [
     'another body',
