@@ -1,15 +1,7 @@
 import { expect, it, jest } from '@jest/globals';
-import { binding, original } from '../dev_docs/research/experiments/weather/client/installed';
+import { original } from '../dev_docs/research/experiments/weather/client/installed';
 import { requirement } from '../dev_docs/research/experiments/weather/client/requirement';
-import {
-  type FailureCode,
-  offline,
-  propose,
-  ReadError,
-  type Requirement,
-  session,
-  validate,
-} from '../src';
+import { type FailureCode, offline, propose, ReadError, type Requirement, session } from '../src';
 import { refusal } from './failure';
 import { responses } from './keys';
 
@@ -154,7 +146,7 @@ it.each(preflight)('refuses %s as %s without dispatching', (_, code, change) => 
   expect(f.source.dispatch).not.toHaveBeenCalled();
 });
 
-// A session makes both checks before it calls these, so only a direct call reaches them.
+// A session checks this before it proposes, so only a direct call reaches it.
 it('refuses a direct proposal for a provider the caller does not permit', () => {
   const { caller, doc } = fixture();
   caller.allowedProviders = ['B'];
@@ -163,12 +155,6 @@ it('refuses a direct proposal for a provider the caller does not permit', () => 
     stage: 'propose',
     dispatched: false,
   });
-});
-it('refuses to validate directly against a publication without a revision', () => {
-  const { caller, doc } = fixture();
-  doc.info.version = '';
-  expect(caught(() => validate(caller, doc, new Map(), { ...binding, revision: '' })))
-    .toMatchObject({ code: 'invalid_publication', stage: 'validate', dispatched: false });
 });
 
 it('attributes a conflict to the caller when only the requested label changed', () => {

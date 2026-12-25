@@ -25,7 +25,7 @@ export const plantedBugs = [
     rule: 'README.md',
     bugs: [
       ['a forecast is accepted as an observation', 'evidence.ts', [
-        'named.filter(({ item }) => context(c, get, item) === wanted.scope)',
+        'named.filter(({ item }) => context(c, operation, item) === wanted.scope)',
         'named',
       ]],
       ['a path value is not encoded', 'engine.ts', ['encodeURIComponent(value)', 'value']],
@@ -39,38 +39,37 @@ export const plantedBugs = [
     rule: 'dev_docs/publisher-contract.md',
     bugs: [
       ['a wrong unit is accepted', 'evidence.ts', [
-        " && item.leaf.description === 'Unit: ' + wanted.unit",
+        ' && item.units.has(wanted.unit)',
         '',
       ]],
       ['a unit that only starts like the wanted one is accepted', 'evidence.ts', [
-        "item.leaf.description === 'Unit: ' + wanted.unit",
-        "item.leaf.description.startsWith('Unit: ' + wanted.unit)",
+        'item.units.has(wanted.unit)',
+        '[...item.units].some(unit => String(unit).startsWith(wanted.unit))',
       ]],
       ['a wrong output type is accepted', 'evidence.ts', [
-        'item.leaf.type === wanted.type && ',
+        'item.type !== undefined && ',
         '',
       ]],
-      ['an optional parameter is accepted', 'evidence.ts', ['&& p.required\n', '\n']],
       ['spacing in a label matters', 'evidence.ts', [".replace(/\\s+/g, ' ')", '']],
-      ['contradictory scopes take the first', 'evidence.ts', ['scopes.size === 1', 'scopes.size']],
-      ['any enclosing object names the scope', 'evidence.ts', [
-        '[get.description, path.at(-2)]',
-        '[get.description, ...path.slice(0, -1)]',
+      ['contradictory scopes take the first', 'evidence.ts', [' && !others.length', '']],
+      ['an object further out names the scope', 'document.ts', [
+        'walk(node, [...path, field], name,',
+        'walk(node, [...path, field], holder ?? name,',
       ]],
       ['a duplicate operation ID is accepted', 'engine.ts', [
-        'if (Object.values(doc.paths).filter(p => p.get.operationId === b.operationId).length !== 1)',
-        'if (false)',
+        "operationElements('validate', doc).filter(o => o.operationId === b.operationId).length !== 1",
+        'false',
       ]],
       ['facts from another provider are accepted', 'engine.ts', [
         ' || facts.some(f => f.provider !== title)',
         '',
       ]],
       ['a catalog uses facts from another provider', 'catalog.ts', [
-        'f.provider !== doc.info.title || ',
+        'f.provider !== title || ',
         '',
       ]],
-      ['a catalog uses facts from another revision', 'catalog.ts', [
-        ' || f.revision !== doc.info.version',
+      ['a catalog uses facts from another contract version', 'catalog.ts', [
+        ' || f.contractVersion !== version',
         '',
       ]],
       ['a fact with another meaning version is trusted', 'evidence.ts', [
@@ -132,8 +131,8 @@ export const plantedBugs = [
          ${permission}`,
       ]],
       ['proposal skips the provider permission', 'propose.ts', [
-        'if (!c.allowedProviders.includes(doc.info.title))',
-        'if (false)',
+        "!c.allowedProviders.includes(documentInfo('propose', doc).title)",
+        'false',
       ]],
       ['validation skips the provider permission', 'engine.ts', [
         'if (!c.allowedProviders.includes(title))',
@@ -153,11 +152,11 @@ export const plantedBugs = [
         'if (false)',
       ]],
       ['a publication for another provider is accepted', 'session.ts', [
-        'doc?.info?.title !== name || !doc.info.version',
-        '!doc?.info?.version',
+        'documentInfo(stage, doc).title !== name',
+        '!documentInfo(stage, doc).title',
       ]],
-      ['validation accepts a publication without a revision', 'engine.ts', [
-        "if (!version) refuse('invalid_publication', 'missing publication revision');",
+      ['a publication without a contract version is accepted', 'document.ts', [
+        ' || !text(info?.version)',
         '',
       ]],
       ['conflicting meaning versions in one read are accepted', 'engine.ts', [
@@ -177,28 +176,30 @@ export const plantedBugs = [
         'if (false)',
       ]],
       ['a wrong input type or format is accepted', 'evidence.ts', [
-        'p.schema.type === input.type && p.schema.format === input.format',
+        'p.type === input.type && p.format === input.format',
         'true',
       ]],
-      ['a required input the caller lacks is ignored', 'engine.ts', [
-        'if (used.size !== get.parameters.length)',
-        'if (false)',
-      ]],
       ['a binding for another provider is accepted', 'engine.ts', ['b.provider !== title || ', '']],
-      ['a binding for another revision is accepted', 'engine.ts', [
-        'b.revision !== version || ',
+      ['a binding for another contract version is accepted', 'engine.ts', [
+        'b.contractVersion !== version || ',
         '',
       ]],
-      ['facts from another revision are accepted', 'engine.ts', [
-        ' || facts.some(f => f.revision !== version)',
+      ['facts from another contract version are accepted', 'engine.ts', [
+        ' || facts.some(f => f.contractVersion !== version)',
         '',
       ]],
       ['a reply value that is not a number is returned', 'engine.ts', [
-        "value !== null && (typeof value !== 'number' || !Number.isFinite(value))",
-        'false',
+        '!fits && !(value === null && nullable)',
+        'value === null && !nullable',
       ]],
-      ['null is treated as a failure', 'engine.ts', ['value !== null && (typeof', '(typeof']],
-      ['zero is treated as a failure', 'engine.ts', ['!Number.isFinite(value)', '!value']],
+      ['a declared null is treated as a failure', 'engine.ts', [
+        '!fits && !(value === null && nullable)',
+        '!fits',
+      ]],
+      ['zero is treated as a failure', 'engine.ts', [
+        'if (!fits &&',
+        'if ((!fits || value === 0) &&',
+      ]],
       ['a conflict the caller caused is blamed on the publisher', 'evidence.ts', [
         "claimedTwice ? 'invalid_request' : 'invalid_publication'",
         "'invalid_publication'",

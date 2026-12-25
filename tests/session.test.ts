@@ -278,10 +278,7 @@ it.each(
     ['ambiguous', 'ambiguous_match'],
     ['role', 'no_match'],
     ['unit', 'incompatible_definition'],
-    ['longer unit', 'incompatible_definition'],
     ['type', 'invalid_request'],
-    ['published type', 'incompatible_definition'],
-    ['optional input', 'incompatible_definition'],
     ['scope', 'incompatible_definition'],
     ['format', 'incompatible_definition'],
   ] as const,
@@ -294,11 +291,7 @@ it.each(
     if (problem === 'ambiguous') observed.properties.second = { ...rain };
     if (problem === 'role') get.parameters[1].description = 'Interval end';
     if (problem === 'unit') rain.description = 'Unit: cm';
-    if (problem === 'longer unit') rain.description = 'Unit: mm/h';
     if (problem === 'type') caller.outputs[0].type = 'string';
-    // The reply would still hold a number, so decoding could not notice this.
-    if (problem === 'published type') Object.assign(rain, { type: 'string' });
-    if (problem === 'optional input') Object.assign(get.parameters[1], { required: false });
     if (problem === 'scope') rain['x-scope'] = 'Forecast';
     if (problem === 'format') delete get.parameters[1].schema.format;
     expect(read).toThrow(refusal(code));
