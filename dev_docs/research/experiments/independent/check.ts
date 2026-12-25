@@ -8,7 +8,11 @@ import { basename, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { Alias, Binding, Capability, Publication } from '../../../../src';
 
-export type Reply = { body?: unknown; revision?: string | null; fault?: 'discover' | 'dispatch' };
+export type Reply = {
+  body?: unknown;
+  contractVersion?: string | null;
+  fault?: 'discover' | 'dispatch';
+};
 export type Read = {
   act: 'read';
   id: string;
@@ -19,7 +23,7 @@ export type Read = {
   reply?: Reply;
   catalog?: Alias[];
 };
-export type Step = { act: 'publish'; provider: string; revision: string } | Read;
+export type Step = { act: 'publish'; provider: string; contractVersion: string } | Read;
 export type Published = { document: Publication; reply: unknown };
 export type Case = {
   id: string;
@@ -61,7 +65,7 @@ export type Result =
       path: string;
       query: Record<string, string>;
       provider: string;
-      expectedRevision: string;
+      expectedContractVersion: string;
     };
     outputs: Record<string, { path: string[]; value: number | null }>;
   }
@@ -87,7 +91,7 @@ export type Keys = { expectations: Expectation[] };
 // it. No list means any single piece. authoring-packet.md says what each one is and where it is
 // documented.
 export const mechanisms: Record<string, Kind[] | undefined> = {
-  'revision-skip': undefined,
+  'contract-version-skip': undefined,
   'second-provider': undefined,
   'return-to-provider': undefined,
   'changed-second-provider': undefined,
@@ -254,7 +258,7 @@ const requirement = shape(
 );
 const binding = shape({
   provider: text,
-  revision: text,
+  contractVersion: text,
   operationId: text,
   inputs: named(shape({ name: text, in: text })),
   outputs: list(shape({ name: text, scope: text, path: list(text, 1) }), 1),
@@ -262,7 +266,7 @@ const binding = shape({
 const alias = shape(
   {
     provider: text,
-    revision: text,
+    contractVersion: text,
     operationId: text,
     kind: oneOf('operation', 'input', 'output'),
     id: text,
@@ -285,7 +289,7 @@ const read = shape(
       {},
       {
         body: json,
-        revision: must(v => v === null || typeof v === 'string', 'a string or null'),
+        contractVersion: must(v => v === null || typeof v === 'string', 'a string or null'),
         fault: oneOf('discover', 'dispatch'),
       },
     ),
@@ -296,7 +300,7 @@ const step: Check = (value, at, report) => {
   const act = isObject(value) ? value.act : undefined;
   if (act === 'read') read(value, at, report);
   else if (act === 'publish') {
-    shape({ act: json, provider: text, revision: text })(value, at, report);
+    shape({ act: json, provider: text, contractVersion: text })(value, at, report);
   } else report(`${at} act must be "publish" or "read"`);
 };
 const fullCase = shape({
@@ -353,7 +357,7 @@ const outcomes: Record<string, Check> = {
         path: text,
         query: named(anyText),
         provider: text,
-        expectedRevision: text,
+        expectedContractVersion: text,
       }),
       outputs: named(
         shape({
@@ -457,7 +461,7 @@ export function timeline(c: Case, start: string): { read: Read; live: Map<string
   return [...c.starts.find(s => s.name === start)!.steps, ...c.steps].flatMap(step => {
     if (step.act === 'read') return [{ read: step, live: new Map(live) }];
     const next = c.publications.find(({ document: { info } }) =>
-      info.title === step.provider && info.version === step.revision
+      info.title === step.provider && info.version === step.contractVersion
     );
     if (next) live.set(step.provider, next);
     return [];
@@ -472,7 +476,7 @@ export function body(read: Read, live: Map<string, Published>) {
 function checkCase(c: Case, report: Report) {
   const repeated = (items: string[]) => new Set(items).size !== items.length;
   if (repeated(c.publications.map(p => JSON.stringify(p.document.info)))) {
-    report('publishes one revision twice');
+    report('publishes one contract version twice');
   }
   if (repeated(c.starts.map(s => s.name))) report('repeats the name of a start');
   const steps = [...c.starts.flatMap(s => s.steps), ...c.steps];
@@ -482,9 +486,13 @@ function checkCase(c: Case, report: Report) {
     if (
       s.act === 'publish'
       && !c.publications.some(({ document: { info } }) =>
-        info.title === s.provider && info.version === s.revision
+        info.title === s.provider && info.version === s.contractVersion
       )
-    ) report(`step ${steps.indexOf(s) + 1} publishes a revision that is not in publications`);
+    ) {
+      report(
+        `step ${steps.indexOf(s) + 1} publishes a contract version that is not in publications`,
+      );
+    }
   }
 
   const distinct = (reply: unknown, at: string) => {
@@ -507,7 +515,7 @@ function checkCase(c: Case, report: Report) {
       const at = `start ${i + 1} read ${j + 1}`;
       if (!live.has(read.provider)) report(`${at} comes before its provider publishes`);
       distinct(read.reply?.body, `${at} reply`);
-      if (read.catalog && (read.reply?.fault || read.reply?.revision !== undefined)) {
+      if (read.catalog && (read.reply?.fault || read.reply?.contractVersion !== undefined)) {
         report(`${at} uses a catalog, so its reply may only replace the body`);
       }
       // Permission is a session's check, and a catalog read has no session.

@@ -7,7 +7,7 @@ import { assemble } from './propose';
 
 export type Alias = Identity & {
   provider: string;
-  revision: string;
+  contractVersion: string;
   operationId: string;
   alias: string;
 } & ({ kind: 'operation' | 'input' } | { kind: 'output'; scope: string | null });
@@ -46,7 +46,7 @@ export function catalog(doc: Publication, definitions: Alias[]): Catalog {
       const requested = (label: string, aliases: string[] | undefined, alias: string) =>
         [label, ...aliases ?? []].some(word => normalize(word) === normalize(alias));
       const facts = definitions.filter(f => {
-        if (f.provider !== title || f.revision !== version) return false;
+        if (f.provider !== title || f.contractVersion !== version) return false;
         if (f.kind === 'operation') {
           return requested(query.operation, query.operationAliases, f.alias);
         }

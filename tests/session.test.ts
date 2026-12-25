@@ -43,7 +43,7 @@ it('reads fresh zero and null with one discovery and one proposal', () => {
   expect(client.read('A', source, requirement)).toEqual({ amount: 0 });
   expect(client.read('A', source, requirement)).toEqual({ amount: null });
   expect(execute.mock.calls).toEqual(
-    Array(2).fill([{ ...originalKey.request, provider: 'A', expectedRevision: 'v1' }]),
+    Array(2).fill([{ ...originalKey.request, provider: 'A', expectedContractVersion: 'v1' }]),
   );
   expect(client.counts).toEqual({
     discoveries: 1,
@@ -73,13 +73,13 @@ it('withholds a result when the contract changes after discovery, then retries s
 });
 
 it.each([undefined, 'unexpected'])(
-  'rejects reply revision %s before accessing the body',
-  revision => {
+  'rejects reply contract version %s before accessing the body',
+  contractVersion => {
     const { source, client, read } = fixture();
     read();
     const body = jest.fn(() => responses.original);
     const dispatch = jest.fn(() => ({
-      revision,
+      contractVersion,
       get body() {
         return body();
       },
@@ -202,8 +202,8 @@ const forgeries: Record<string, (b: Binding) => unknown> = {
   operation: b => {
     b.operationId = 'archive';
   },
-  revision: b => {
-    b.revision = 'v2';
+  contractVersion: b => {
+    b.contractVersion = 'v2';
   },
   roles: b => {
     [b.inputs.start, b.inputs.end] = [b.inputs.end, b.inputs.start];
@@ -249,7 +249,7 @@ it.each(Object.keys(forgeries))('refuses injected %s forgery before dispatch', n
     return b;
   });
   expect(() => client.read('A', source, requirement)).toThrow(
-    refusal(name === 'revision' ? 'stale_binding' : 'invalid_proposal'),
+    refusal(name === 'contractVersion' ? 'stale_binding' : 'invalid_proposal'),
   );
   expect(client.counts.dispatches).toBe(0);
   expect(source.executions).toBe(0);
@@ -747,7 +747,7 @@ const at = (path: string, from = '08', until = '09') => ({
   path,
   query: { from: `2030-05-10T${from}:00:00Z`, until: `2030-05-10T${until}:00:00Z` },
   provider: 'A',
-  expectedRevision: 'v1',
+  expectedContractVersion: 'v1',
 });
 
 it('sends each read’s own station and interval through one binding', () => {
@@ -831,7 +831,7 @@ it('repairs a shared binding once for every station after a move', () => {
     ...revisedKey.request,
     query: { ...revisedKey.request.query, site: value },
     provider: 'A',
-    expectedRevision: 'v2',
+    expectedContractVersion: 'v2',
   }];
   expect(read()).toEqual({ amount: 27 });
   station.value = '..';

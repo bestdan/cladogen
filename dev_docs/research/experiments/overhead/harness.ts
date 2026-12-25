@@ -37,8 +37,8 @@ type Scenario = {
   multiple?: true;
   // Index 0 is the priming read, which happens before the measured steps.
   inputs?: (index: number) => Inputs;
-  // Publish the other revision before every step.
-  revisions?: [Publication, Publication];
+  // Publish the other contract version before every step.
+  versions?: [Publication, Publication];
   // Distinct stations read before the measured steps.
   retained?: number;
 };
@@ -68,9 +68,9 @@ export const scenarios: Record<string, Scenario> = {
   station: { steps: 500, inputs: station },
   interval: { steps: 500, inputs: interval },
   'station-multiple': { steps: 500, multiple: true, inputs: station },
-  'drift-reissued': { steps: 500, revisions: [original, reissued] },
-  'drift-moved': { steps: 500, revisions: [original, revised] },
-  'drift-retained-100': { steps: 50, revisions: [original, reissued], retained: 100 },
+  'drift-reissued': { steps: 500, versions: [original, reissued] },
+  'drift-moved': { steps: 500, versions: [original, revised] },
+  'drift-retained-100': { steps: 50, versions: [original, reissued], retained: 100 },
 };
 
 export function withInputs(c: Requirement, inputs: Inputs): Requirement {
@@ -90,13 +90,13 @@ function refuse(attempt: () => unknown) {
   } catch {
     return;
   }
-  throw new Error('a stale revision was accepted');
+  throw new Error('a stale contract version was accepted');
 }
 
 // Both arms get their own instance of the same source, so counts belong to one arm.
 export function open(name: string, arm: Arm, steps: number, observer?: Observer): Trial {
   const plan = scenarios[name];
-  const first = plan.revisions?.[0] ?? (plan.multiple ? multiple : original);
+  const first = plan.versions?.[0] ?? (plan.multiple ? multiple : original);
   let current = first;
   let n = 0;
   const source = offline(() => current, () => reading(++n));
@@ -120,16 +120,16 @@ export function open(name: string, arm: Arm, steps: number, observer?: Observer)
     if (plan.cold) {
       return { step: i => install(first)(inputs[i + 1]), executions, retained };
     }
-    // The replacement for each revision is already installed, which charges no release to this arm.
-    const installed = new Map((plan.revisions ?? [first]).map(doc => [doc, install(doc)]));
+    // The replacement for each contract version is already installed, which charges no release to this arm.
+    const installed = new Map((plan.versions ?? [first]).map(doc => [doc, install(doc)]));
     let client = installed.get(first)!;
     client(inputs[0]);
     for (let i = 1; i < (plan.retained ?? 1); i++) client(station(i));
-    const { revisions } = plan;
-    if (!revisions) return { step: i => client(inputs[i + 1]), executions, retained };
+    const { versions } = plan;
+    if (!versions) return { step: i => client(inputs[i + 1]), executions, retained };
     return {
       step(i) {
-        publishOther(revisions);
+        publishOther(versions);
         refuse(() => client(inputs[i + 1]));
         client = installed.get(current)!;
         return client(inputs[i + 1]);
@@ -167,11 +167,11 @@ export function open(name: string, arm: Arm, steps: number, observer?: Observer)
   }
   read(callers[0]);
   for (let i = 1; i < (plan.retained ?? 1); i++) read(withInputs(caller, station(i)));
-  const { revisions } = plan;
-  if (!revisions) return { step: i => read(callers[i + 1]), executions, retained };
+  const { versions } = plan;
+  if (!versions) return { step: i => read(callers[i + 1]), executions, retained };
   return {
     step(i) {
-      publishOther(revisions);
+      publishOther(versions);
       refuse(() => read(callers[i + 1]));
       return read(callers[i + 1]);
     },

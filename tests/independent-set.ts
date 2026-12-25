@@ -39,7 +39,11 @@ const [wanted] = rain.outputs;
 const next = { ...wanted, name: 'next', scope: 'Forecast' };
 const snow = { ...rain, outputs: [{ ...wanted, name: 'snow', label: 'Snowfall' }] };
 
-const live = (provider: string, revision: string): Step => ({ act: 'publish', provider, revision });
+const live = (provider: string, contractVersion: string): Step => ({
+  act: 'publish',
+  provider,
+  contractVersion,
+});
 const read = (id: string, provider = 'A', change: Partial<Read> = {}): Read => ({
   act: 'read',
   id,
@@ -90,7 +94,7 @@ const anonymous: Publication = JSON.parse(
   (key, value) => key === 'x-identity' ? undefined : value,
 );
 
-const fact = { provider: 'B', revision: 'r2', operationId: 'readTotals', version: '1' };
+const fact = { provider: 'B', contractVersion: 'r2', operationId: 'readTotals', version: '1' };
 const facts: Read['catalog'] = [
   { ...fact, kind: 'operation', id: 'b01', alias: 'Hourly precipitation' },
   { ...fact, kind: 'input', id: 'b02', alias: 'Station' },
@@ -101,7 +105,7 @@ const facts: Read['catalog'] = [
 
 const moves: Case = {
   id: 'weather-01',
-  shows: 'A measure moves after a revision that the session never reads',
+  shows: 'A measure moves after a contract version that the session never reads',
   publications: [
     { document: original, reply: { observed: { rain: 13 } } },
     { document: versioned(original, 'v2'), reply: { observed: { rain: 20 } } },
@@ -120,7 +124,7 @@ const moves: Case = {
 const outage: Case = {
   ...moves,
   id: 'weather-20',
-  shows: 'Discovery fails once after a revision',
+  shows: 'Discovery fails once after a new contract version',
   starts: [{
     name: 'used',
     steps: [
@@ -257,7 +261,13 @@ const inputs: Inputs = {
   domain: 'weather',
   cases: [
     moves,
-    pair('weather-02', moves, 'revision-skip', after, set([...moved, 'x-identity', 'id'], 'a99')),
+    pair(
+      'weather-02',
+      moves,
+      'contract-version-skip',
+      after,
+      set([...moved, 'x-identity', 'id'], 'a99'),
+    ),
     pair('weather-03', moves, 'moved-field', after, remove([...moved, 'x-identity'])),
     pair('weather-04', moves, 'scope-conflict', after, set([...moved, 'x-scope'], 'Forecast')),
     pair('weather-05', moves, 'unit-conflict', after, set([...moved, 'description'], 'Unit: in')),
@@ -294,7 +304,7 @@ const inputs: Inputs = {
       moves,
       'stale-reply',
       ['used', 'drifted'],
-      set(['starts', 1, 'steps', 3, 'revision'], 'v1'),
+      set(['starts', 1, 'steps', 3, 'contractVersion'], 'v1'),
     ),
     outage,
     pair(
@@ -410,13 +420,13 @@ type Selected = Record<string, { path: string[]; value: number }>;
 const got = (
   key: { request: typeof originalKey.request | object; path: string[]; value: number },
   provider: string,
-  expectedRevision: string,
+  expectedContractVersion: string,
   outputs: Selected = { amount: { path: key.path, value: key.value } },
 ): Expected => {
   const request = key.request as typeof originalKey.request;
   return {
     outcome: 'accept',
-    request: { ...request, provider, expectedRevision },
+    request: { ...request, provider, expectedContractVersion },
     outputs,
   };
 };

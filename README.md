@@ -23,8 +23,8 @@ metadata and how to tell whether adaptation saves work.
 Cladogen comes from _cladogenesis_, the splitting of one evolutionary lineage into several. The
 root is the Greek _klados_, "branch".
 
-APIs evolve too. Each provider is a lineage, and each revision is a descendant that may have moved or
-renamed its fields. A client built for one ancestor has to adapt, and it faces a biologist's question:
+APIs evolve too. Each provider is a lineage, and each contract version is a descendant that may have
+moved or renamed its fields. A client built for one ancestor has to adapt, and it faces a biologist's question:
 are these two things related, or do they only look alike?
 
 | In biology                                                        | In Cladogen                                                             |
@@ -71,7 +71,7 @@ const { amount } = client.read('A', source, requirement);
   for an output that declares none. Leaving `scope` out is refused as `invalid_request`. A condition that you choose, such
   as a station, is an input. Cladogen does not check that the publisher honored it. See [the rule](dev_docs/decisions/2026-12-25-read-outputs-that-declare-no-scope.md).
 - Use a session per trust boundary. Each provider name identifies one trusted publisher. It must
-  advance the revision on every contract change and name it in each reply. See
+  publish a new contract version with every contract change and name it in each reply. See
   [what a publisher must provide](dev_docs/publisher-contract.md).
 - Each selection has its own cache entry, keyed on the full caller context except input values. One
   binding serves every station and interval, and each read validates and sends its own values.
@@ -83,8 +83,9 @@ const { amount } = client.read('A', source, requirement);
 - A successful decode teaches provider-local identities, meaning versions, scopes and approved
   labels. Revoking an alias removes its authority. An incompatible version can block a label match.
   One known ID settles a tie with unknown candidates. If several known IDs fit, the read is refused.
-- Each read validates the assembled binding and requests fresh values. Revision drift discards
-  the reply, rediscovers and revalidates entries. The caller decides whether to try another read.
+- Each read validates the assembled binding and requests fresh values. Cladogen discards a
+  reply that names another contract version, or none. It then discovers the contract again and
+  revalidates entries. The caller decides whether to try another read.
   Failed discovery leaves old entries unavailable. There is no automatic retry.
 - A cooperating publisher may supply a local alias catalog. Pass `symbolic(requirement)` to the
   catalog, then pass its binding and facts to `validate` with the original requirement and
@@ -157,7 +158,7 @@ output, `dispatched` says whether Cladogen attempted a request, and `action` des
 | `ambiguous_match`         | Supply evidence that selects one candidate                                                                          |
 | `incompatible_definition` | Require a definition with a compatible scope, unit, format and meaning version                                      |
 | `invalid_proposal`        | Discard the binding and correct whatever proposed it                                                                |
-| `stale_binding`           | Rebuild the binding, and any catalog facts, against the current revision                                            |
+| `stale_binding`           | Rebuild the binding, and any catalog facts, against the current contract version                                    |
 | `stale_reply`             | Read again if the value is still wanted. If the host called, read the same reply with the contract version it names |
 | `invalid_reply`           | Show no value and investigate the provider's response                                                               |
 | `provider_failed`         | Apply the host's own retry policy. `cause` holds the provider's error                                               |

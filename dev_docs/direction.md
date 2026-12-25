@@ -67,9 +67,9 @@ meaning of the request, authorization and checks on the result.
 
 | Change                                         | What success would look like                                                                                                                             |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Revision of A                                  | Start with a verified mapping. Skip intermediate releases, inspect the current contract and repair only affected selections. Refuse a change in meaning. |
+| New contract version of A                      | Start with a verified mapping. Skip intermediate releases, inspect the current contract and repair only affected selections. Refuse a change in meaning. |
 | First switch to B                              | Keep the same requirement. Start without a translation table. An identical ID in A and B supplies no evidence of equivalence.                            |
-| Return to A, then revisit B after a change     | Reuse each provider's own verified history. Exercise A → B → A and a separate B revision.                                                                |
+| Return to A, then revisit B after a change     | Reuse each provider's own verified history. Exercise A → B → A and a separate contract version of B.                                                     |
 | Evidence disappears                            | Try the same request without IDs and with conflicting scopes. Accept a unique justified mapping, or refuse before dispatch.                              |
 | New capability while existing reads still work | An unchanged host can list and offer a compatible new read without waiting for an error. Cladogen never adds or swaps in a read by itself.               |
 
@@ -87,7 +87,7 @@ that an installed app survives arbitrary upgrades.
    This is for a read the caller knows in advance. One picked from a list would take the operation,
    labels, scope and unit from the contract. The caller would still supply its authorized providers
    and input values.
-2. **Publisher.** Meet the [publisher contract](publisher-contract.md): a revision for every contract change,
+2. **Publisher.** Meet the [publisher contract](publisher-contract.md): a new contract version for every contract change,
    unambiguous labels and units, a scope for any fixed condition, and strict rules for any ID it chooses to publish. A
    publisher that silently reuses an ID for a different meaning can defeat these checks.
 3. **Resolver.** Distinguish the proposed binding from the evidence that authorizes it.

@@ -70,7 +70,7 @@ const preflight: [string, FailureCode, (f: Fixture) => void][] = [
   ['an absent publication', 'invalid_publication', ({ source }) => {
     source.discover.mockReturnValue(undefined as never);
   }],
-  ['no revision', 'invalid_publication', ({ doc }) => {
+  ['no contract version', 'invalid_publication', ({ doc }) => {
     doc.info.version = '';
   }],
   ['one operation ID on two routes', 'invalid_publication', ({ doc, get }) => {
@@ -80,7 +80,7 @@ const preflight: [string, FailureCode, (f: Fixture) => void][] = [
   ['one identity on two matching fields', 'invalid_publication', ({ observed, rain }) => {
     observed.properties.copy = { ...rain };
   }],
-  // Learning a shared ID would let a later revision return the other element under it.
+  // Learning a shared ID would let a later contract version return the other element under it.
   ['one identity on a field the caller did not ask for', 'invalid_publication', f => {
     f.observed.properties.snow = { ...f.rain, title: 'Snow' };
   }],
@@ -183,7 +183,7 @@ it.each(
   ] as const,
 )('withholds %s after one dispatch', (_, body, reason) => {
   const { source, read } = fixture();
-  source.dispatch.mockReturnValue({ revision: 'v1', body });
+  source.dispatch.mockReturnValue({ contractVersion: 'v1', body });
   const error = caught(read);
   expect(error).toEqual(refusal('invalid_reply', reason));
   expect(error).toMatchObject({
@@ -239,7 +239,7 @@ it('separates a failed first discovery from a failed refresh after drift', () =>
   // Neither the old document nor the rejected one may serve the next read.
   expect(read()).toEqual({ amount: 13 });
   expect(source.dispatch).toHaveBeenLastCalledWith(
-    expect.objectContaining({ expectedRevision: 'v2' }),
+    expect.objectContaining({ expectedContractVersion: 'v2' }),
   );
 });
 
@@ -318,10 +318,13 @@ const leaks: [string, FailureCode, (f: Fixture) => void][] = [
     generate.mockImplementation((...args) => ({ ...propose(...args), operationId: secret }));
   }],
   ['a drifted reply', 'stale_reply', ({ source }) => {
-    source.dispatch.mockReturnValue({ revision: secret, body: secret });
+    source.dispatch.mockReturnValue({ contractVersion: secret, body: secret });
   }],
   ['an invalid reply', 'invalid_reply', ({ source }) => {
-    source.dispatch.mockReturnValue({ revision: 'v1', body: { observed: { rain: secret } } });
+    source.dispatch.mockReturnValue({
+      contractVersion: 'v1',
+      body: { observed: { rain: secret } },
+    });
   }],
   ['a discovery error', 'provider_failed', ({ source }) => {
     source.discover.mockImplementation(() => {
