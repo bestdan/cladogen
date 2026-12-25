@@ -413,6 +413,52 @@ it('lets the one known ID settle an input tie, then refuses the unknown input it
   expect(() => read('S18')).toThrow(unfilled);
 });
 
+const evolutions: [string, (f: ReturnType<typeof fixture>) => void][] = [
+  ['the operation gains an optional parameter', ({ get }) => {
+    get.parameters.unshift({
+      name: 'round',
+      in: 'query',
+      description: 'Rounding',
+      schema: { type: 'string' },
+    });
+  }],
+  ['a required parameter becomes optional', ({ get }) => {
+    delete get.parameters[1].required;
+    get.parameters[2].required = false;
+  }],
+];
+it.each(evolutions)('sends the same request and reads the same value after %s', (_, evolve) => {
+  const f = fixture();
+  expect(f.read()).toEqual({ amount: 13 });
+  evolve(f);
+  f.doc.info.version = 'v2';
+  expect(f.read).toThrow(refusal('stale_reply'));
+  expect(f.read()).toEqual({ amount: 13 });
+  expect(session().read('A', f.source, f.caller)).toEqual({ amount: 13 });
+  const request = { ...originalKey.request, provider: 'A' };
+  expect(f.execute.mock.calls).toEqual(
+    ['v1', 'v2', 'v2'].map(expectedContractVersion => [{ ...request, expectedContractVersion }]),
+  );
+  // The binding from before the change still serves.
+  expect(f.client.counts).toMatchObject({ proposals: 1, evictions: 0 });
+});
+
+it('leaves out an optional parameter that shares a label only if a known ID names the input', () => {
+  const { read, doc, get, execute, source, caller } = fixture();
+  expect(read()).toEqual({ amount: 13 });
+  const { 'x-identity': _, ...start } = get.parameters[1];
+  get.parameters.unshift({ ...start, name: 'since', required: false });
+  doc.info.version = 'v2';
+  expect(read).toThrow(refusal('stale_reply'));
+  expect(read()).toEqual({ amount: 13 });
+  expect(execute.mock.lastCall).toEqual([
+    { ...originalKey.request, provider: 'A', expectedContractVersion: 'v2' },
+  ]);
+  expect(() => session().read('A', source, caller)).toThrow(
+    refusal('ambiguous_match', 'ambiguous input: start'),
+  );
+});
+
 it('keeps an inherited result and prototype segments out of decoding', () => {
   const { read, execute, observed, rain, doc, client } = fixture();
   execute.mockReturnValueOnce({ observed: Object.create({ rain: 8 }) });

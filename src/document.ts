@@ -119,6 +119,7 @@ export function operationElements(stage: FailureStage, doc: OpenApiDocument): Op
 }
 
 export type ParameterElement = Element & Location & {
+  // Whether a request must carry it.
   required: boolean;
   type?: unknown;
   format?: unknown;
@@ -139,7 +140,11 @@ export function replySource(body: Json): ReplySource {
   };
 }
 
-// Every parameter must be filled in, so a fault in any of them is a fault in the read.
+// Where a parameter can be optional. One in the path cannot, because it is part of the route.
+const optionalPlaces = ['query', 'header', 'cookie'];
+
+// A fault in a parameter is a fault in the read, unless the parameter is plainly optional and its
+// name, label and ID can still be compared.
 export function openOperation(stage: FailureStage, element: OperationElement): Operation {
   const { route, operationId, body } = element;
   const fault = (reason: string) =>
@@ -150,17 +155,25 @@ export function openOperation(stage: FailureStage, element: OperationElement): O
   const parameters = listed.map((value): ParameterElement => {
     const p = record(value);
     const schema = record(p?.schema);
-    if (isReference(p) || isReference(schema)) throw fault('unresolved parameter reference');
+    // Whatever is behind a reference may be required, or be what an input names.
+    if (isReference(p)) throw fault('unresolved parameter reference');
     const name = text(p?.name);
     const place = text(p?.in);
     if (!p || name === undefined || place === undefined) throw fault('malformed parameter');
+    const optional = optionalPlaces.includes(place)
+      && (p.required === undefined || p.required === false);
+    if (isReference(schema) && !optional) throw fault('unresolved parameter reference');
     return {
       name,
       in: place as Location['in'],
       label: text(p.description),
       identity: identity(p),
-      skipped: place === 'path' || place === 'query' ? undefined : 'unsupported',
-      required: p.required === true,
+      skipped: isReference(schema)
+        ? 'reference'
+        : place === 'path' || place === 'query'
+        ? undefined
+        : 'unsupported',
+      required: !optional,
       type: schema?.type,
       format: schema?.format,
     };

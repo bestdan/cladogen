@@ -1,9 +1,16 @@
 import type { Alias } from './catalog';
 import type { Binding, Publication } from './contract';
-import { documentInfo, openOperation, type Operation, operationElements } from './document';
+import {
+  documentInfo,
+  openOperation,
+  type Operation,
+  operationElements,
+  type ParameterElement,
+} from './document';
 import { type FailureCode, type FailureStage, type FailureTarget, ReadError } from './errors';
 import {
   type Capability,
+  namedParameters,
   operations,
   outputRemoved,
   outputs,
@@ -153,7 +160,7 @@ export function validateCall(
   record({ kind: 'operation' }, op);
   const roles = Object.keys(c.inputs);
   exact(b.inputs, roles, 'malformed inputs');
-  const used = new Set();
+  const used = new Set<ParameterElement>();
   const query = new Map<string, string>();
   let path = operation.route;
   const proofs = roles.map(role => {
@@ -186,8 +193,22 @@ export function validateCall(
     }
     return [role, choice.basis];
   });
-  if (used.size !== operation.parameters.length) {
+  const omitted = operation.parameters.filter(p => !used.has(p));
+  // The request would fill it too, because a request names a parameter only by its wire name.
+  if (omitted.some(p => p.in === 'query' && query.has(p.name))) {
+    refuse('invalid_publication', 'duplicate query parameter', { kind: 'operation' });
+  }
+  if (omitted.some(p => p.required)) {
     refuse('incompatible_definition', 'operation requires another input', { kind: 'operation' });
+  }
+  if (omitted.length) {
+    // The caller may have meant the one left out, even if it could not carry the value.
+    for (const role of roles) {
+      const named = namedParameters('validate', c, operation, role, prior, facts);
+      if (named.some(({ item }) => omitted.includes(item))) {
+        refuse('ambiguous_match', 'ambiguous input', { kind: 'input', name: role });
+      }
+    }
   }
   if (/[{}]/.test(path)) refuse('invalid_publication', 'undeclared route parameter');
 

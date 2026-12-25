@@ -207,6 +207,30 @@ function declaredRole(c: Capability, { label: published }: ParameterElement) {
   return matches.length === 1 ? matches[0][0] : undefined;
 }
 
+// Every parameter that an input may name, even one that cannot carry its value.
+export function namedParameters(
+  stage: FailureStage,
+  c: Capability,
+  operation: Operation,
+  role: string,
+  prior: Prior,
+  facts: Alias[] = [],
+) {
+  const input = c.inputs[role];
+  return candidates(
+    stage,
+    { kind: 'input', name: role },
+    prior,
+    JSON.stringify([role, normalize(input.label)]),
+    input,
+    operation.parameters,
+    false,
+    undefined,
+    facts,
+    () => operation.operationId,
+  );
+}
+
 export function parameters(
   stage: FailureStage,
   c: Capability,
@@ -217,23 +241,13 @@ export function parameters(
 ) {
   const input = c.inputs[role];
   const target: FailureTarget = { kind: 'input', name: role };
-  const eligible = candidates(
-    stage,
-    target,
-    prior,
-    JSON.stringify([role, normalize(input.label)]),
-    input,
-    operation.parameters,
-    false,
-    undefined,
-    facts,
-    () => operation.operationId,
-  )
-    .filter(({ item: p }) =>
-      !p.skipped && (!facts.length || (declaredRole(c, p) ?? role) === role) && p.required
-      && p.type === input.type && p.format === input.format
-    );
+  const named = namedParameters(stage, c, operation, role, prior, facts);
+  const eligible = named.filter(({ item: p }) =>
+    !p.skipped && (!facts.length || (declaredRole(c, p) ?? role) === role)
+    && p.type === input.type && p.format === input.format
+  );
   if (!eligible.length) {
+    if (named.some(({ item }) => isReference(item))) throw unresolved(stage, target);
     throw new ReadError('incompatible_definition', stage, 'incompatible input', { target });
   }
   return eligible;

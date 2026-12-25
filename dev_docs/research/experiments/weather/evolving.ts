@@ -1,4 +1,4 @@
-import type { OutputSchema, Publication } from '../../../../src/contract';
+import type { OutputSchema, Parameter, Publication } from '../../../../src/contract';
 import { original } from './client/installed';
 import { ordinary, revised } from './publications';
 
@@ -16,6 +16,9 @@ export type Contract = {
   notice: 'none' | 'operation' | 'Observed' | 'Forecast' | 'undeclared' | 'inches';
   // Whether the operation is really gone, if the notice names it. If not, whether the main output is.
   dropped: boolean;
+  // Whether the inputs become optional, or the operation gains an optional parameter that no input
+  // names, or one that shares an input's label.
+  inputs: 'required' | 'relaxed' | 'added' | 'rival';
   release: 1 | 2;
 };
 
@@ -47,7 +50,7 @@ function output(facts: Facts, unit: string, form: Contract['form']): OutputSchem
 }
 
 export function evolve(name: Name, contract: Contract): Publication {
-  const { moved, title, ids, version, extra, form, notice, dropped } = contract;
+  const { moved, title, ids, version, extra, form, notice, dropped, inputs } = contract;
   const doc = structuredClone(bases[name][Number(moved)]);
   doc.info.version = Object.values(contract).join('/');
   const [{ get }] = Object.values(doc.paths);
@@ -67,6 +70,23 @@ export function evolve(name: Name, contract: Contract): Publication {
     const [start, end] = get.parameters.filter(p => p.schema.format);
     [start['x-identity'], end['x-identity']] = [end['x-identity'], start['x-identity']];
   }
+
+  if (inputs === 'relaxed') {
+    for (const parameter of get.parameters) {
+      if (parameter.in === 'query') parameter.required = false;
+    }
+  }
+  const [start] = get.parameters.filter(p => p.schema.format);
+  const added: Record<string, Parameter[]> = {
+    added: [
+      { name: 'round', in: 'query', description: 'Rounding', schema: { type: 'string' } },
+      // Nor is it of a kind that Cladogen could fill.
+      { name: 'trace', in: 'header', schema: { $ref: '#/components/schemas/Other' } } as never,
+    ],
+    rival: [{ name: 'since', in: 'query', description: start.description, schema: start.schema }],
+  };
+  // First, so that a proposal that ignores the tie takes it.
+  get.parameters.unshift(...added[inputs] ?? []);
 
   // Another measure under the same label: in its own scope, in none, beside this one, or in another
   // unit.

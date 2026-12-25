@@ -54,6 +54,16 @@ const elsewhere: [string, (f: Fixture) => void][] = [
   ['another method on the same path', ({ doc }) => {
     doc.paths[route].put = { operationId: 'correct', summary: 'Correct a reading' };
   }],
+  ['optional parameters of kinds it cannot fill', ({ doc }) => {
+    doc.paths[route].get.parameters.push(
+      { name: 'zone', in: 'query' },
+      { name: 'round', in: 'query', required: false, schema: { type: 'integer' } },
+      { name: 'sources', in: 'query', description: 'Sources', schema: reference },
+      // The same wire name as an input, but not in the query.
+      { name: 'from', in: 'header', description: 'Contact', schema: { type: 'string' } },
+      { name: 'visit', in: 'cookie', content: { 'application/json': { schema: reference } } },
+    );
+  }],
   ['a field with no title', ({ observed }) => {
     observed.properties.note = { type: 'string' };
   }],
@@ -186,8 +196,36 @@ const refused: [string, FailureCode, (f: Fixture) => void][] = [
     const [station] = get.parameters;
     get.parameters.push({ ...station, 'x-identity': undefined, name: 'trace', in: 'header' });
   }],
-  ['an undescribed parameter', 'incompatible_definition', ({ get }) => {
-    get.parameters.push({ name: 'zone', in: 'query', schema: { type: 'string' } });
+  ['an undescribed required parameter', 'incompatible_definition', ({ get }) => {
+    get.parameters.push({ name: 'zone', in: 'query', required: true, schema: { type: 'string' } });
+  }],
+
+  // An optional parameter is left out only if it is plainly optional and no input can mean it.
+  ['a parameter that may be optional behind a reference', 'invalid_publication', ({ get }) => {
+    get.parameters.push({ $ref: '#/components/parameters/Zone' });
+  }],
+  ['an unfilled parameter whose need is not a boolean', 'incompatible_definition', ({ get }) => {
+    get.parameters.push({ name: 'zone', in: 'query', required: 'false' });
+  }],
+  ['an unfilled path parameter that says it is optional', 'incompatible_definition', f => {
+    f.get.parameters.push({ name: 'zone', in: 'path', required: false });
+  }],
+  ['an unfilled parameter in an unknown place', 'incompatible_definition', ({ get }) => {
+    get.parameters.push({ name: 'zone', in: 'querystring', required: false });
+  }],
+  ['an optional parameter with the wire name of an input', 'invalid_publication', ({ get }) => {
+    get.parameters.push({ name: 'from', in: 'query', description: 'Rounding' });
+  }],
+  // No other input could repair it, so this is the publisher's fault even though one is required.
+  ['a required parameter with the wire name of an input', 'invalid_publication', ({ get }) => {
+    get.parameters.push({ name: 'from', in: 'query', required: true, description: 'Rounding' });
+  }],
+  ['an optional parameter with the ID of an input', 'invalid_publication', ({ get }) => {
+    const { 'x-identity': identity } = get.parameters[1];
+    get.parameters.push({ name: 'zone', in: 'query', 'x-identity': identity });
+  }],
+  ['a wanted optional parameter whose schema is a reference', 'invalid_publication', ({ get }) => {
+    Object.assign(get.parameters[1], { required: false, schema: reference });
   }],
   ['no parameters', 'no_match', ({ get }) => {
     delete get.parameters;
@@ -219,6 +257,23 @@ it.each(refused)('refuses %s as %s without dispatching', (_, code, change) => {
   change(f);
   expect(f.read).toThrow(refusal(code));
   expect(f.execute).not.toHaveBeenCalled();
+});
+
+const rival = { name: 'since', in: 'query', description: 'interval  START' };
+const rivals: [string, object][] = [
+  ['of the same kind', { schema: { type: 'string', format: 'date-time' } }],
+  ['of another format', { schema: { type: 'string', format: 'date' } }],
+  ['with no schema', {}],
+  ['whose schema is a reference', { schema: reference }],
+  ['in a header', { in: 'header' }],
+];
+it.each(rivals)('refuses an optional parameter %s that shares the label of an input', (_, kind) => {
+  for (const place of ['unshift', 'push'] as const) {
+    const { get, read, execute } = fixture();
+    get.parameters[place]({ ...rival, ...kind });
+    expect(read).toThrow(refusal('ambiguous_match', 'ambiguous input: start'));
+    expect(execute).not.toHaveBeenCalled();
+  }
 });
 
 const badInfo = [

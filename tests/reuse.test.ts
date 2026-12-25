@@ -85,6 +85,15 @@ const contract = fc.record({
     { notice: 'undeclared', dropped: false },
     { notice: 'inches', dropped: false },
   ),
+  inputs: pick<Contract['inputs'][]>(
+    ...Array<Contract['inputs']>(8).fill('required'),
+    'relaxed',
+    'relaxed',
+    'added',
+    'added',
+    'rival',
+    'rival',
+  ),
   release: pick<Contract['release'][]>(1, 2),
 }).map(({ removal, ...c }): Contract => ({ ...c, ...removal }));
 const healthy = contract.map((c): Contract => ({
@@ -95,6 +104,7 @@ const healthy = contract.map((c): Contract => ({
   extra: c.extra === 'forecast' || c.extra === 'undeclared' ? c.extra : 'none',
   notice: 'none',
   dropped: false,
+  inputs: c.inputs === 'rival' ? 'required' : c.inputs,
 }));
 // Few contracts per provider, so that sequences return to them, and a good one to start from.
 const contracts = fc.tuple(healthy, contract, contract);
@@ -110,6 +120,7 @@ const read = fc.record({
     'denied',
     'revoked',
     'mutated',
+    'outage',
     'outage',
     'outage',
     'refused',
@@ -296,6 +307,11 @@ const states = [
   'only history allowed the read',
   'only history refused the read',
   'one known ID settled a tie',
+  'one known ID settled a tie between parameters',
+  'filled an optional parameter',
+  'left out an optional parameter',
+  'reused a binding after a parameter became optional, required or was added',
+  'refused a parameter that may be an input',
   'read an output that declares no scope',
   'read a held reply',
   'only history allowed reading a held reply',
@@ -355,7 +371,11 @@ function run(
     taught: Taught;
     // The keys of the evidence that an ordinary read has confirmed.
     own: Set<string>;
-    reads: { contractVersion: string; form: Contract['form']; shape: number; station: string }[];
+    reads: (Pick<Contract, 'form' | 'inputs'> & {
+      contractVersion: string;
+      shape: number;
+      station: string;
+    })[];
   };
   const start = (live: Contract): Provider => ({
     live,
@@ -549,6 +569,9 @@ function run(
         reach('refused a tie between known measures');
       }
       reach('refused as ' + code);
+      if (current && code === 'ambiguous_match' && live.inputs === 'rival' && !reads.length) {
+        reach('refused a parameter that may be an input');
+      }
       if (code === 'removed') {
         expect(noticed(asked, contractOf(basis))).toBe(true);
         if (reads.some(r => r.shape === shape)) {
@@ -593,7 +616,14 @@ function run(
     const checked = fresh.value;
     expect(outcome.value).toEqual(checked.decode(body));
     expect(noticed(asked, live)).toBe(false);
-    expect(dispatched.request).toMatchObject(request);
+    // Exactly these inputs, whatever else the contract offers.
+    expect(dispatched.request).toEqual({
+      ...request,
+      provider: step.name,
+      expectedContractVersion: contractVersion,
+    });
+    // Only an ID that an earlier read taught can tell an input from a parameter that shares its label.
+    if (live.inputs === 'rival') expect(reads.length).toBeGreaterThan(0);
     // Exactly one measure may be right. Two known ones must have been refused.
     if (trouble === 'empty') {
       // A null cannot name the field it came from. Still, exactly one measure must be right.
@@ -641,8 +671,14 @@ function run(
     if ('code' in propound(asked, basis, own)) reach('only a held reply allowed the read');
     for (const key of checked.identities.keys()) provider.own.add(key);
     if (live.extra === 'twin') reach('one known ID settled a tie');
+    if (live.inputs === 'rival') reach('one known ID settled a tie between parameters');
+    if (live.inputs === 'relaxed') reach('filled an optional parameter');
+    if (live.inputs === 'added') reach('left out an optional parameter');
+    if (reused && last && last.inputs !== live.inputs) {
+      reach('reused a binding after a parameter became optional, required or was added');
+    }
     if (asked.outputs.some(o => o.scope === null)) reach('read an output that declares no scope');
-    reads.push({ contractVersion, form: live.form, shape, station });
+    reads.push({ contractVersion, form: live.form, inputs: live.inputs, shape, station });
   }
 }
 
@@ -656,6 +692,7 @@ const plain: Contract = {
   form: 'plain',
   notice: 'none',
   dropped: false,
+  inputs: 'required',
   release: 1,
 };
 const reading = (shape: number, station = 'S17'): Step => (

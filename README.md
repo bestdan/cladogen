@@ -92,7 +92,7 @@ const { amount } = client.read('A', source, requirement);
   provider-specific history. Only use trusted facts. See [catalog controls](tests/catalog.test.ts).
   Session reads never consult the catalog automatically.
 
-The synchronous API accepts typed plain JSON in a narrow OpenAPI subset. It supports required string
+The synchronous API accepts typed plain JSON in a narrow OpenAPI subset. It supports string
 path and query parameters, JSON object paths, and finite numbers, integers or a declared null. The
 rest of a document can stay in place: Cladogen
 [skips it](dev_docs/publisher-contract.md#everything-else-in-the-document).

@@ -12,7 +12,8 @@ export type Binding = {
 export type Identity = { id: string; version: string };
 export type Parameter = Location & {
   description: string;
-  required: true;
+  // Optional if it is false or absent, except in the path.
+  required?: boolean;
   schema: { type: 'string'; format?: 'date-time' };
   'x-identity'?: Identity;
 };
