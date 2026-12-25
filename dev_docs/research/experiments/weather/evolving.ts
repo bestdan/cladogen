@@ -12,6 +12,10 @@ export type Contract = {
   extra: 'none' | 'forecast' | 'undeclared' | 'twin' | 'inches' | 'clutter';
   // How every output states its unit and type.
   form: 'plain' | 'prose' | 'integer' | 'optional' | 'either';
+  // What the publisher says it removed: the operation, or the output of that kind.
+  notice: 'none' | 'operation' | 'Observed' | 'Forecast' | 'undeclared' | 'inches';
+  // Whether the operation is really gone, if the notice names it. If not, whether the main output is.
+  dropped: boolean;
   release: 1 | 2;
 };
 
@@ -43,7 +47,7 @@ function output(facts: Facts, unit: string, form: Contract['form']): OutputSchem
 }
 
 export function evolve(name: Name, contract: Contract): Publication {
-  const { moved, title, ids, version, extra, form } = contract;
+  const { moved, title, ids, version, extra, form, notice, dropped } = contract;
   const doc = structuredClone(bases[name][Number(moved)]);
   doc.info.version = Object.values(contract).join('/');
   const [{ get }] = Object.values(doc.paths);
@@ -92,6 +96,25 @@ export function evolve(name: Name, contract: Contract): Publication {
     const reference = { $ref: '#/components/schemas/Other' };
     Object.assign(observed.properties, { unlisted, reference, broken: null });
     Object.assign(doc.paths, { '/clutter': { get: { parameters: [reference] }, post: {} } });
+  }
+
+  if (notice === 'operation') {
+    const { summary, operationId } = get;
+    doc['x-removed'] = [{ labels: [summary], operationIds: [operationId] }];
+    if (dropped) {
+      const archive = { id: 'archive', version: '1' };
+      Object.assign(get, { summary: 'Archive', operationId: 'archive', 'x-identity': archive });
+    }
+    return doc;
+  }
+  if (dropped) delete observed.properties[field];
+  if (notice !== 'none') {
+    const scope = notice === 'undeclared' ? undefined : notice === 'Forecast' ? notice : 'Observed';
+    get['x-removed'] = [{
+      labels: ['Precipitation amount', 'Gauge catch'],
+      unit: notice === 'inches' ? 'in' : 'mm',
+      scope,
+    }];
   }
   return doc;
 }

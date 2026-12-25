@@ -3,6 +3,7 @@ const actions = {
   permission_denied: 'Obtain explicit authorization for this provider.',
   invalid_request: 'Correct the caller requirement.',
   invalid_publication: 'Ask the publisher to correct the contract.',
+  removed: 'Do without it, or use a fallback that the host already has.',
   no_match: 'Supply the missing evidence, such as an accepted label.',
   ambiguous_match: 'Supply evidence that selects one candidate.',
   incompatible_definition: 'Require a definition compatible with the request.',
