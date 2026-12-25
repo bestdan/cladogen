@@ -295,14 +295,14 @@ export function validateOutputs(
     measured.add(place);
     record(target, choice, w.scope);
     const { type, nullable, values } = choice.item;
-    // A copy, because the caller can change its request before a reply arrives.
+    // Copies, because either list can change before a reply arrives.
     const accepted = acceptedValues(w)?.slice();
     return {
       name: w.name,
       path: choice.item.path,
       type,
       nullable,
-      values,
+      values: values?.slice(),
       accepted,
       basis: choice.basis,
     };

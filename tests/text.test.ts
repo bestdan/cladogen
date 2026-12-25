@@ -302,13 +302,19 @@ it('keeps a binding for each list of values', () => {
   expect(f.read).toThrow(refusal('incompatible_definition', 'value not accepted'));
 });
 
-it('checks a reply against the values that were asked for, not a later change to them', () => {
-  const { doc, caller, wanted } = fixture();
+it('checks a reply against both lists as they were, not a later change to either', () => {
+  const f = fixture({ ...text, enum: ['as_measured', 'wind_corrected'] });
+  const { doc, caller, wanted, observed } = f;
+  wanted.values.push('estimated');
   const binding = propose(caller as Requirement, doc, new Map());
   const { decode } = validate(caller, doc, new Map(), binding);
   wanted.values.push('wind_corrected');
+  observed.properties.correction.enum.push('estimated');
   expect(() => decode({ observed: { rain: 13, correction: 'wind_corrected' } })).toThrow(
     refusal('incompatible_definition', 'value not accepted'),
+  );
+  expect(() => decode({ observed: { rain: 13, correction: 'estimated' } })).toThrow(
+    refusal('invalid_reply', 'unlisted value'),
   );
 });
 
@@ -375,6 +381,9 @@ const live: [string, Loose][] = [
   ['with none of the values', { const: 'wind_corrected' }],
   ['that may be null', { ...both, type: ['string', 'null'] }],
   ['in an anyOf with null', { type: undefined, anyOf: [{ type: 'string', ...both }, none] }],
+  ['with a list and no type', { ...both, type: undefined }],
+  ['with a constant and no type', { const: 'as_measured', type: undefined }],
+  ['in an anyOf that gives no type', { type: undefined, anyOf: [{ const: 'as_measured' }, none] }],
 ];
 it.each(live)('refuses a contract that has a notice for text and still holds it %s', (_, form) => {
   const f = fixture({ ...text, ...form });

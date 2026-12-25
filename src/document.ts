@@ -235,9 +235,14 @@ function declaredNumber(type: unknown): Pick<Field, 'type' | 'nullable'> | undef
   return numbers.includes(found) ? { type: found as Numeric, nullable } : undefined;
 }
 
+// A list of text says so too, if nothing gives a type.
 function declaresText(schema: Json) {
   const alternatives = [schema.anyOf, schema.oneOf].flat().map(record);
-  return [schema, ...alternatives].some(node => [node?.type].flat().includes('string'));
+  return [schema, ...alternatives].some(node =>
+    node?.type === undefined
+      ? [node?.const, node?.enum].flat().some(value => typeof value === 'string')
+      : [node.type].flat().includes('string')
+  );
 }
 
 // Text with a unit is an amount written as text, and returning it would drop the unit. A schema beside

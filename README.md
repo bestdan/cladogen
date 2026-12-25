@@ -90,7 +90,7 @@ const { amount } = client.read('A', source, requirement);
 - A cooperating publisher may supply a local alias catalog. Pass `symbolic(requirement)` to the
   catalog, then pass its binding and facts to `validate` with the original requirement and
   provider-specific history. Only use trusted facts. See [catalog controls](tests/catalog.test.ts).
-  Session reads never consult the catalog automatically.
+  It cannot find text, and session reads never consult it.
 
 The synchronous API accepts typed plain JSON in a narrow OpenAPI subset. It supports string
 path and query parameters, JSON object paths, finite numbers, integers or a declared null, and
