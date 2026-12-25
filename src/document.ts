@@ -1,4 +1,12 @@
-import type { Binding, Identity, Location, Numeric, OpenApiDocument } from './contract';
+import type {
+  Binding,
+  Identity,
+  Location,
+  Numeric,
+  OpenApiDocument,
+  OperationNotice,
+  OutputNotice,
+} from './contract';
 import { type FailureStage, type FailureTarget, ReadError } from './errors';
 
 // A published document can hold far more than Cladogen reads, in any shape. This module turns the
@@ -37,6 +45,29 @@ export function documentInfo(stage: FailureStage, doc: OpenApiDocument): OpenApi
     throw new ReadError('invalid_publication', stage, 'invalid publication identity');
   }
   return info as OpenApiDocument['info'];
+}
+
+// A malformed notice matches nothing, so its shape can never block a read.
+function notices(node: Json | undefined): Json[] {
+  const listed = node?.['x-removed'];
+  return Array.isArray(listed) ? listed.map(record).filter(node => node !== undefined) : [];
+}
+function isTexts(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(item => typeof item === 'string');
+}
+function removedOutputs(operation: Json) {
+  return notices(operation).filter(({ labels, unit, scope, parent }) =>
+    isTexts(labels) && text(unit)
+    && [scope, parent].every(value => value === undefined || typeof value === 'string')
+  ) as OutputNotice[];
+}
+// A read finds a notice by its labels, and a call that the host makes finds it by its IDs. So a fault
+// in one list does not affect the other.
+export function removedOperations(doc: OpenApiDocument): OperationNotice[] {
+  return notices(record(doc)).map(({ labels, operationIds }) => ({
+    labels: isTexts(labels) ? labels : [],
+    operationIds: isTexts(operationIds) ? operationIds : [],
+  }));
 }
 
 export type OperationElement = Element & {
@@ -95,10 +126,18 @@ export type ParameterElement = Element & Location & {
 export type Operation = {
   route: string;
   operationId: string;
-  description?: string;
   parameters: ParameterElement[];
-  responses: unknown;
-};
+} & ReplySource;
+
+// What an operation says about its reply, however its inputs are read.
+type ReplySource = { description?: string; responses: unknown; removed: OutputNotice[] };
+export function replySource(body: Json): ReplySource {
+  return {
+    description: text(body.description),
+    responses: body.responses,
+    removed: removedOutputs(body),
+  };
+}
 
 // Every parameter must be filled in, so a fault in any of them is a fault in the read.
 export function openOperation(stage: FailureStage, element: OperationElement): Operation {
@@ -126,13 +165,7 @@ export function openOperation(stage: FailureStage, element: OperationElement): O
       format: schema?.format,
     };
   });
-  return {
-    route,
-    operationId,
-    description: text(body.description),
-    parameters,
-    responses: body.responses,
-  };
+  return { route, operationId, parameters, ...replySource(body) };
 }
 
 export type Field = Element & {

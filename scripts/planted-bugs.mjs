@@ -382,8 +382,8 @@ export const plantedBugs = [
         'decode(reply.body)',
       ]],
       ['parameters of an operation the host calls refuse the reply', 'reply.ts', [
-        "import { type Operation, operationElements } from './document';",
-        "import { type Operation, openOperation, operationElements } from './document';",
+        'import { type Operation, operationElements,',
+        'import { type Operation, openOperation, operationElements,',
       ], [
         'parameters: [],',
         "parameters: openOperation('validate', found).parameters,",
@@ -395,6 +395,72 @@ export const plantedBugs = [
       ['a called operation’s ID is tied to a label that no caller gave', 'reply.ts', [
         "['called', 'operation']",
         "['operation', 'called']",
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-report-a-removal-with-its-own-code.md',
+    bugs: [
+      ['a removed output is reported as no match', 'evidence.ts', [
+        'if (removed) throw gone(stage, target);\n    // What the caller',
+        '// What the caller',
+      ]],
+      ['a removal is hidden by the same label in another scope', 'evidence.ts', [
+        'if (removed) throw gone(stage, target);\n    if (named.some(',
+        'if (named.some(',
+      ]],
+      ['a removal is hidden by a part that cannot be read', 'evidence.ts', [
+        'if (removed) throw gone(stage, target);\n  if (found.some(',
+        'if (found.some(',
+      ]],
+      ['a reference around the whole reply is reported as a removal', 'evidence.ts', [
+        '!isReference(fields[0]) && ',
+        '',
+      ]],
+      ['an output is reported as removed from the wrong operation', 'propose.ts', [
+        "if (error instanceof ReadError && error.code === 'removed') validateCall(c, doc, prior, call);",
+        '',
+      ]],
+      ['a removed operation is not reported to a host that calls it', 'reply.ts', [
+        'notice.operationIds.includes(operationId)',
+        'false',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-refuse-a-notice-for-something-live.md',
+    bugs: [
+      ['a live output is returned although a notice describes it', 'engine.ts', [
+        'if (outputRemoved(c, operation, w)) {',
+        'if (false) {',
+      ]],
+      ['a live operation is read although a notice describes it', 'evidence.ts', [
+        'if (removed) {',
+        'if (false) {',
+      ]],
+      ['a live operation that the host calls is reported as removed', 'reply.ts', [
+        "if (found && found.skipped !== 'reference') {",
+        'if (false) {',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-keep-removal-notices-where-the-part-was.md',
+    bugs: [
+      ['a notice covers the output in every unit', 'evidence.ts', ['unit === wanted.unit && ', '']],
+      ['the parent in a notice is ignored', 'evidence.ts', ['holder: parent', 'holder: undefined']],
+      ['a label that is not text blocks the read', 'document.ts', [
+        "value.every(item => typeof item === 'string')",
+        'true',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-match-removal-notices-by-label-not-id.md',
+    bugs: [
+      ['only the first label in a notice counts', 'evidence.ts', [
+        'published.some(name =>',
+        'published.slice(0, 1).some(name =>',
       ]],
     ],
   },

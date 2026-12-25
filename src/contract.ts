@@ -35,19 +35,37 @@ export type ObjectSchema = {
   properties: Record<string, ObjectSchema | OutputSchema>;
 };
 
+// What a publisher removed on purpose. `document.ts` checks each notice, and a malformed one matches
+// nothing. `reason` is for people.
+export type OutputNotice = {
+  labels: string[];
+  unit: string;
+  scope?: string;
+  // The name of the object that directly held the output.
+  parent?: string;
+  reason?: string;
+};
+export type OperationNotice = { labels: string[]; operationIds: string[]; reason?: string };
+
 // What a host passes with a reply it already has. Its operations can use any method, and
 // `document.ts` checks the parts that are read.
-export type OpenApiDocument = { info: { title: string; version: string }; paths?: object };
+export type OpenApiDocument = {
+  info: { title: string; version: string };
+  paths?: object;
+  'x-removed'?: OperationNotice[];
+};
 
 export type Publication = {
   openapi: '3.1.0';
   info: { title: string; version: string };
+  'x-removed'?: OperationNotice[];
   paths: Record<`/${string}`, {
     get: {
       operationId: string;
       summary: string;
       description?: string;
       'x-identity'?: Identity;
+      'x-removed'?: OutputNotice[];
       parameters: Parameter[];
       responses: {
         '200': { description: string; content: { 'application/json': { schema: ObjectSchema } } };

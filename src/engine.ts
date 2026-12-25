@@ -5,6 +5,7 @@ import { type FailureCode, type FailureStage, type FailureTarget, ReadError } fr
 import {
   type Capability,
   operations,
+  outputRemoved,
   outputs,
   parameters,
   type Prior,
@@ -103,6 +104,35 @@ export function validate(
   if (b.revision !== version || facts.some(f => f.revision !== version)) {
     refuse('stale_binding', 'binding or catalog facts name another revision');
   }
+  const { operation, request, identities, record, usedCatalog, proof } = validateCall(
+    c,
+    doc,
+    prior,
+    b,
+    facts,
+  );
+  const { selections, decode } = validateOutputs(c, operation, prior, b.outputs, record, facts);
+  return {
+    request,
+    identities,
+    usedCatalog: usedCatalog || selections.some(s => s.basis === 'catalog'),
+    proof: {
+      ...proof,
+      outputs: Object.fromEntries(selections.map(({ name, basis }) => [name, basis])),
+    },
+    decode,
+  };
+}
+
+// Check the operation and every input, and build the request. An output can be reported as removed
+// only once this passes.
+export function validateCall(
+  c: Requirement,
+  doc: Publication,
+  prior: Prior,
+  b: Pick<Binding, 'operationId' | 'inputs'>,
+  facts: Alias[] = [],
+) {
   const op = authorize(
     operations('validate', c, doc, prior, facts),
     ({ item }) => item.operationId === b.operationId,
@@ -157,19 +187,14 @@ export function validate(
   }
   if (/[{}]/.test(path)) refuse('invalid_publication', 'undeclared route parameter');
 
-  const { selections, decode } = validateOutputs(c, operation, prior, b.outputs, record, facts);
   const request: Request = { method: 'GET', path, query: Object.fromEntries(query) };
   return {
+    operation,
     request,
     identities,
-    usedCatalog: op.basis === 'catalog' || proofs.some(([, basis]) => basis === 'catalog')
-      || selections.some(s => s.basis === 'catalog'),
-    proof: {
-      operation: op.basis,
-      inputs: Object.fromEntries(proofs),
-      outputs: Object.fromEntries(selections.map(({ name, basis }) => [name, basis])),
-    },
-    decode,
+    record,
+    usedCatalog: op.basis === 'catalog' || proofs.some(([, basis]) => basis === 'catalog'),
+    proof: { operation: op.basis, inputs: Object.fromEntries(proofs) },
   };
 }
 
@@ -202,8 +227,13 @@ export function validateOutputs(
       refuse('invalid_proposal', 'malformed output', target);
     }
     exact(path, Array.from(path.keys(), String), 'malformed output', target);
+    const live = outputs('validate', c, operation, w, prior, facts);
+    // Only the publisher knows whether the output came back or another one took its label.
+    if (outputRemoved(c, operation, w)) {
+      refuse('invalid_publication', 'removal notice for a live output', target);
+    }
     const choice = authorize(
-      outputs('validate', c, operation, w, prior, facts),
+      live,
       ({ item }) => item.path.length === path.length && item.path.every((k, i) => k === path[i]),
       target,
     );

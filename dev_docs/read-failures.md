@@ -17,6 +17,8 @@ condition to its code and gives the rules to follow when changing the read path.
 | Publication absent, for another provider, or with no usable `info.title` or `info.version`                                                                | `discover`, `refresh`, `propose` or `validate` | `invalid_publication`     | Publisher fixes the contract                                  |
 | Duplicate operation ID, repeated or contradictory identity, inconsistent route                                                                            | `propose` or `validate`                        | `invalid_publication`     | Publisher fixes the contract                                  |
 | Nothing matches                                                                                                                                           | `propose` or `validate`                        | `no_match`                | Ask for missing evidence                                      |
+| A removal notice describes what the caller asks for, and nothing live fits                                                                                | `propose` or `validate`                        | `removed`                 | Do without it, or use a fallback                              |
+| A removal notice describes something that is still live                                                                                                   | `propose` or `validate`                        | `invalid_publication`     | Publisher fixes the contract                                  |
 | Several eligible matches, by label or by known ID                                                                                                         | `validate`                                     | `ambiguous_match`         | Ask for disambiguation                                        |
 | One eligible operation or output, and a part that cannot be read with the same label                                                                      | `validate`                                     | `ambiguous_match`         | Ask for disambiguation                                        |
 | The only match cannot be read, such as an operation that is not a GET or whose path lists parameters                                                      | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                               |
@@ -60,6 +62,12 @@ They have two stages. `validate` covers the contract and what the caller asked f
   ask for does not affect the read. A fault in what it did ask for is refused with a code.
 - **Compare every part, even one that cannot be read.** Dropping it would
   [hide a tie or a repeated ID](decisions/2026-12-23-compare-what-is-not-read.md).
+- **Let `removed` replace only a refusal that says nothing fits.** Those are `no_match`, `incompatible_definition` for another
+  scope, unit or type, and `invalid_publication` for a `$ref` that might hide a match. Every other refusal
+  [keeps its code](decisions/2026-12-25-report-a-removal-with-its-own-code.md).
+- **Name a removed output only once the operation and inputs pass every check.** If two operations share the label, the notice may be in
+  the wrong one. When the host makes the call, Cladogen checks only the operation, because it does not see the inputs.
+- **Never let a removal notice return a value or block a read by its shape.** A malformed notice matches nothing.
 - **Never make a host repeat its own call.** Keep every refusal of a reply it already has repeatable without one, and compare
   the contract version before anything else. A fault in the wrong contract says nothing about the reply.
 - **Keep the refresh failure's own code.** At stage `dispatch`, `stale_reply` always means that rediscovery completed. If

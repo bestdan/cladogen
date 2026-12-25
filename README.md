@@ -132,7 +132,8 @@ document's `info.title`. The operation can use any method, and its inputs can ta
   one, get the document for that version, and read the same reply with it. If the response names none anywhere, its reply
   cannot be read. Never pass the version of the document you hold instead, because that turns the check off.
 - **A refusal never means that you should call again.** You can read one reply any number of times. If a refusal names one
-  output, read the same reply without it.
+  output, read the same reply without it. That includes an output that [was removed](#when-something-was-removed) while the
+  call ran.
 - **You are responsible for the call.** Cladogen does not see the inputs. It cannot tell whether you sent the right ones,
   or called the operation that `operationId` names. It does refuse an operation whose meaning version changed.
 - **Only a `200` JSON reply can be read.** Do not pass the body of any other. An operation that
@@ -151,6 +152,7 @@ output, `dispatched` says whether Cladogen attempted a request, and `action` des
 | `permission_denied`       | Obtain explicit authorization for the provider                                                                      |
 | `invalid_request`         | Correct the caller's requirement                                                                                    |
 | `invalid_publication`     | Report the contract to its publisher                                                                                |
+| `removed`                 | [Do without it, or use a fallback](#when-something-was-removed). `target` names the operation or the output         |
 | `no_match`                | Supply missing evidence, such as an accepted label                                                                  |
 | `ambiguous_match`         | Supply evidence that selects one candidate                                                                          |
 | `incompatible_definition` | Require a definition with a compatible scope, unit, format and meaning version                                      |
@@ -169,3 +171,37 @@ output, `dispatched` says whether Cladogen attempted a request, and `action` des
   propagates unchanged and has no `dispatched` field. Compare `counts.dispatches` before and after
   the read to learn whether a request was attempted.
 - `catalog` returns null when it has no usable evidence. That authorizes nothing.
+
+### When something was removed
+
+A publisher can [declare that it removed](dev_docs/publisher-contract.md#removing-something-on-purpose) an operation or an
+output. A read that asks for it is refused as `removed`, before any request is sent. `checkOutputs` reports it before the
+host's own call.
+
+```ts
+try {
+  return client.read('A', source, wanted);
+} catch (error) {
+  if (!(error instanceof ReadError) || error.code !== 'removed') throw error;
+  // { kind: 'operation' }, or { kind: 'output', name: 'wind' } with the name you gave the output.
+  return withoutRemoved(error.target);
+}
+```
+
+- **If `target` is an output,** ask again without it. Each refusal names one, so repeat until the read succeeds or nothing is
+  left. The request must change: repeating the same one is refused again, and downloads the contract each time.
+- **If `target` is the operation,** every output of that read is gone. There is nothing to ask again.
+- **Do not ask again for what was removed until the next session.**
+
+Cladogen says what is gone, and you [decide what to do](dev_docs/decisions/2026-12-25-leave-the-response-to-a-removal-to-the-host.md).
+Choose in advance for every output you ask for:
+
+| Your choice          | When `removed` names that output                                                  |
+| -------------------- | --------------------------------------------------------------------------------- |
+| Hide it              | Read again without it, and leave the figure out                                   |
+| Say so               | Read again without it, and show that the value is no longer available             |
+| Use a known fallback | Read again asking for the fallback, which is a requirement of its own             |
+| Close the feature    | If the feature means nothing without it, say that the service no longer offers it |
+
+Do not tell people to update the app. An update may not exist, and may not be needed. To test your choices, add a notice for each
+output in turn to a copy of the contract, and check that the app still works.

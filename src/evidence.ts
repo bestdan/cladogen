@@ -6,6 +6,7 @@ import {
   type Operation,
   operationElements,
   type ParameterElement,
+  removedOperations,
   replyFields,
 } from './document';
 import { type FailureStage, type FailureTarget, ReadError } from './errors';
@@ -32,6 +33,10 @@ export type Prior = Map<
 export function normalize(label: string) {
   return label.trim().replace(/\s+/g, ' ').toLowerCase();
 }
+function accepts({ label, aliases }: Label, published: string[]) {
+  const labels = [label, ...aliases ?? []].map(normalize);
+  return published.some(name => labels.includes(normalize(name)));
+}
 
 // A known ID belongs to one role within its provider and element kind.
 // A compatible ID takes precedence over coincidental label matches.
@@ -42,6 +47,8 @@ function candidates<T extends Element>(
   role: string,
   wanted: Label,
   items: T[],
+  // Whether a removal notice explains why nothing matches.
+  removed: boolean,
   inScope: (item: T) => boolean = () => true,
   facts: Alias[] = [],
   operationId: (item: T) => string | undefined = () => undefined,
@@ -120,6 +127,7 @@ function candidates<T extends Element>(
     }];
   });
   if (!matches.length) {
+    if (removed) throw gone(stage, target);
     // What the caller wants may be behind the reference, and no caller evidence can reach it.
     if (items.some(isReference)) throw unresolved(stage, target);
     throw new ReadError('no_match', stage, 'unresolved ' + kind, { target });
@@ -130,6 +138,9 @@ function candidates<T extends Element>(
 
 function isReference({ skipped }: Element) {
   return skipped === 'reference';
+}
+function gone(stage: FailureStage, target: FailureTarget) {
+  return new ReadError('removed', stage, 'removed ' + target.kind, { target });
 }
 function unresolved(stage: FailureStage, target: FailureTarget) {
   return new ReadError('invalid_publication', stage, 'unresolved reference for ' + target.kind, {
@@ -143,11 +154,13 @@ function readable<T extends { item: Element }>(
   stage: FailureStage,
   target: FailureTarget,
   found: T[],
+  removed: boolean,
   reason: string,
   fits: (match: T) => boolean = () => true,
 ) {
   const eligible = found.filter(m => !m.item.skipped && fits(m));
   if (eligible.length) return [...eligible, ...found.filter(m => m.item.skipped)];
+  if (removed) throw gone(stage, target);
   if (found.some(m => isReference(m.item))) throw unresolved(stage, target);
   throw new ReadError('incompatible_definition', stage, reason, { target });
 }
@@ -160,18 +173,28 @@ export function operations(
   facts: Alias[] = [],
 ) {
   const target: FailureTarget = { kind: 'operation' };
+  const wanted: Label = { label: c.operation, aliases: c.operationAliases };
+  const removed = removedOperations(doc).some(({ labels }) => accepts(wanted, labels));
   const found = candidates(
     stage,
     target,
     prior,
     normalize(c.operation),
-    { label: c.operation, aliases: c.operationAliases },
+    wanted,
     operationElements(stage, doc),
+    removed,
     undefined,
     facts,
     item => item.operationId,
   );
-  return readable(stage, target, found, 'operation cannot be read');
+  const live = readable(stage, target, found, removed, 'operation cannot be read');
+  // Only the publisher knows whether the operation came back or another one took its label.
+  if (removed) {
+    throw new ReadError('invalid_publication', stage, 'removal notice for a live operation', {
+      target,
+    });
+  }
+  return live;
 }
 
 // A unique declaration constrains the role even when its wire format is
@@ -201,6 +224,7 @@ export function parameters(
     JSON.stringify([role, normalize(input.label)]),
     input,
     operation.parameters,
+    false,
     undefined,
     facts,
     () => operation.operationId,
@@ -217,7 +241,8 @@ export function parameters(
 
 // Ordinary operation descriptions and immediate parent names have meaning
 // only in the caller's vocabulary. All recognized declarations must agree.
-function declaredScopes(c: Capability, operation: Operation, { scope, holder }: Field) {
+type Declaration = Pick<Field, 'scope' | 'holder'>;
+function declaredScopes(c: Capability, operation: Operation, { scope, holder }: Declaration) {
   const scopes = new Set<unknown>();
   if (scope !== undefined) scopes.add(scope);
   const publicLabels = [operation.description, holder];
@@ -235,7 +260,7 @@ function declaredScopes(c: Capability, operation: Operation, { scope, holder }: 
 
 // Null if nothing declares a scope. Undefined if no request can match what is declared, because
 // the declarations disagree or `x-scope` is not text.
-function context(c: Capability, operation: Operation, field: Field) {
+function context(c: Capability, operation: Operation, field: Declaration) {
   const [scope, ...others] = declaredScopes(c, operation, field);
   if (scope === undefined) return null;
   return typeof scope === 'string' && !others.length ? scope : undefined;
@@ -253,29 +278,16 @@ export function requireScope(
   });
 }
 
-function namedOutputs(
-  stage: FailureStage,
-  target: FailureTarget,
+// A notice says nothing about a type, so it covers whatever the caller asks for by label, scope and
+// unit.
+export function outputRemoved(
   c: Capability,
   operation: Operation,
   wanted: Requirement['outputs'][number],
-  prior: Prior,
-  facts: Alias[] = [],
 ) {
-  if (c.mediaType !== 'application/json' || wanted.type !== 'number') {
-    throw new ReadError('invalid_request', stage, 'unsupported representation', { target });
-  }
-  return candidates(
-    stage,
-    target,
-    prior,
-    normalize(wanted.label),
-    wanted,
-    replyFields(stage, target, operation),
-    field => context(c, operation, field) === wanted.scope,
-    facts,
-    () => operation.operationId,
-    wanted.scope,
+  return operation.removed.some(({ labels, unit, scope, parent }) =>
+    unit === wanted.unit && accepts(wanted, labels)
+    && context(c, operation, { scope, holder: parent }) === wanted.scope
   );
 }
 
@@ -288,9 +300,28 @@ export function outputs(
   facts: Alias[] = [],
 ) {
   const target: FailureTarget = { kind: 'output', name: wanted.name };
-  const named = namedOutputs(stage, target, c, operation, wanted, prior, facts);
+  if (c.mediaType !== 'application/json' || wanted.type !== 'number') {
+    throw new ReadError('invalid_request', stage, 'unsupported representation', { target });
+  }
+  const fields = replyFields(stage, target, operation);
+  // The first field is the reply itself. A reference around it hides every output, live ones too.
+  const removed = !isReference(fields[0]) && outputRemoved(c, operation, wanted);
+  const named = candidates(
+    stage,
+    target,
+    prior,
+    normalize(wanted.label),
+    wanted,
+    fields,
+    removed,
+    field => context(c, operation, field) === wanted.scope,
+    facts,
+    () => operation.operationId,
+    wanted.scope,
+  );
   const scoped = named.filter(({ item }) => context(c, operation, item) === wanted.scope);
   if (!scoped.length) {
+    if (removed) throw gone(stage, target);
     if (named.some(({ item }) => isReference(item))) throw unresolved(stage, target);
     throw new ReadError('incompatible_definition', stage, 'incompatible scope', { target });
   }
@@ -298,6 +329,7 @@ export function outputs(
     stage,
     target,
     scoped,
+    removed,
     'incompatible representation',
     ({ item }) => item.type !== undefined && item.units.has(wanted.unit),
   );
