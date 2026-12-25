@@ -56,9 +56,12 @@ def count(path):
         text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)
     )
     todo, seen, fields = [], set(), {}
+    gets = plain = 0
     for item in doc["paths"].values():
         replies = item.get("get", {}).get("responses", {})
         reply, followed = resolve(doc, replies.get("200", replies.get(200, {})))
+        gets += "get" in item
+        plain += "schema" in (reply.get("content") or {}).get("application/json", {})
         for media, content in (reply.get("content") or {}).items():
             if "json" in media and "schema" in content:
                 todo.append((content["schema"], (False, False, followed), None))
@@ -96,6 +99,8 @@ def count(path):
         "document": doc["info"]["title"],
         "version": doc["info"]["version"],
         "sha256": hashlib.sha256(text).hexdigest()[:12],
+        "GET operations": gets,
+        "with an application/json reply": plain,
         "fields": len(fields),
         "titled": sum(any(s.get("title") for s in f["at"]) for f in fields.values()),
         "numbers": len(numbers),

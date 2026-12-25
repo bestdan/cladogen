@@ -34,10 +34,17 @@ and none of the 2,858 numbers states a unit in a form Cladogen reads. So Cladoge
 as published. Adding lists and `$ref` would not change that, and adding listed text would open at most 30 fields, 19 in
 GitHub and 11 in DigitalOcean, because the rest have no title. These five are well known, not a random sample.
 
-| Aim                    | What it would take                                                                                                                                                                                   |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A few important values | The publisher labels those values. Cladogen adds the few types they need, starting with this one                                                                                                     |
-| Most of an API         | Publishers label thousands of fields, or Cladogen trusts weaker evidence such as field names, which it exists to avoid. It also needs lists, `$ref`, combined schemas, free text, dates and booleans |
+**Two more things stand in the way.** Cladogen reads only `application/json` replies, and none of the Weather Service's
+71 GET operations has one. It also relies on a new `info.version` for every contract change. GitHub's document still
+says `1.1.4` and Twilio's `1.0.0`, as they did in December 2024
+([GitHub](https://github.com/github/rest-api-description/tree/a6a16d47e3d324365913e62e72304063d5ca359e),
+[Twilio](https://github.com/twilio/twilio-oai/tree/08b58e75e1aa6710587b5b65d585117354fac797)), although the requests and
+replies they describe have changed. Stripe's version does change.
+
+| Aim                    | What it would take                                                                                                                                                                                                      |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A few important values | The publisher labels those values. Cladogen adds the few types they need, starting with this one                                                                                                                        |
+| Most of an API         | Publishers label thousands of fields, or Cladogen trusts weaker evidence such as field names, which it exists to avoid. It also needs other media types, lists, `$ref`, combined schemas, free text, dates and booleans |
 
 What each gap costs today:
 
@@ -45,8 +52,9 @@ What each gap costs today:
   another field takes the name, the host uses the wrong one.
 - **Lists.** Cladogen reads no row of a list, such as one station's rain in a list of stations. An operation that returns
   one item avoids this, if the publisher has one.
-- **`$ref`.** The host resolves references before it passes the document. A tool can do that for each version, but a schema
-  that refers to itself cannot be expanded fully.
+- **`$ref`.** The host resolves references before it passes the document, if it can. A schema that refers to itself
+  cannot be expanded fully. Even when each path stops at the first repeat, 149 of Stripe's 273 GET replies grow past a
+  million schemas.
 
 **This design holds under either aim.** Both need listed text, and nothing here would have to be undone for the wider one.
 
