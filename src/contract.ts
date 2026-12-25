@@ -1,5 +1,5 @@
 export type Location = { name: string; in: 'path' | 'query' };
-type Output = { name: string; scope: string; path: [string, ...string[]] };
+type Output = { name: string; scope: string | null; path: [string, ...string[]] };
 
 export type Binding = {
   provider: string;
@@ -34,6 +34,10 @@ export type ObjectSchema = {
   type: 'object';
   properties: Record<string, ObjectSchema | OutputSchema>;
 };
+
+// What a host passes with a reply it already has. Its operations can use any method, and
+// `document.ts` checks the parts that are read.
+export type OpenApiDocument = { info: { title: string; version: string }; paths?: object };
 
 export type Publication = {
   openapi: '3.1.0';

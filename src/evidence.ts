@@ -18,14 +18,15 @@ export type Requirement = {
   operationAliases?: string[];
   inputs: Record<string, Label & { type: string; format?: string; value: string }>;
   mediaType: string;
-  outputs: (Label & { name: string; scope: string; type: string; unit: string })[];
+  // A scope of null asks for an output that declares no fixed condition.
+  outputs: (Label & { name: string; scope: string | null; type: string; unit: string })[];
 };
 export type Capability = Omit<Requirement, 'allowedProviders' | 'inputs'> & {
   inputs: Record<string, Omit<Requirement['inputs'][string], 'value'>>;
 };
 export type Prior = Map<
   string,
-  { role: string; version: string; labels: string[]; scopes: Set<string> }
+  { role: string; version: string; labels: string[]; scopes: Set<string | null> }
 >;
 
 export function normalize(label: string) {
@@ -44,7 +45,7 @@ function candidates<T extends Element>(
   inScope: (item: T) => boolean = () => true,
   facts: Alias[] = [],
   operationId: (item: T) => string | undefined = () => undefined,
-  scope?: string,
+  scope?: string | null,
 ) {
   const { kind } = target;
   const labels = [wanted.label, ...wanted.aliases ?? []].map(normalize);
@@ -232,9 +233,24 @@ function declaredScopes(c: Capability, operation: Operation, { scope, holder }: 
   return scopes;
 }
 
+// Null if nothing declares a scope. Undefined if no request can match what is declared, because
+// the declarations disagree or `x-scope` is not text.
 function context(c: Capability, operation: Operation, field: Field) {
-  const scopes = declaredScopes(c, operation, field);
-  return scopes.size === 1 ? [...scopes][0] : undefined;
+  const [scope, ...others] = declaredScopes(c, operation, field);
+  if (scope === undefined) return null;
+  return typeof scope === 'string' && !others.length ? scope : undefined;
+}
+
+// A caller without type checking can leave the scope out. That would match an output whose scopes
+// disagree, because `context` gives both as undefined.
+export function requireScope(
+  stage: FailureStage,
+  { name, scope }: Requirement['outputs'][number],
+) {
+  if (scope === null || typeof scope === 'string') return;
+  throw new ReadError('invalid_request', stage, 'scope is neither text nor null', {
+    target: { kind: 'output', name },
+  });
 }
 
 function namedOutputs(

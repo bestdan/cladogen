@@ -1,8 +1,16 @@
 import type { Alias } from './catalog';
 import type { Binding, Publication } from './contract';
-import { documentInfo, openOperation, operationElements } from './document';
-import { type FailureCode, type FailureTarget, ReadError } from './errors';
-import { operations, outputs, parameters, type Prior, type Requirement } from './evidence';
+import { documentInfo, openOperation, type Operation, operationElements } from './document';
+import { type FailureCode, type FailureStage, type FailureTarget, ReadError } from './errors';
+import {
+  type Capability,
+  operations,
+  outputs,
+  parameters,
+  type Prior,
+  type Requirement,
+  requireScope,
+} from './evidence';
 
 type Request = { method: 'GET'; path: string; query: Record<string, string> };
 
@@ -32,6 +40,49 @@ function authorize<T extends { repeated: boolean }>(
     refuse('ambiguous_match', 'ambiguous ' + target.kind, target);
   }
   return selected;
+}
+
+// Collect what one read would teach, and refuse evidence that contradicts itself.
+export function recorder(prior: Prior) {
+  const identities: Prior = new Map();
+  const placements = new Set<string>();
+  function record(
+    target: FailureTarget,
+    { key, identity, role, labels }: {
+      key?: string;
+      identity?: { version: string };
+      role: string;
+      labels: string[];
+    },
+    scope?: string | null,
+  ) {
+    if (key && identity) {
+      const placement = JSON.stringify([key, scope]);
+      if (placements.has(placement)) refuse('invalid_publication', 'duplicate identity', target);
+      placements.add(placement);
+      const previous = identities.get(key);
+      if (previous) {
+        if (previous.role !== role) {
+          // Shared wording means the caller claims one meaning under two labels.
+          const claimedTwice = labels.some(label => previous.labels.includes(label));
+          refuse(
+            claimedTwice ? 'invalid_request' : 'invalid_publication',
+            'conflicting output identity',
+            target,
+          );
+        }
+        if (previous.version !== identity.version) {
+          refuse('invalid_publication', 'conflicting meaning versions', target);
+        }
+        labels = [...new Set([...previous.labels, ...labels])];
+      }
+      // Build a fresh history so failed validation or decoding cannot teach a scope.
+      const scopes = new Set(previous?.scopes ?? prior.get(key)?.scopes);
+      if (scope !== undefined) scopes.add(scope);
+      identities.set(key, { role, version: identity.version, labels, scopes });
+    }
+  }
+  return { identities, record };
 }
 
 // Check the supplied locations against the publication. Proposals have no authority
@@ -64,44 +115,7 @@ export function validate(
   }
   const operation = openOperation('validate', op.item);
 
-  const identities: Prior = new Map();
-  const placements = new Set<string>();
-  function record(
-    target: FailureTarget,
-    { key, identity, role, labels }: {
-      key?: string;
-      identity?: { version: string };
-      role: string;
-      labels: string[];
-    },
-    scope?: string,
-  ) {
-    if (key && identity) {
-      const placement = JSON.stringify([key, scope]);
-      if (placements.has(placement)) refuse('invalid_publication', 'duplicate identity', target);
-      placements.add(placement);
-      const previous = identities.get(key);
-      if (previous) {
-        if (previous.role !== role) {
-          // Shared wording means the caller claims one meaning under two labels.
-          const claimedTwice = labels.some(label => previous.labels.includes(label));
-          refuse(
-            claimedTwice ? 'invalid_request' : 'invalid_publication',
-            'conflicting output identity',
-            target,
-          );
-        }
-        if (previous.version !== identity.version) {
-          refuse('invalid_publication', 'conflicting meaning versions', target);
-        }
-        labels = [...new Set([...previous.labels, ...labels])];
-      }
-      // Build a fresh history so failed validation or decoding cannot teach a scope.
-      const scopes = new Set(previous?.scopes ?? prior.get(key)?.scopes);
-      if (scope !== undefined) scopes.add(scope);
-      identities.set(key, { role, version: identity.version, labels, scopes });
-    }
-  }
+  const { identities, record } = recorder(prior);
   record({ kind: 'operation' }, op);
   const roles = Object.keys(c.inputs);
   exact(b.inputs, roles, 'malformed inputs');
@@ -143,17 +157,44 @@ export function validate(
   }
   if (/[{}]/.test(path)) refuse('invalid_publication', 'undeclared route parameter');
 
+  const { selections, decode } = validateOutputs(c, operation, prior, b.outputs, record, facts);
+  const request: Request = { method: 'GET', path, query: Object.fromEntries(query) };
+  return {
+    request,
+    identities,
+    usedCatalog: op.basis === 'catalog' || proofs.some(([, basis]) => basis === 'catalog')
+      || selections.some(s => s.basis === 'catalog'),
+    proof: {
+      operation: op.basis,
+      inputs: Object.fromEntries(proofs),
+      outputs: Object.fromEntries(selections.map(({ name, basis }) => [name, basis])),
+    },
+    decode,
+  };
+}
+
+// Check the supplied output paths, whether Cladogen or the host makes the call.
+export function validateOutputs(
+  c: Capability,
+  operation: Operation,
+  prior: Prior,
+  proposed: Binding['outputs'][number][],
+  record: ReturnType<typeof recorder>['record'],
+  facts: Alias[] = [],
+) {
   if (!c.outputs.length || new Set(c.outputs.map(w => w.name)).size !== c.outputs.length) {
     refuse('invalid_request', 'missing or repeated output names');
   }
-  if (!Array.isArray(b.outputs) || b.outputs.length !== c.outputs.length) {
+  if (!Array.isArray(proposed) || proposed.length !== c.outputs.length) {
     refuse('invalid_proposal', 'malformed outputs');
   }
-  exact(b.outputs, c.outputs.map((_, i) => String(i)), 'malformed outputs');
+  exact(proposed, c.outputs.map((_, i) => String(i)), 'malformed outputs');
   const measured = new Set<string>();
   const selections = c.outputs.map(w => {
+    // First, because a proposal cannot name a scope that the caller left out.
+    requireScope('validate', w);
     const target: FailureTarget = { kind: 'output', name: w.name };
-    const [selected, ...repeated] = b.outputs.filter(o => o?.name === w.name);
+    const [selected, ...repeated] = proposed.filter(o => o?.name === w.name);
     if (repeated.length) refuse('invalid_proposal', 'malformed output', target);
     exact(selected, ['name', 'scope', 'path'], 'malformed output', target);
     const path = selected.path;
@@ -179,25 +220,16 @@ export function validate(
     const { type, nullable } = choice.item;
     return { name: w.name, path: choice.item.path, type, nullable, basis: choice.basis };
   });
-  const request: Request = { method: 'GET', path, query: Object.fromEntries(query) };
   return {
-    request,
-    identities,
-    usedCatalog: op.basis === 'catalog' || proofs.some(([, basis]) => basis === 'catalog')
-      || selections.some(s => s.basis === 'catalog'),
-    proof: {
-      operation: op.basis,
-      inputs: Object.fromEntries(proofs),
-      outputs: Object.fromEntries(selections.map(({ name, basis }) => [name, basis])),
-    },
-    decode(body: unknown): Record<string, number | null> {
+    selections,
+    decode(body: unknown, stage: FailureStage = 'decode'): Record<string, number | null> {
       return Object.fromEntries(selections.map(({ name, path, type, nullable }) => {
         let value = body;
         for (const k of path) {
           if (
             !value || typeof value !== 'object' || Array.isArray(value) || !Object.hasOwn(value, k)
           ) {
-            throw new ReadError('invalid_reply', 'decode', 'missing output', {
+            throw new ReadError('invalid_reply', stage, 'missing output', {
               target: { kind: 'output', name },
             });
           }
@@ -205,7 +237,7 @@ export function validate(
         }
         const fits = type === 'integer' ? Number.isInteger(value) : Number.isFinite(value);
         if (!fits && !(value === null && nullable)) {
-          throw new ReadError('invalid_reply', 'decode', 'invalid scalar', {
+          throw new ReadError('invalid_reply', stage, 'invalid scalar', {
             target: { kind: 'output', name },
           });
         }

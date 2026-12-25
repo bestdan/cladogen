@@ -12,7 +12,7 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 | An `operationId` that no other operation under `paths` uses, whatever its method | Refused                                                                          |
 | Labels in wording the caller accepts, for the first read in each session         | Refused                                                                          |
 | Each output is a `number` or an `integer` and states one unit                    | Refused                                                                          |
-| One scope for each output                                                        | Refused                                                                          |
+| At most one scope for each output                                                | Refused                                                                          |
 
 - **Provider and revision:** `info.title` and `info.version` are strings that are not empty. Anything else is refused.
 - **Reply revision:** Cladogen does not fix where it travels. The host's adapter reads it from the reply and returns it
@@ -22,8 +22,16 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   one input of that type and format in the operation, and one output in that scope and unit. Otherwise the read is
   refused as ambiguous.
 - **Scope:** `x-scope`, compared exactly, or wording that the caller lists in `contexts`. That wording must be the
-  whole operation description or the name of the object that directly holds the output. If they disagree, the output
-  has no scope.
+  whole operation description or the name of the object that directly holds the output. If they disagree, or `x-scope`
+  is not text, the output matches no request.
+- **No scope:** declare only a condition that never changes, such as `Forecast`. A condition the caller chooses is an
+  input. An output with neither `x-scope` nor wording from `contexts` is read by a caller that asks with `scope: null`,
+  and refused for any other. Three things follow:
+  - **Adding `x-scope` later refuses every caller that uses `null`**, even if the value means the same.
+  - **A new meaning needs a new title, unit or scope.** If all three stay the same, only a new meaning version can stop a
+    `null` read, and only in a session that already knows the ID.
+  - **Put `x-scope` on the output itself.** Cladogen ignores one on the object that holds it, on the operation or inside
+    an `allOf` or `oneOf`, so a `null` read still returns the value. An output with one inside an `anyOf` is not read.
 - **Unit:** `x-unit`, or a `description` that is only `Unit: <unit>`. Both are compared exactly, so `MM` is not `mm`.
   An output that has both and disagrees has no unit. A description that begins with `Unit:` and a space
   states a unit. All of the text after them is that unit, so `Unit: mm, hourly` disagrees with `mm`. Any other
@@ -39,6 +47,9 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   on the operation itself. Its `200` response is JSON, and the output is reached through objects that list it under
   `properties`. Parameters listed on the path instead of the operation refuse the read. So does any other parameter the read
   does not fill, such as one in a header, whatever its label.
+- **If the host makes the call:** it [names the operation](../README.md#when-the-host-makes-the-call) by `operationId`, and
+  Cladogen reads only the outputs. The operation can use any method and needs no accepted label, and nothing in its inputs
+  can refuse the read. The reply must still be the `200` JSON one, and everything else here still applies.
 
 ## Everything else in the document
 
@@ -71,6 +82,9 @@ meaning version. An `x-identity` whose `id` is not a string, or is empty, counts
 | Use it once in each scope                                                  | Refuses to select an element whose ID [appears twice in one scope](read-failures.md#rules)                 |
 | Never reuse it for another meaning                                         | **Cannot detect this.** It can return the wrong measure                                                    |
 
+Everything in a reply that declares no scope counts as one scope. So an output and the object around it cannot share an ID
+if neither declares one.
+
 The last rule rests on the publisher alone. If a known ID moves to another measure under wording the session has not
 seen, it looks the same as a rename. A publisher that cannot promise this should leave IDs out.
 
@@ -82,7 +96,7 @@ label.
 | Fact                                             | What it buys                                                                                          |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
 | IDs                                              | A session follows an element whose label changed, and can settle a tie with elements it does not know |
-| `x-scope`                                        | The scope does not depend on wording the caller lists                                                 |
+| `x-scope`                                        | A caller can ask for that condition by name, without listing wording for it                           |
 | An [alias catalog](../README.md#how-reads-work)  | A host can match new wording it was not given. It needs IDs, versions and new facts for each revision |
 | Declining to run a request for an older revision | It avoids a wasted request. Cladogen discards the reply either way                                    |
 

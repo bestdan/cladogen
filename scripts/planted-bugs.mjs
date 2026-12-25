@@ -318,4 +318,84 @@ export const plantedBugs = [
       ]],
     ],
   },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-read-outputs-that-declare-no-scope.md',
+    bugs: [
+      ['scopes that disagree count as none', 'evidence.ts', [
+        '&& !others.length ? scope : undefined',
+        '&& !others.length ? scope : others.length ? null : undefined',
+      ]],
+      ['an x-scope that is not text counts as none', 'evidence.ts', [
+        "typeof scope === 'string' && !others.length ? scope : undefined",
+        "others.length ? undefined : typeof scope === 'string' ? scope : null",
+      ]],
+      ['asking for no scope accepts any scope', 'evidence.ts', [
+        'context(c, operation, item) === wanted.scope)',
+        '[context(c, operation, item), null].includes(wanted.scope))',
+      ]],
+      ['a missing scope counts as asking for none', 'evidence.ts', [
+        "if (scope === null || typeof scope === 'string') return;",
+        "if (scope == null || typeof scope === 'string') return;",
+      ]],
+      ['history forgets that an ID was read with no scope', 'engine.ts', [
+        'if (scope !== undefined) scopes.add(scope);',
+        'if (scope) scopes.add(scope);',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-25-read-replies-the-host-already-has.md',
+    bugs: [
+      ['a held reply that names no contract version is read', 'session.ts', [
+        "if (reply?.contractVersion !== documentInfo('validate', doc).version) {",
+        "const { version } = documentInfo('validate', doc);\n    if ((reply?.contractVersion ?? version) !== version) {",
+      ]],
+      ['a held reply is matched before its contract version is compared', 'session.ts', [
+        'if (reply?.contractVersion !==',
+        'selectOutputs(wanted, doc, stateOf(name).prior);\n    if (reply?.contractVersion !==',
+      ]],
+      [
+        'another provider’s document is refused before the contract version is compared',
+        'session.ts',
+        [
+          'if (reply?.contractVersion !==',
+          'requireProvider(name, doc);\n    if (reply?.contractVersion !==',
+        ],
+      ],
+      ['a held reply teaches nothing', 'session.ts', [
+        'for (const [key, meaning] of identities) prior.set(key, meaning);',
+        '',
+      ]],
+      ['a held reply teaches before it decodes', 'session.ts', [
+        "const values = decode(reply.body, 'reply');",
+        "for (const [key, meaning] of identities) prior.set(key, meaning);\n    const values = decode(reply.body, 'reply');",
+      ], [
+        'prior.set(key, meaning);\n    return values;',
+        ';\n    return values;',
+      ]],
+      ['another provider’s document is accepted with a held reply', 'session.ts', [
+        "if (documentInfo('validate', doc).title !== name) {",
+        'if (false) {',
+      ]],
+      ['a held reply is refused as if Cladogen had sent a request', 'session.ts', [
+        "decode(reply.body, 'reply')",
+        'decode(reply.body)',
+      ]],
+      ['parameters of an operation the host calls refuse the reply', 'reply.ts', [
+        "import { type Operation, operationElements } from './document';",
+        "import { type Operation, openOperation, operationElements } from './document';",
+      ], [
+        'parameters: [],',
+        "parameters: openOperation('validate', found).parameters,",
+      ]],
+      ['a changed meaning version of a called operation is accepted', 'reply.ts', [
+        'prior.get(k)?.version !== identity.version',
+        'false',
+      ]],
+      ['a called operation’s ID is tied to a label that no caller gave', 'reply.ts', [
+        "['called', 'operation']",
+        "['operation', 'called']",
+      ]],
+    ],
+  },
 ];

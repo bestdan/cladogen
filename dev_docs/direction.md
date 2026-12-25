@@ -31,8 +31,8 @@ that an installed app survives arbitrary upgrades.
    output names, scopes and representations independently of wire paths. A separate installed
    mapping can provide a starting point. A manually supplied mapping faces the same checks.
 2. **Publisher.** Meet the [publisher contract](publisher-contract.md): a revision for every contract change,
-   unambiguous labels, units and scopes, and strict rules for any ID it chooses to publish. A publisher that silently
-   reuses an ID for a different meaning can defeat these checks.
+   unambiguous labels and units, a scope for any fixed condition, and strict rules for any ID it chooses to publish. A
+   publisher that silently reuses an ID for a different meaning can defeat these checks.
 3. **Resolver.** Distinguish the proposed binding from the evidence that authorizes it.
    `proof.outputs` names the basis for each selection. It does not establish that the underlying
    measurement is accurate. A useful diagnostic should also explain any unresolved ambiguity.

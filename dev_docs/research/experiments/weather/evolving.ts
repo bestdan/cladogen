@@ -9,7 +9,7 @@ export type Contract = {
   title: 'Precipitation amount' | 'Gauge catch' | 'Reworded';
   ids: 'kept' | 'replaced' | 'none' | 'swapped';
   version: '1' | '2';
-  extra: 'none' | 'forecast' | 'twin' | 'inches' | 'clutter';
+  extra: 'none' | 'forecast' | 'undeclared' | 'twin' | 'inches' | 'clutter';
   // How every output states its unit and type.
   form: 'plain' | 'prose' | 'integer' | 'optional' | 'either';
   release: 1 | 2;
@@ -64,7 +64,8 @@ export function evolve(name: Name, contract: Contract): Publication {
     [start['x-identity'], end['x-identity']] = [end['x-identity'], start['x-identity']];
   }
 
-  // Another measure under the same label: in its own scope, beside this one, or in another unit.
+  // Another measure under the same label: in its own scope, in none, beside this one, or in another
+  // unit.
   const sibling = {
     ...facts,
     'x-identity': { id: ids === 'replaced' ? 'first' : 'second', version: '1' },
@@ -74,6 +75,10 @@ export function evolve(name: Name, contract: Contract): Publication {
       type: 'object',
       properties: { outlook: output({ ...sibling, 'x-scope': 'Forecast' }, 'mm', form) },
     };
+  }
+  if (extra === 'undeclared') {
+    const { 'x-scope': _, ...unscoped } = sibling;
+    observed.properties = { undeclared: output(unscoped, 'mm', form), [field]: own };
   }
   if (extra === 'twin') observed.properties = { twin: output(sibling, 'mm', form), [field]: own };
   if (extra === 'inches') {

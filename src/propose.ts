@@ -9,6 +9,7 @@ import {
   parameters,
   type Prior,
   type Requirement,
+  requireScope,
 } from './evidence';
 
 export function propose(c: Requirement, doc: Publication, prior: Prior) {
@@ -43,6 +44,7 @@ export function assemble(c: Capability, doc: Publication, prior: Prior, facts?: 
     }),
   );
   const selections = c.outputs.map(wanted => {
+    requireScope('propose', wanted);
     const { path } = select(outputs('propose', c, operation, wanted, prior, facts), {
       kind: 'output',
       name: wanted.name,

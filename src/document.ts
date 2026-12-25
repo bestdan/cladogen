@@ -1,4 +1,4 @@
-import type { Binding, Identity, Location, Numeric, Publication } from './contract';
+import type { Binding, Identity, Location, Numeric, OpenApiDocument } from './contract';
 import { type FailureStage, type FailureTarget, ReadError } from './errors';
 
 // A published document can hold far more than Cladogen reads, in any shape. This module turns the
@@ -31,12 +31,12 @@ function identity(node: Json) {
   return text(published?.id) ? published as Identity : undefined;
 }
 
-export function documentInfo(stage: FailureStage, doc: Publication): Publication['info'] {
+export function documentInfo(stage: FailureStage, doc: OpenApiDocument): OpenApiDocument['info'] {
   const info = record(record(doc)?.info);
   if (!text(info?.title) || !text(info?.version)) {
     throw new ReadError('invalid_publication', stage, 'invalid publication identity');
   }
-  return info as Publication['info'];
+  return info as OpenApiDocument['info'];
 }
 
 export type OperationElement = Element & {
@@ -46,7 +46,7 @@ export type OperationElement = Element & {
 };
 const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace', 'query'];
 
-export function operationElements(stage: FailureStage, doc: Publication): OperationElement[] {
+export function operationElements(stage: FailureStage, doc: OpenApiDocument): OperationElement[] {
   const paths = record(doc.paths);
   if (!paths) {
     throw new ReadError('invalid_publication', stage, 'missing paths', {

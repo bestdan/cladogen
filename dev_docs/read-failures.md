@@ -7,34 +7,39 @@ condition to its code and gives the rules to follow when changing the read path.
 
 ## Conditions, stages and codes
 
-| Condition                                                                                                    | Stage                                          | Code                      | Remedy                                                        |
-| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | ------------------------- | ------------------------------------------------------------- |
-| Permission denied                                                                                            | `request`, before discovery                    | `permission_denied`       | Require explicit authorization                                |
-| Permission revoked during the read                                                                           | `validate`                                     | `permission_denied`       | Require explicit authorization                                |
-| Request changed during the read                                                                              | `validate`                                     | `invalid_request`         | Correct the caller                                            |
-| No outputs, repeated output names, unsafe path input, unsupported representation                             | `propose` or `validate`                        | `invalid_request`         | Correct the caller                                            |
-| One measurement, parameter or label claimed under two roles                                                  | `propose` or `validate`                        | `invalid_request`         | Correct the caller                                            |
-| Publication absent, for another provider, or with no usable `info.title` or `info.version`                   | `discover`, `refresh`, `propose` or `validate` | `invalid_publication`     | Publisher fixes the contract                                  |
-| Duplicate operation ID, repeated or contradictory identity, inconsistent route                               | `propose` or `validate`                        | `invalid_publication`     | Publisher fixes the contract                                  |
-| Nothing matches                                                                                              | `propose` or `validate`                        | `no_match`                | Ask for missing evidence                                      |
-| Several eligible matches, by label or by known ID                                                            | `validate`                                     | `ambiguous_match`         | Ask for disambiguation                                        |
-| One eligible operation or output, and a part that cannot be read with the same label                         | `validate`                                     | `ambiguous_match`         | Ask for disambiguation                                        |
-| The only match cannot be read, such as an operation that is not a GET or whose path lists parameters         | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                               |
-| Malformed parameter, no `paths` or `operationId`, or a `$ref` in what is read                                | `propose` or `validate`                        | `invalid_publication`     | Publisher fixes the contract                                  |
-| Nothing matches, and one of the parts compared is a `$ref`                                                   | `propose` or `validate`                        | `invalid_publication`     | Check the caller's wording, then publisher fixes the contract |
-| Scope, unit, format or meaning version differs, or the operation has a parameter that the read does not fill | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                               |
-| Malformed proposal, or one that selects an ineligible element                                                | `validate`                                     | `invalid_proposal`        | Reject the proposal                                           |
-| Binding or catalog facts for another revision                                                                | `validate`                                     | `stale_binding`           | Rebuild against the current revision                          |
-| Reply without the expected revision, refresh succeeded                                                       | `dispatch`, body never read                    | `stale_reply`             | Withhold data. A separate read may proceed                    |
-| Reply without the expected revision, refresh failed                                                          | `refresh`                                      | The refresh failure's own | Follow that code. The next read must discover again           |
-| Missing field, invalid scalar, undeclared null, or a fraction for an `integer`                               | `decode`                                       | `invalid_reply`           | Withhold the result and investigate the response              |
-| Provider throws, or its publication is not JSON                                                              | `discover`, `refresh` or `dispatch`            | `provider_failed`         | Host owns transport retry policy                              |
-| Optional catalog has no usable evidence                                                                      | Not a read stage                               | None. Returns null        | Authorize nothing on that basis                               |
-| Unexpected exception                                                                                         | Unknown                                        | None. Same object thrown  | Debug it. Never treat it as a missing match                   |
+| Condition                                                                                                                                                 | Stage                                          | Code                      | Remedy                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------- | ------------------------------------------------------------- |
+| Permission denied                                                                                                                                         | `request`, before discovery                    | `permission_denied`       | Require explicit authorization                                |
+| Permission revoked during the read                                                                                                                        | `validate`                                     | `permission_denied`       | Require explicit authorization                                |
+| Request changed during the read                                                                                                                           | `validate`                                     | `invalid_request`         | Correct the caller                                            |
+| No outputs, repeated output names, a requested output whose `scope` is missing or is neither text nor null, unsafe path input, unsupported representation | `propose` or `validate`                        | `invalid_request`         | Correct the caller                                            |
+| One measurement, parameter or label claimed under two roles                                                                                               | `propose` or `validate`                        | `invalid_request`         | Correct the caller                                            |
+| Publication absent, for another provider, or with no usable `info.title` or `info.version`                                                                | `discover`, `refresh`, `propose` or `validate` | `invalid_publication`     | Publisher fixes the contract                                  |
+| Duplicate operation ID, repeated or contradictory identity, inconsistent route                                                                            | `propose` or `validate`                        | `invalid_publication`     | Publisher fixes the contract                                  |
+| Nothing matches                                                                                                                                           | `propose` or `validate`                        | `no_match`                | Ask for missing evidence                                      |
+| Several eligible matches, by label or by known ID                                                                                                         | `validate`                                     | `ambiguous_match`         | Ask for disambiguation                                        |
+| One eligible operation or output, and a part that cannot be read with the same label                                                                      | `validate`                                     | `ambiguous_match`         | Ask for disambiguation                                        |
+| The only match cannot be read, such as an operation that is not a GET or whose path lists parameters                                                      | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                               |
+| Malformed parameter, no `paths` or `operationId`, or a `$ref` in what is read                                                                             | `propose` or `validate`                        | `invalid_publication`     | Publisher fixes the contract                                  |
+| Nothing matches, and one of the parts compared is a `$ref`                                                                                                | `propose` or `validate`                        | `invalid_publication`     | Check the caller's wording, then publisher fixes the contract |
+| Scope, unit, format or meaning version differs, or the operation has a parameter that the read does not fill                                              | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                               |
+| Malformed proposal, or one that selects an ineligible element                                                                                             | `validate`                                     | `invalid_proposal`        | Reject the proposal                                           |
+| Binding or catalog facts for another revision                                                                                                             | `validate`                                     | `stale_binding`           | Rebuild against the current revision                          |
+| Reply without the expected revision, refresh succeeded                                                                                                    | `dispatch`, body never read                    | `stale_reply`             | Withhold data. A separate read may proceed                    |
+| Reply without the expected revision, refresh failed                                                                                                       | `refresh`                                      | The refresh failure's own | Follow that code. The next read must discover again           |
+| Reply to the host's own call names another contract version, or none                                                                                      | `reply`, body never read                       | `stale_reply`             | Read the same reply with the contract it names, if any        |
+| Missing field, invalid scalar, undeclared null, or a fraction for an `integer`                                                                            | `decode`                                       | `invalid_reply`           | Withhold the result and investigate the response              |
+| Provider throws, or its publication is not JSON                                                                                                           | `discover`, `refresh` or `dispatch`            | `provider_failed`         | Host owns transport retry policy                              |
+| Optional catalog has no usable evidence                                                                                                                   | Not a read stage                               | None. Returns null        | Authorize nothing on that basis                               |
+| Unexpected exception                                                                                                                                      | Unknown                                        | None. Same object thrown  | Debug it. Never treat it as a missing match                   |
 
 The stages are those `session.read` reports. A host that calls `propose` directly gets
 `permission_denied` at stage `propose`. `dispatched` is true exactly at `dispatch`, `refresh` and
 `decode`.
+
+`session.checkOutputs` and `session.readReply` serve a host that [makes the call itself](../README.md#when-the-host-makes-the-call).
+They have two stages. `validate` covers the contract and what the caller asked for. `reply` covers the reply, and replaces
+`dispatch` and `decode`. At both, `dispatched` is false, because Cladogen sent nothing.
 
 ## Rules
 
@@ -46,8 +51,8 @@ The stages are those `session.read` reports. A host that calls `propose` directl
   can repair it.
 - **Refuse to select an element whose ID appears twice in one scope**, whatever the labels and units.
   Operations share the document, inputs share their operation, and outputs share their operation and
-  scope. One ID in two scopes is one measure published twice, which is legitimate. A repeat among
-  elements that the read does not select is not reported, because the session never learns that ID.
+  scope. Everything in a reply that declares no scope counts as one scope. One ID in two scopes is one measure
+  published twice, which is legitimate. A repeat among elements that the read does not select is not reported, because the session never learns that ID.
 - **Leave unexpected exceptions unwrapped.** Wrap only an exception thrown by the provider, or
   by copying a publication that is not JSON.
 - **Never let the shape of a publication cause an unexpected exception.** Read it only through
@@ -55,8 +60,11 @@ The stages are those `session.read` reports. A host that calls `propose` directl
   ask for does not affect the read. A fault in what it did ask for is refused with a code.
 - **Compare every part, even one that cannot be read.** Dropping it would
   [hide a tie or a repeated ID](decisions/2026-12-23-compare-what-is-not-read.md).
-- **Keep the refresh failure's own code.** `stale_reply` always means that rediscovery completed. If
-  rediscovery failed, report that failure at stage `refresh`.
+- **Never make a host repeat its own call.** Keep every refusal of a reply it already has repeatable without one, and compare
+  the contract version before anything else. A fault in the wrong contract says nothing about the reply.
+- **Keep the refresh failure's own code.** At stage `dispatch`, `stale_reply` always means that rediscovery completed. If
+  rediscovery failed, report that failure at stage `refresh`. At stage `reply`, nothing is rediscovered, because the host
+  supplies the contract.
 - **Force rediscovery after any failure between discovery and dispatch**, unexpected faults
   included. Such a read cannot learn that the contract changed, so a publication that causes one would
   otherwise be reused indefinitely. The cost is one extra discovery for each repeated attempt. An
