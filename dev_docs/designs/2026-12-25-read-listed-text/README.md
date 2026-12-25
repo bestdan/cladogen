@@ -9,8 +9,8 @@ tracks: https://github.com/bestdan/cladogen/issues/48
 Cladogen reads only numbers that state a unit, so a host takes every other field from the reply by name, and nothing
 warns it when that field moves. The aim is now to read most of an API, from publishers that cooperate. This design covers
 the first step: text whose publisher lists every value it can hold, such as `as_measured` or `wind_corrected`. The caller
-lists the values it can handle. Cladogen returns only a value on both lists, and refuses the whole read otherwise. Free text,
-booleans, dates and lists come later, each with a design of its own. A number always needs a unit, so one whose unit was
+lists the values it can handle. Cladogen returns only a value on both lists, and refuses the whole read otherwise. `$ref`,
+free text, booleans, dates and lists come later, each with a design of its own. A number always needs a unit, so one whose unit was
 forgotten is still refused.
 
 ## How much of an API should Cladogen read?
@@ -273,22 +273,21 @@ different wrong results.
 | Stage                  | What is compared, besides the label, scope and ID          | What a wrong match could return                |
 | ---------------------- | ---------------------------------------------------------- | ---------------------------------------------- |
 | 1. Text with a list    | The list, before the call and in the reply                 | A word the caller accepts                      |
-| 2. Free text, booleans | The type, and for text its `format`                        | Any text, or the answer to another question    |
-| 3. Dates and times     | `format`, as for an input                                  | Another date, such as when it was issued       |
-| 4. Lists               | To be designed: which row a value came from                | Another row's value                            |
-| 5. `$ref`              | Labels and IDs behind a reference, which are skipped today | None, if every way to reach a field is counted |
+| 2. `$ref`              | Labels and IDs behind a reference, which are skipped today | None, if every way to reach a field is counted |
+| 3. Free text, booleans | The type, and for text its `format`                        | Any text, or the answer to another question    |
+| 4. Dates and times     | `format`, as for an input                                  | Another date, such as when it was issued       |
+| 5. Lists               | To be designed: which row a value came from                | Another row's value                            |
 
-Listed text goes first because it is the smallest step that makes a read return something other than a number, it has the
-strongest check, and a host needs it now. Lists come before `$ref` because a host can fill in most references itself, but it
-can do nothing about a list. If the first publishers have documents that cannot be filled in, `$ref` moves up.
+**Listed text goes first** because it is the smallest step that makes a read return something other than a number, it has the
+strongest check, and a host needs it now.
 
-**Leaving `$ref` until last is a cost to hosts for now, not the end state.** Every host has to fill in what the contract
-already says. If a host does not, a publisher that only moves a schema into `components` stops installed clients: on `main`
-at `9e69f78`, the read is refused as `invalid_publication`.
-
-It is a safety gap too. Two fields with the same label are refused when both are written out, but if one is behind a `$ref`
-that the host did not fill in, the other's value is returned. This is a
-[known limit](../../publisher-contract.md#everything-else-in-the-document), and each kind of field added before `$ref` widens it.
+**`$ref` goes second because it closes a safety gap.** On `main` at `9e69f78`, two fields with the same label are refused when
+both are written out. If one is behind a `$ref` that the host did not fill in, the other's value is returned. This is a
+[known limit](../../publisher-contract.md#everything-else-in-the-document), and each kind of field added before `$ref` would widen
+it. A publisher that only moves the wanted schema into `components` also stops installed clients, with `invalid_publication`.
+The cost is that free text, which opens the most fields, waits one stage longer. Cladogen would have to visit each definition
+once and count the ways to reach it, because copying it everywhere can grow [too large](#what-most-of-an-api-takes). That is
+not tested.
 
 **Free text gets a weaker promise.** Cladogen would say that this is the field the publisher labelled, but could not say that
 the value makes sense. A caller would ask for `type: 'string'` with no `values`, which stage 1 refuses, so allowing it later
@@ -297,7 +296,8 @@ that has a list, which suits an app that only shows the text.
 
 - **Rejected: every simple type at once.** It mixes four different checks in one change, and most of the new wrong results
   would come from the weakest.
-- **Rejected: lists or `$ref` first.** For numbers alone, lists would add 5 points at most.
+- **Rejected: lists first.** For numbers alone, they would add 5 points at most.
+- **Rejected: `$ref` last,** because a host can often fill references in itself. One that does not would get no warning.
 - **Rejected: never read free text.** No API here would get past 43%, even with lists.
 
 ### Every number keeps a unit, even a count
