@@ -93,9 +93,10 @@ A removed operation is no longer under `paths`, so its notice goes in `x-removed
 It covers all the operation's outputs, so they need no notices of their own. A read matches it by label, and a host-made
 call matches it by `operationId`. A list that is missing, empty or malformed matches nothing.
 
-The rules below for outputs apply here too. If no live operation can be selected, `removed` replaces the refusal that says
-so. If one can, the read is refused as `invalid_publication`. A removed operation is reported before anything about inputs
-or outputs, because without it there is nothing to check.
+When a notice matches the requested operation, the rules below for outputs apply here too. If no live operation fits,
+`removed` replaces the refusal that says so. If one or more fit, the read is refused as `invalid_publication`. An operation
+that Cladogen cannot read, such as a POST in an ordinary read, does not fit. A removed operation is reported before
+anything about inputs or outputs, because without it there is nothing to check.
 
 ### Matching an output
 
@@ -184,10 +185,13 @@ Cladogen does not see the inputs of such a call, so it checks only the operation
   remaining one its own label.
 - **Tell apart outputs that share a label and unit.** If one of them is removed and none declares a scope, its notice also
   matches a `scope: null` request for the one that remains, and blocks it. The same fix applies.
+- **Keep an operation's description if it supplies a scope.** If the wording changes, a caller that knows only the old
+  wording no longer matches the notice, and gets `no_match` or another refusal. The same change already breaks its reads of
+  live outputs that have no `x-scope`.
 - **Check it in CI.** Compare the new contract with the last one. An operation that disappeared needs a notice, or a
   person's confirmation that it was renamed. So does an output whose label, scope and unit are no longer published.
-  Cladogen sees one contract at a time, so it cannot do this. A missing notice still gives `no_match` or one of the other
-  refusals above.
+  Cladogen sees one contract at a time, so it cannot do this. Without a notice, a client still gets one of the results in
+  the first table, including another field's value.
 
 ### Order of work
 
