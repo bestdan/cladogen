@@ -95,6 +95,21 @@ def count(path):
     )
     numbers = [f for f in fields.values() if "number" in f["kinds"]]
     only = [sum(all(r[i] for r in f["routes"]) for f in fields.values()) for i in range(3)]
+    # The share readable if every field had a label, and every number a unit. References are taken as filled in.
+    steps, reach, plain_kinds = {}, {}, set()
+    for name, more in (
+        ("numbers", {"number"}),
+        ("+ listed text", {"listed text"}),
+        ("+ dates and booleans", {"date", "boolean"}),
+        ("+ free text", {"free text"}),
+    ):
+        plain_kinds |= more
+        steps[name] = set(plain_kinds)
+    for name, allowed in steps.items():
+        fit = [f for f in fields.values() if f["kinds"] <= allowed]
+        outside = sum(any(not r[0] and not r[1] for r in f["routes"]) for f in fit)
+        lists = sum(any(not r[1] for r in f["routes"]) for f in fit)
+        reach[name] = " / ".join(f"{100 * n / len(fields):.0f}%" for n in (outside, lists))
     return {
         "document": doc["info"]["title"],
         "version": doc["info"]["version"],
@@ -116,6 +131,7 @@ def count(path):
             f"only {name}": f"{100 * n / len(fields):.0f}%"
             for name, n in zip(["in a list", "in a composition or map", "behind a $ref"], only)
         },
+        "readable without / with lists": reach,
     }
 
 

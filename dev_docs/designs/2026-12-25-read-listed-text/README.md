@@ -7,56 +7,78 @@ tracks: https://github.com/bestdan/cladogen/issues/48
 # Read text that has a fixed list of values
 
 Cladogen reads only numbers that state a unit, so a host takes every other field from the reply by name, and nothing
-warns it when that field moves. This design recommends building one part of what is missing: text whose publisher lists
-every value it can hold, such as `as_measured` or `wind_corrected`. The caller lists the values it can handle. Cladogen
-returns only a value on both lists, and refuses the whole read otherwise. Dates and booleans wait until a host needs one,
-and free text stops here. A number always needs a unit, so one whose unit was forgotten is still refused.
+warns it when that field moves. The aim is now to read most of an API, from publishers that cooperate. This design covers
+the first step: text whose publisher lists every value it can hold, such as `as_measured` or `wind_corrected`. The caller
+lists the values it can handle. Cladogen returns only a value on both lists, and refuses the whole read otherwise. Free text,
+booleans, dates and lists come later, each with a design of its own. A number always needs a unit, so one whose unit was
+forgotten is still refused.
 
 ## How much of an API should Cladogen read?
 
-**Recommendation: a few important values.** Those are the values that would mislead someone if they were wrong, from a
-publisher that labels them on purpose. The other aim is most of an API.
+**The aim is most of an API, from publishers that cooperate.** The maintainer chose this on 2026-12-25. It starts with
+people who own both the server and the installed app. Labelling is then one decision, and old copies of the app that nobody
+can update are a cost they already carry.
 
-Five public APIs show what each aim is up against. The [script](references/count-fields.py) counts every field that a GET
-operation's `200` JSON reply can hold:
+A publisher that cooperates labels its fields, states its units, gives every contract change a new version, and gives a field
+whose meaning changes a new label. The [publisher contract](../../publisher-contract.md) says how.
 
-| API             | Fields | With a `title` | Numbers | Numbers with a unit Cladogen reads | Listed text | Free text | Dates | Booleans | Only inside a list | Only through a `$ref` |
-| --------------- | ------ | -------------- | ------- | ---------------------------------- | ----------- | --------- | ----- | -------- | ------------------ | --------------------- |
-| GitHub          | 6,573  | 19             | 1,080   | 0                                  | 10%         | 55%       | 6%    | 12%      | 46%                | 83%                   |
-| Stripe          | 5,330  | 0              | 767     | 0                                  | 24%         | 53%       | 0%    | 9%       | 12%                | 92%                   |
-| DigitalOcean    | 3,748  | 184            | 708     | 0                                  | 10%         | 54%       | 9%    | 7%       | 39%                | 100%                  |
-| Twilio          | 1,360  | 0              | 279     | 0                                  | 6%          | 66%       | 1%    | 6%       | 30%                | 65%                   |
-| Weather Service | 284    | 0              | 24      | 0                                  | 17%         | 58%       | 14%   | 2%       | 27%                | 96%                   |
+- **Rejected: a few important values.** The host would still take every other field by name, with nothing to warn it.
+- **Rejected: any API, as it is published.** The next two sections say why. Public APIs stay useful as a test of what
+  Cladogen can parse.
 
-**Labels and units are the first obstacle, not types.** Cladogen needs a `title` on every output and a unit on every
-number, in the forms the [publisher contract](../../publisher-contract.md) gives. About 1% of these fields have a title,
-and none of the 2,858 numbers states a unit in a form Cladogen reads. So Cladogen can read nothing from these documents
-as published. Adding lists and `$ref` would not change that, and adding listed text would open at most 30 fields, 19 in
-GitHub and 11 in DigitalOcean, because the rest have no title. These five are well known, not a random sample.
+### Public APIs do not say enough
 
-**Two more things stand in the way.** Cladogen reads only `application/json` replies, and none of the Weather Service's
-71 GET operations has one. It also relies on a new `info.version` for every contract change. GitHub's document still
-says `1.1.4` and Twilio's `1.0.0`, as they did in December 2024
-([GitHub](https://github.com/github/rest-api-description/tree/a6a16d47e3d324365913e62e72304063d5ca359e),
-[Twilio](https://github.com/twilio/twilio-oai/tree/08b58e75e1aa6710587b5b65d585117354fac797)), although the requests and
-replies they describe have changed. Stripe's version does change.
+The [script](references/count-fields.py) counts every field that a GET operation's `200` JSON reply can hold in five
+well-known APIs. They are not a random sample.
 
-| Aim                    | What it would take                                                                                                                                                                                                      |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A few important values | The publisher labels those values. Cladogen adds the few types they need, starting with this one                                                                                                                        |
-| Most of an API         | Publishers label thousands of fields, or Cladogen trusts weaker evidence such as field names, which it exists to avoid. It also needs other media types, lists, `$ref`, combined schemas, free text, dates and booleans |
+| API             | Fields | With a `title` | Numbers | Numbers with a unit Cladogen reads | Only inside a list | Only through a `$ref` |
+| --------------- | ------ | -------------- | ------- | ---------------------------------- | ------------------ | --------------------- |
+| GitHub          | 6,573  | 19             | 1,080   | 0                                  | 46%                | 83%                   |
+| Stripe          | 5,330  | 0              | 767     | 0                                  | 12%                | 92%                   |
+| DigitalOcean    | 3,748  | 184            | 708     | 0                                  | 39%                | 100%                  |
+| Twilio          | 1,360  | 0              | 279     | 0                                  | 30%                | 65%                   |
+| Weather Service | 284    | 0              | 24      | 0                                  | 27%                | 96%                   |
 
-What each gap costs today:
+About 1% of the fields have a title, and none of the 2,858 numbers states a unit in a form Cladogen reads. So it can read
+nothing from these documents as published. Two more things stand in the way:
 
-- **Text, dates and booleans.** The host reads the field by name. If the publisher moves it, the host finds nothing. If
-  another field takes the name, the host uses the wrong one.
-- **Lists.** Cladogen reads no row of a list, such as one station's rain in a list of stations. An operation that returns
-  one item avoids this, if the publisher has one.
-- **`$ref`.** The host resolves references before it passes the document, if it can. A schema that refers to itself
-  cannot be expanded fully. Even when each path stops at the first repeat, 149 of Stripe's 273 GET replies grow past a
-  million schemas.
+- **Media types.** Cladogen reads only `application/json` replies, and none of the Weather Service's 71 GET operations has one.
+- **Versions.** GitHub's document still says `1.1.4` and Twilio's `1.0.0`, as they did in December 2024
+  ([GitHub](https://github.com/github/rest-api-description/tree/a6a16d47e3d324365913e62e72304063d5ca359e),
+  [Twilio](https://github.com/twilio/twilio-oai/tree/08b58e75e1aa6710587b5b65d585117354fac797)), although the requests and
+  replies they describe have changed. Stripe's version does change.
 
-**This design holds under either aim.** Both need listed text, and nothing here would have to be undone for the wider one.
+### Nor can the client make up for it
+
+The strongest alternative needs no labels. A developer picks a field, a tool saves how the document describes it, and
+Cladogen reads it only while that description stays the same.
+
+It fails when a meaning changes and the document does not. In [28 published changes](references/changed-meanings.md) to what a
+field returns, nothing about the field changed in 15. Stripe's `amount_refunded` stopped counting partial captures, and its
+type and description stayed the same. New, renamed or missing values usually did show. The sample is small and nearly all
+from one publisher, but one such case is enough to return a wrong value.
+
+A label would not have caught these either, unless the publisher changed it too. That is why the aim depends on a publisher
+that says when a meaning changes.
+
+### What most of an API takes
+
+This is the share of fields Cladogen could read if each had a label, each number had a unit, and the host had filled in every
+`$ref`. Each column adds to the one before it.
+
+| API             | Numbers | Listed text | Dates and booleans | Free text | Lists |
+| --------------- | ------- | ----------- | ------------------ | --------- | ----- |
+| GitHub          | 8%      | 13%         | 25%                | 50%       | 83%   |
+| Stripe          | 11%     | 29%         | 36%                | 74%       | 87%   |
+| DigitalOcean    | 7%      | 11%         | 20%                | 42%       | 74%   |
+| Twilio          | 19%     | 22%         | 23%                | 70%       | 99%   |
+| Weather Service | 3%      | 5%          | 10%                | 29%       | 55%   |
+
+The rest are in combined schemas such as `anyOf`, or in maps. **Free text and lists matter most.** Without both, no API here
+gets past 74%.
+
+A host cannot always fill in every `$ref`. A schema that refers to itself cannot be expanded fully. Even when each path stops
+at the first repeat, 149 of Stripe's 273 GET replies grow past a million schemas.
 
 ## What is true today
 
@@ -213,20 +235,31 @@ unchanged.
 
 ## Decisions
 
-### Build listed text only
+### Start with listed text, and plan for the rest
 
-It is the only kind besides numbers where the two sides can compare more than a name and a type.
+The aim needs every kind of field, free text above all. They come in stages, because each kind has a different check and
+different wrong results.
 
-| Kind                | What would take the unit's place           | What a wrong match could return                  | Proposal               |
-| ------------------- | ------------------------------------------ | ------------------------------------------------ | ---------------------- |
-| Text with a list    | The list, before the call and in the reply | A word the caller accepts                        | Build                  |
-| Date or time        | `format`, as for an input                  | Another date, such as when a forecast was issued | Wait for a host's need |
-| Boolean             | Nothing. Every field holds true or false   | The answer to another question                   | Wait for a host's need |
-| Free text or a name | Nothing                                    | Any text at all                                  | Stop                   |
+| Stage                  | What is compared, besides the label, scope and ID            | What a wrong match could return             |
+| ---------------------- | ------------------------------------------------------------ | ------------------------------------------- |
+| 1. Text with a list    | The list, before the call and in the reply                   | A word the caller accepts                   |
+| 2. Free text, booleans | The type, and for text its `format`                          | Any text, or the answer to another question |
+| 3. Dates and times     | `format`, as for an input                                    | Another date, such as when it was issued    |
+| 4. Lists               | To be designed: which row a value came from                  | Another row's value                         |
+| 5. `$ref`              | Nothing new. Until then the host must fill in each reference | Nothing new                                 |
 
-- **Rejected: every type at once.** Most of the new wrong results would come from the types with the weakest checks, and no
-  host has asked for them.
-- **Rejected: stop entirely.** A client already has to check a text field by name before it can show an amount.
+Listed text goes first because it is the smallest step that makes a read return something other than a number, it has the
+strongest check, and a host needs it now. Lists come before `$ref` because a host can fill in most references itself, but it
+can do nothing about a list. If the first publishers have documents that cannot be filled in, `$ref` moves up.
+
+**Free text gets a weaker promise.** Cladogen would say that this is the field the publisher labelled, but could not say that
+the value makes sense. A caller would ask for `type: 'string'` with no `values`, which stage 1 refuses, so allowing it later
+breaks nobody. A caller that does list values would still be refused on a field with no list.
+
+- **Rejected: every simple type at once.** It mixes four different checks in one change, and most of the new wrong results
+  would come from the weakest.
+- **Rejected: lists or `$ref` first.** For numbers alone, lists would add 5 points at most.
+- **Rejected: never read free text.** No API here would get past 43%, even with lists.
 
 ### Every number keeps a unit, even a count
 
@@ -278,7 +311,7 @@ reply are not at fault, so `invalid_reply` would send the host to the wrong part
 
 ## Not decided here
 
-- Values inside lists, and following a `$ref`.
+- How to read free text, booleans, dates, values inside lists and a `$ref`. Each needs a design and the maintainer's approval.
 - Text that may be null. A caller could list `null` among its values.
 - Letting a number name the text that qualifies it, so that asking for the number alone is refused.
 - How a [removal notice](../2026-12-25-declared-output-removal.md) covers text. It identifies an output by its unit, and text
@@ -289,6 +322,8 @@ reply are not at fault, so `invalid_reply` would send the host to the wrong part
 1. Read listed text in `read`, `checkOutputs` and `readReply`, with the new types, tests and documents. This is one PR.
 2. Extend the random publications in `tests/reuse.test.ts` with listed text, in the same PR or the next, so that cached and
    new sessions must agree.
+
+The later stages are in [the first decision](#start-with-listed-text-and-plan-for-the-rest).
 
 ## Graduation
 
