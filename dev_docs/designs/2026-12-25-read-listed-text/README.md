@@ -1,0 +1,284 @@
+---
+created: 2026-12-25
+status: proposed
+tracks: https://github.com/bestdan/cladogen/issues/48
+---
+
+# Read text that has a fixed list of values
+
+Cladogen reads only numbers that state a unit, so a host takes every other field from the reply by name, and nothing
+warns it when that field moves. This design recommends building one part of what is missing: text whose publisher lists
+every value it can hold, such as `as_measured` or `wind_corrected`. The caller lists the values it can handle. Cladogen
+returns only a value on both lists, and refuses the whole read otherwise. Dates and booleans wait until a host needs one,
+and free text stops here. A number always needs a unit, so one whose unit was forgotten is still refused.
+
+## How much of an API should Cladogen read?
+
+**Recommendation: a few important values.** Those are the values that would mislead someone if they were wrong, from a
+publisher that labels them on purpose. The other aim is most of an API.
+
+Five public APIs show what each aim is up against. The [script](references/count-fields.py) counts every field that a GET
+reply can hold:
+
+| API             | Fields | With a `title` | Numbers | Numbers with a unit | Listed text | Free text | Dates | Booleans | Only inside a list | Only through a `$ref` |
+| --------------- | ------ | -------------- | ------- | ------------------- | ----------- | --------- | ----- | -------- | ------------------ | --------------------- |
+| GitHub          | 6,573  | 19             | 1,080   | 0                   | 10%         | 55%       | 6%    | 12%      | 46%                | 83%                   |
+| Stripe          | 5,330  | 0              | 767     | 0                   | 24%         | 53%       | 0%    | 9%       | 12%                | 92%                   |
+| DigitalOcean    | 3,748  | 184            | 708     | 0                   | 10%         | 54%       | 9%    | 7%       | 39%                | 100%                  |
+| Twilio          | 1,360  | 0              | 279     | 0                   | 6%          | 66%       | 1%    | 6%       | 30%                | 65%                   |
+| Weather Service | 284    | 0              | 24      | 0                   | 17%         | 58%       | 14%   | 2%       | 27%                | 96%                   |
+
+**Labels and units are the first obstacle, not types.** Cladogen needs a `title` on every output and a unit on every
+number, in the forms the [publisher contract](../../publisher-contract.md) gives. About 1% of these fields have a title,
+and none of the 2,858 numbers states a unit. So Cladogen can read nothing from these documents as published. Adding
+lists and `$ref` would not change that, and adding listed text would open at most 30 fields. These five are well known, not
+a random sample.
+
+| Aim                    | What it would take                                                                                                                                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A few important values | The publisher labels those values. Cladogen adds the few types they need, starting with this one                                                                                                     |
+| Most of an API         | Publishers label thousands of fields, or Cladogen trusts weaker evidence such as field names, which it exists to avoid. It also needs lists, `$ref`, combined schemas, free text, dates and booleans |
+
+What each gap costs today:
+
+- **Text, dates and booleans.** The host reads the field by name. If the publisher moves it, the host finds nothing. If
+  another field takes the name, the host uses the wrong one.
+- **Lists.** Cladogen reads no row of a list, such as one station's rain in a list of stations. An operation that returns
+  one item avoids this, if the publisher has one.
+- **`$ref`.** The host resolves references before it passes the document. That is ordinary work, done once.
+
+**This design holds under either aim.** Both need listed text, and nothing here would have to be undone for the wider one.
+
+## What is true today
+
+These results come from running `main` at `99d1ee4` on changed copies of the weather fixture.
+
+| The caller asks for             | The publisher declares               | Result                                    |
+| ------------------------------- | ------------------------------------ | ----------------------------------------- |
+| Text or a boolean               | The same                             | `invalid_request`                         |
+| A number in `mm`                | A number or integer with no unit     | `incompatible_definition`                 |
+| A number in `count`             | An integer with `"x-unit": "count"`  | The value                                 |
+| A number, with a unit of `null` | A number with no unit                | `incompatible_definition`                 |
+| A number, with a unit of `null` | A number with `"x-unit": null`       | The value, though the types forbid asking |
+| A number in `mm`                | The same, beside text with its label | The number. The text is no tie            |
+
+## Proposal
+
+### What the publisher writes
+
+```json
+"correction": {
+  "title": "Precipitation correction",
+  "x-scope": "Observed",
+  "type": "string",
+  "enum": ["as_measured", "wind_corrected"]
+}
+```
+
+- **The list** is `enum`, or `const` for a single value. Publishers already write both, so the only addition is a `title`.
+- **The label, scope and ID** work as they do for a number.
+- **Some text is not read:** text with no list, with both `enum` and `const`, with anything but text in the list, or with
+  a schema such as `anyOf` beside it. Neither is text that may be null.
+- **Text that states a unit is not read either.** `"13.5"` with `"x-unit": "mm"` is an amount written as text, and
+  returning it would drop the unit.
+
+### What the caller asks for
+
+```ts
+outputs: [
+  { name: 'amount', label: 'Precipitation amount', scope: 'Observed', type: 'number', unit: 'mm' },
+  {
+    name: 'correction',
+    label: 'Precipitation correction',
+    scope: 'Observed',
+    type: 'string',
+    values: ['as_measured'],
+  },
+];
+```
+
+This returns `{ amount: 13, correction: 'as_measured' }`. `values` takes the place of `unit`, and an output that has both,
+neither or an empty list is refused as `invalid_request`. Values are compared exactly, so `As_Measured` is another value.
+
+### What is checked
+
+| Situation                                                       | Result                                     |
+| --------------------------------------------------------------- | ------------------------------------------ |
+| The publisher's list has none of the caller's values            | `incompatible_definition`, before the call |
+| The publisher declares no list                                  | `incompatible_definition`, before the call |
+| Two text fields have the label and scope, whatever their lists  | `ambiguous_match`, before the call         |
+| The reply holds a value on both lists                           | The value                                  |
+| The reply holds a value that only the publisher lists           | `incompatible_definition`, after the reply |
+| The reply holds a value the publisher does not list, or no text | `invalid_reply`                            |
+
+Each refusal covers the whole read, so the amount is withheld too. The host can read again without the text, but then
+nothing checks it.
+
+`incompatible_definition` after a reply is new. The stage, `decode` or `reply`, tells it apart from a refusal before the
+call. The error names the output but not the value, because an error never repeats a reply.
+
+The same rules apply when [the host makes the call](../../../README.md#when-the-host-makes-the-call), where `checkOutputs`
+gives the refusals that come before it. A refusal there never means calling again.
+
+### A text field that says how an amount is stated
+
+A client reads rainfall, and must also know whether it was corrected for wind. The publisher says so in an object with
+three keys. Today it can hold only one text value, and the other two can only be null:
+
+```json
+"correction": {
+  "type": "object",
+  "properties": {
+    "method": { "type": "string", "const": "as_measured", "title": "Precipitation correction" },
+    "factor": { "type": "null" },
+    "applied_on": { "type": "null" }
+  }
+}
+```
+
+The publisher adds the `title`, and the caller asks for the amount and the correction in one read. This text declares no scope,
+so the caller asks for it with `scope: null`.
+
+| What the publisher does later                               | Result                                                        |
+| ----------------------------------------------------------- | ------------------------------------------------------------- |
+| Moves or renames `correction` or `method`                   | Both values are still read                                    |
+| Adds `wind_corrected`, and the reply says `as_measured`     | Both values are still read                                    |
+| Adds `wind_corrected`, and the reply says `wind_corrected`  | Refused, so the amount is not shown as if it were as measured |
+| Replaces the constant with `wind_corrected`                 | Refused before the call                                       |
+| Removes the field, or lets it be null                       | Refused before the call                                       |
+| Splits the object into an `anyOf` with one shape per method | Refused before the call. One object with both values is read  |
+| Fills in `factor` but still says `as_measured`              | **Not noticed.** Cladogen does not read the other two keys    |
+| Makes the text describe another amount                      | **Not noticed,** unless its label or scope changes            |
+
+**There is a way to cover part of this now, with no build.** While only one value is possible, it is a condition that never
+changes, so the publisher can put `"x-scope": "As measured"` on the amount, and the caller can ask for that scope. An output has only
+one scope, so this needs an amount that declares no other. It stops working when replies can differ, because a scope covers
+every reply.
+
+### What changes for existing callers and publishers
+
+No publisher has to change anything, and nor does a caller, apart from the two unusual cases marked below. A throwaway
+prototype passed all 437 tests with none of them edited.
+
+- **Request type.** `Requirement`, `HeldRequirement` and `Capability` stay as they are. A caller that wants text uses a new,
+  wider type.
+- **Result type.** A read that asks only for numbers still returns `number | null` for each output. One that asks for any
+  text returns `number | string | null`, so the host checks which it has.
+- **`validate` and custom proposers** keep their present types for requests that ask only for numbers. The type checker
+  rejected the first prototype because it had widened them.
+- **Types derived from `read` (unusual).** Code that uses `ReturnType` on `read`, `readReply` or `validate` would get the wider type,
+  because TypeScript takes the last form of a function that has two.
+- **Alias catalogs** stay limited to numbers.
+- **Number reads** give the same results. Text that shares a number's label is still no tie, because the type tells them
+  apart.
+- **A unit of `null` (unusual).** Asking for a unit of `null`, which the types already forbid, will no longer match
+  `"x-unit": null`. Only untyped code that does this would notice.
+
+## Which wrong results become possible
+
+Today Cladogen returns no text, so every one of these is new. In each, the caller gets a value it accepts, but one that is
+not true of what it asked about.
+
+1. **Another field takes the label.** The publisher drops the rain correction and gives the snow correction its title. Both
+   say `as_measured`, so the caller gets the snow one. A number has the same risk if another measure in `mm` takes its label.
+   Common words such as `active` or `final` make it likelier for text. A list with no word in common is refused.
+2. **The text describes another amount.** Cladogen finds each output separately and does not check that they belong
+   together.
+3. **A listed word changes meaning.** `final` starts to mean "checked by software" instead of "checked by a person". A unit
+   such as `mm` has a meaning outside the API, but a publisher's own word does not.
+4. **A new value narrows an old one.** `rain` used to include drizzle, then `drizzle` is added. A reply that says `rain` now
+   says something slightly different, and passes.
+
+The publisher contract would gain a rule for the last two: never change what a listed value means. A publisher that has to
+gives the field a new label, or a new meaning version if it has an ID. For the first two, it should use a full label, such
+as `Precipitation correction` instead of `Correction`.
+
+**What carries over:** the label, scope, ID, meaning version, contract version, tie and repeated-ID checks all apply to text
+unchanged.
+
+## Decisions
+
+### Build listed text only
+
+It is the only kind besides numbers where the two sides can compare more than a name and a type.
+
+| Kind                | What would take the unit's place           | What a wrong match could return                  | Proposal               |
+| ------------------- | ------------------------------------------ | ------------------------------------------------ | ---------------------- |
+| Text with a list    | The list, before the call and in the reply | A word the caller accepts                        | Build                  |
+| Date or time        | `format`, as for an input                  | Another date, such as when a forecast was issued | Wait for a host's need |
+| Boolean             | Nothing. Every field holds true or false   | The answer to another question                   | Wait for a host's need |
+| Free text or a name | Nothing                                    | Any text at all                                  | Stop                   |
+
+- **Rejected: every type at once.** Most of the new wrong results would come from the types with the weakest checks, and no
+  host has asked for them.
+- **Rejected: stop entirely.** A client already has to check a text field by name before it can show an amount.
+
+### Every number keeps a unit, even a count
+
+A publisher states a word, such as `"x-unit": "count"`, and the caller asks for that word. This works today. Text needs no
+such mark, because its type already says that it has no unit.
+
+- **Rejected: a published `"x-unit": null`, matched by a caller that asks for null.** It is as much work to write as `count`
+  and says less. With it, 0.35 as a fraction and 35 as a percentage would both have "no unit". `fraction` and `percent` keep
+  them apart.
+
+### A new value refuses only the replies that use it
+
+If the publisher adds `wind_corrected` for a few mountain stations, an installed client keeps showing the others.
+
+- **Rejected: refuse as soon as the publisher lists a value the caller does not.** It would catch the fourth wrong result
+  above, and more cases of the first. But every added value would stop every installed client, for every station, until it
+  was updated.
+- **Rejected: return the unknown value and let the host decide.** A host that forgot to check would show the amount.
+
+### The publisher must list the values
+
+Text with no list is refused even though the caller has a list, as a number with no unit is. It can be allowed later without
+breaking anyone, and the reverse is not true.
+
+The cost is a field such as a currency code that the publisher describes only as text. It stays unreadable until the
+publisher lists the codes.
+
+- **Rejected: check the reply against the caller's list alone.** Nothing would be compared before the call, and any text field
+  that takes the label would do.
+
+### A list can refuse a field, but never choose one
+
+Two text fields with one label and scope are a tie, even if only one has the caller's values. As today, an ID the session
+already knows settles it. Lists change more often than units do. Suppose one field renames `final` to `approved`, and another
+field with the same label lists `final`. Choosing by list would switch to that other field without warning.
+
+The cost is that a publisher with two such fields must give each its own label. This can be loosened later without breaking
+anyone.
+
+- **Rejected: choose the field whose list fits,** as a unit does for numbers. It is consistent, and refuses less. But a unit
+  has to be equal, while lists would need only one word in common.
+
+### Reuse a failure code for a value the caller does not accept
+
+The remedy is the one `incompatible_definition` already has: the request and the definition do not fit. The publisher and its
+reply are not at fault, so `invalid_reply` would send the host to the wrong party.
+
+- **Rejected: a new code.** It would be needed only if hosts must act on this without looking at the stage.
+
+## Not decided here
+
+- Values inside lists, and following a `$ref`.
+- Text that may be null. A caller could list `null` among its values.
+- Letting a number name the text that qualifies it, so that asking for the number alone is refused.
+- How a [removal notice](../2026-12-25-declared-output-removal.md) covers text. It identifies an output by its unit, and text
+  has none.
+
+## Order of work
+
+1. Read listed text in `read`, `checkOutputs` and `readReply`, with the new types, tests and documents. This is one PR.
+2. Extend the random publications in `tests/reuse.test.ts` with listed text, in the same PR or the next, so that cached and
+   new sessions must agree.
+
+## Graduation
+
+- **Decision records:** one for each choice above, and one for the aim.
+- **Conventions:** `dev_docs/publisher-contract.md` gets the list, the rule about meanings and the advice on counts.
+  `dev_docs/read-failures.md` and the README get the new conditions, the request and the wider meaning of
+  `incompatible_definition`.
+  `dev_docs/direction.md` gets the aim.
