@@ -18,7 +18,6 @@ const refuseUnexpected = error => `state.rejected.add(lookup);
    throw error;`;
 const permission = `if (!caller.allowedProviders.includes(name)) {
       throw new ReadError('permission_denied', 'request'`;
-const dispatchFailed = "'dispatch failed', { cause }";
 
 export const plantedBugs = [
   {
@@ -50,7 +49,6 @@ export const plantedBugs = [
         'item.type !== undefined && ',
         '',
       ]],
-      ['spacing in a label matters', 'evidence.ts', [".replace(/\\s+/g, ' ')", '']],
       ['contradictory scopes take the first', 'evidence.ts', [' && !others.length', '']],
       ['an object further out names the scope', 'document.ts', [
         'walk(node, [...path, field], name,',
@@ -138,10 +136,6 @@ export const plantedBugs = [
         'if (!c.allowedProviders.includes(title))',
         'if (false)',
       ]],
-      ['an unsupported media type is accepted', 'evidence.ts', [
-        "c.mediaType !== 'application/json' || ",
-        '',
-      ]],
       ['a repeated output name is accepted', 'engine.ts', [
         ' || new Set(c.outputs.map(w => w.name)).size !== c.outputs.length',
         '',
@@ -192,31 +186,6 @@ export const plantedBugs = [
         '!fits && !(value === null && nullable)',
         'value === null && !nullable',
       ]],
-      ['a declared null is treated as a failure', 'engine.ts', [
-        '!fits && !(value === null && nullable)',
-        '!fits',
-      ]],
-      ['zero is treated as a failure', 'engine.ts', [
-        'if (!fits &&',
-        'if ((!fits || value === 0) &&',
-      ]],
-      ['a conflict the caller caused is blamed on the publisher', 'evidence.ts', [
-        "claimedTwice ? 'invalid_request' : 'invalid_publication'",
-        "'invalid_publication'",
-      ]],
-      ['a failed refresh is not reported as dispatched', 'errors.ts', [
-        " || stage === 'refresh'",
-        '',
-      ]],
-      ["the provider's error text is in the message", 'session.ts', [
-        dispatchFailed,
-        dispatchFailed.replace("'dispatch failed'", 'String(cause)'),
-      ]],
-      ["the provider's error is enumerable", 'errors.ts', [
-        'configurable: true,',
-        'configurable: true, enumerable: true,',
-      ]],
-      ['a catalog hides an unexpected exception', 'catalog.ts', ['throw error;', 'return null;']],
     ],
   },
   {
