@@ -67,6 +67,15 @@ it.each(declared)('refuses an output that %s when asked for none', (_, change) =
   expect(f.execute).not.toHaveBeenCalled();
 });
 
+// The publisher contract tells publishers that a scope in these places does nothing.
+it.each(['holder', 'operation', 'anyOf'])('ignores a scope declared on the %s', place => {
+  const { get, observed, rain, read } = fixture();
+  const forecast = { 'x-scope': 'Forecast' };
+  if (place === 'anyOf') Object.assign(rain, { anyOf: [forecast] });
+  else Object.assign(place === 'holder' ? observed : get, forecast);
+  expect(read()).toEqual({ amount: 13 });
+});
+
 it('refuses a tie between two undeclared outputs', () => {
   const { observed, rain, read, execute } = fixture();
   observed.properties.second = { ...rain, 'x-identity': { id: 'second', version: '1' } };

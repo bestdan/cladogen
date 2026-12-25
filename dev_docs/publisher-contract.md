@@ -67,6 +67,9 @@ meaning version. An `x-identity` whose `id` is not a string, or is empty, counts
 | Use it once in each scope                                                  | Refuses to select an element whose ID [appears twice in one scope](read-failures.md#rules)                 |
 | Never reuse it for another meaning                                         | **Cannot detect this.** It can return the wrong measure                                                    |
 
+Everything in a reply that declares no scope counts as one scope. So an output and the object around it cannot share an ID
+if neither declares one.
+
 The last rule rests on the publisher alone. If a known ID moves to another measure under wording the session has not
 seen, it looks the same as a rename. A publisher that cannot promise this should leave IDs out.
 
