@@ -270,13 +270,13 @@ unchanged.
 The aim needs every kind of field, free text above all. They come in stages, because each kind has a different check and
 different wrong results.
 
-| Stage                  | What is compared, besides the label, scope and ID            | What a wrong match could return                   |
-| ---------------------- | ------------------------------------------------------------ | ------------------------------------------------- |
-| 1. Text with a list    | The list, before the call and in the reply                   | A word the caller accepts                         |
-| 2. Free text, booleans | The type, and for text its `format`                          | Any text, or the answer to another question       |
-| 3. Dates and times     | `format`, as for an input                                    | Another date, such as when it was issued          |
-| 4. Lists               | To be designed: which row a value came from                  | Another row's value                               |
-| 5. `$ref`              | Nothing new. Until then the host must fill in each reference | Nothing new, if ties behind a reference are found |
+| Stage                  | What is compared, besides the label, scope and ID          | What a wrong match could return                |
+| ---------------------- | ---------------------------------------------------------- | ---------------------------------------------- |
+| 1. Text with a list    | The list, before the call and in the reply                 | A word the caller accepts                      |
+| 2. Free text, booleans | The type, and for text its `format`                        | Any text, or the answer to another question    |
+| 3. Dates and times     | `format`, as for an input                                  | Another date, such as when it was issued       |
+| 4. Lists               | To be designed: which row a value came from                | Another row's value                            |
+| 5. `$ref`              | Labels and IDs behind a reference, which are skipped today | None, if every way to reach a field is counted |
 
 Listed text goes first because it is the smallest step that makes a read return something other than a number, it has the
 strongest check, and a host needs it now. Lists come before `$ref` because a host can fill in most references itself, but it
@@ -285,6 +285,10 @@ can do nothing about a list. If the first publishers have documents that cannot 
 **Leaving `$ref` until last is a cost to hosts for now, not the end state.** Every host has to fill in what the contract
 already says. If a host does not, a publisher that only moves a schema into `components` stops installed clients: on `main`
 at `9e69f78`, the read is refused as `invalid_publication`.
+
+It is a safety gap too. Two fields with the same label are refused when both are written out, but if one is behind a `$ref`
+that the host did not fill in, the other's value is returned. This is a
+[known limit](../../publisher-contract.md#everything-else-in-the-document), and each kind of field added before `$ref` widens it.
 
 **Free text gets a weaker promise.** Cladogen would say that this is the field the publisher labelled, but could not say that
 the value makes sense. A caller would ask for `type: 'string'` with no `values`, which stage 1 refuses, so allowing it later
