@@ -33,19 +33,23 @@ Each answer should be yes. A no is a reason to look for another option, or to sa
 4. When the evidence runs out, does it refuse instead of guessing?
 5. Can the publisher fix a refusal without an app update?
 
-For example, making a host fill in every `$ref` before a read fails the second question, because the contract already says
+For example, making an app fill in every `$ref` before a read fails the second question, because the contract already says
 what each one points to.
 
 ### How far away it is
 
 On 2026-12-25:
 
-- **Nothing learned is saved.** A session follows a renamed label by its ID, but after a restart the app is refused.
-- **Harmless changes can stop a read.** An optional parameter added to an operation refuses every read of it. Moving the
-  wanted definition behind a `$ref` refuses the read too.
-- **Nothing lists what a contract offers.** A caller states the label, scope and unit of every output in advance.
-- **A refusal can withhold too much.** If one output of a read is missing, the others are refused with it.
-- **Only numbers with a unit can be read.**
+- **[Nothing learned is saved](publisher-contract.md#what-a-session-remembers).** A session follows a
+  renamed label by its ID, but after a restart the app is refused.
+- **Harmless changes can stop a read.** An optional parameter added to an operation
+  [refuses every read of it](publisher-contract.md#always-required). Moving the wanted definition behind a `$ref`
+  [refuses the read too](publisher-contract.md#everything-else-in-the-document).
+- **[Nothing lists what a contract offers](../src/index.ts).** An app states the label, scope and unit of every
+  output in advance.
+- **A refusal can withhold too much.** If one output of a read is missing,
+  [the others are refused with it](../README.md#when-something-was-removed).
+- **[Only numbers with a unit can be read](publisher-contract.md#always-required).**
 
 ## What should survive an API change?
 
@@ -67,10 +71,11 @@ meaning of the request, authorization and checks on the result.
 | First switch to B                              | Keep the same requirement. Start without a translation table. An identical ID in A and B supplies no evidence of equivalence.                            |
 | Return to A, then revisit B after a change     | Reuse each provider's own verified history. Exercise A → B → A and a separate B revision.                                                                |
 | Evidence disappears                            | Try the same request without IDs and with conflicting scopes. Accept a unique justified mapping, or refuse before dispatch.                              |
-| New capability while existing reads still work | An unchanged host can list and offer a compatible new read without waiting for an error. It works once picked. Nothing is added or swapped in by itself. |
+| New capability while existing reads still work | An unchanged host can list and offer a compatible new read without waiting for an error. Cladogen never adds or swaps in a read by itself.               |
 
 The [current library](../README.md) implements synchronous resolution against supplied contracts.
-It has no live discovery service, persistent cache, feature browser or automatic catalog escalation.
+It has no live discovery service or automatic catalog escalation.
+[How far away it is](#how-far-away-it-is) lists the other gaps.
 The [weather example](../example/index.tsx) demonstrates repeated local reads. It cannot establish
 that an installed app survives arbitrary upgrades.
 
@@ -79,6 +84,9 @@ that an installed app survives arbitrary upgrades.
 1. **Caller.** Describe the operation, authorized providers, input roles, accepted labels,
    output names, scopes and representations independently of wire paths. A separate installed
    mapping can provide a starting point. A manually supplied mapping faces the same checks.
+   This is for a read the caller knows in advance. One picked from a list would take the operation,
+   labels, scope and unit from the contract. The caller would still supply its authorized providers
+   and input values.
 2. **Publisher.** Meet the [publisher contract](publisher-contract.md): a revision for every contract change,
    unambiguous labels and units, a scope for any fixed condition, and strict rules for any ID it chooses to publish. A
    publisher that silently reuses an ID for a different meaning can defeat these checks.
