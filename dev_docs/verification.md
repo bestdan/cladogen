@@ -5,11 +5,11 @@ tests as a whole still notice mistakes. This page covers the property first.
 
 [`tests/reuse.test.ts`](../tests/reuse.test.ts) is the contract for anything that changes how
 `session` caches, refreshes or learns. It runs random sequences of publications and reads against
-one session. After each read it checks what was requested, returned or refused against a fresh
-proposal from the same evidence. It never inspects the cache, so a new cache design must pass it
+one session. Some of the reads are of replies that the host already has. After each read it checks what was
+requested, returned or refused against a fresh proposal from the same evidence. It never inspects the cache, so a new cache design must pass it
 unchanged.
 
-It runs in `just check` with a fixed seed and 300 generated worlds, so CI gives the same result every
+It runs in `just check` with a fixed seed and 400 generated worlds, so CI gives the same result every
 time. It searches. It does not prove.
 
 Every world runs twice, because `session` keys its cache differently for the two kinds of proposer.

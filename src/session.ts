@@ -1,9 +1,10 @@
-import type { Binding, Publication } from './contract';
+import type { Binding, OpenApiDocument, Publication } from './contract';
 import { documentInfo } from './document';
 import { validate } from './engine';
 import { ReadError } from './errors';
 import type { Prior, Requirement } from './evidence';
 import { propose } from './propose';
+import { type HeldRequirement, selectOutputs } from './reply';
 
 // Publications, requirements and bindings are plain JSON. Evidence also owns sets.
 function copyJson<T>(data: T): T {
@@ -41,6 +42,9 @@ export type Provider = {
   discover(): Publication;
   dispatch(request: Request): { revision?: string; body?: unknown };
 };
+
+// A reply to a call that the host made, and the contract version it names.
+export type HeldReply = { contractVersion?: string; body?: unknown };
 
 export function offline(current: () => Publication, execute: (request: Request) => unknown) {
   let executions = 0;
@@ -83,6 +87,15 @@ export function session(proposer = propose) {
     evictions: 0,
     dispatches: 0,
   };
+
+  function stateOf(name: string) {
+    let state = providers.get(name);
+    if (!state) {
+      state = { rejected: new Set(), prior: new Map(), entries: new Map() };
+      providers.set(name, state);
+    }
+    return state;
+  }
 
   function discover(name: string, source: Provider, stage: 'discover' | 'refresh') {
     let doc: Publication;
@@ -136,11 +149,7 @@ export function session(proposer = propose) {
       throw new ReadError('permission_denied', 'request', 'unauthorized provider');
     }
     const c = copyJson(caller);
-    let state = providers.get(name);
-    if (!state) {
-      state = { rejected: new Set(), prior: new Map(), entries: new Map() };
-      providers.set(name, state);
-    }
+    const state = stateOf(name);
     const lookup = JSON.stringify(c);
     // A rejected requirement may never reach dispatch to learn about drift.
     // Only a later attempt for this requirement, values included, forces another
@@ -243,5 +252,39 @@ export function session(proposer = propose) {
     for (const [key, entry] of parts) entries.set(key, entry);
     return values;
   }
-  return { read, counts };
+
+  function heldInfo(name: string, doc: OpenApiDocument) {
+    const info = documentInfo('validate', doc);
+    if (info.title !== name) {
+      throw new ReadError('invalid_publication', 'validate', 'invalid publication identity');
+    }
+    return info;
+  }
+
+  // For a host that makes the call itself. Refuses what `readReply` would refuse with this contract,
+  // so that the host can find out before it calls. It teaches nothing.
+  function checkOutputs(name: string, doc: OpenApiDocument, wanted: HeldRequirement) {
+    heldInfo(name, doc);
+    selectOutputs(wanted, doc, stateOf(name).prior);
+  }
+
+  // Read a reply that the host already has. It selects again, because another read may have taught
+  // an ID since the check. The same reply can be read any number of times.
+  function readReply(
+    name: string,
+    doc: OpenApiDocument,
+    wanted: HeldRequirement,
+    reply: HeldReply,
+  ) {
+    // Compared first, because the wrong contract's other faults say nothing about this reply.
+    if (reply?.contractVersion !== heldInfo(name, doc).version) {
+      throw new ReadError('stale_reply', 'reply', 'reply names another contract version, or none');
+    }
+    const { prior } = stateOf(name);
+    const { identities, decode } = selectOutputs(wanted, doc, prior);
+    const values = decode(reply.body, 'reply');
+    for (const [key, meaning] of identities) prior.set(key, meaning);
+    return values;
+  }
+  return { read, checkOutputs, readReply, counts };
 }

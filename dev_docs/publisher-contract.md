@@ -36,6 +36,9 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   on the operation itself. Its `200` response is JSON, and the output is reached through objects that list it under
   `properties`. Parameters listed on the path instead of the operation refuse the read. So does any other parameter the read
   does not fill, such as one in a header, whatever its label.
+- **If the host makes the call:** it [names the operation](../README.md#when-the-host-makes-the-call) by `operationId`, and
+  Cladogen reads only the outputs. The operation can use any method, and nothing in its inputs can refuse the read. The
+  reply must still be the `200` JSON one, and everything else here still applies.
 
 ## Everything else in the document
 

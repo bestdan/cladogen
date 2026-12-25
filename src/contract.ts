@@ -31,6 +31,10 @@ export type ObjectSchema = {
   >;
 };
 
+// What a host passes with a reply it already has. Its operations can use any method, and
+// `document.ts` checks the parts that are read.
+export type OpenApiDocument = { info: { title: string; version: string }; paths?: object };
+
 export type Publication = {
   openapi: '3.1.0';
   info: { title: string; version: string };
