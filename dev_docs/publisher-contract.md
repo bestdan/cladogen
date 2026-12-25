@@ -42,8 +42,9 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   can refuse the read. The reply must still be the `200` JSON one, and everything else here still applies.
 - **A unit that varies:** Cladogen compares the stated unit only with the one the caller asks for. It reads no unit from a
   parameter, such as `?units=`, or from a reply, such as `{"value": 13, "unit": "mm"}`. If the unit depends on
-  either, or on what is asked about, such as each station's own unit, state none on that output, which is then refused. If
-  there are only a few units, [publish one output for each](#required-if-the-publisher-supplies-ids).
+  either, or on what is asked about, as when each station reports in its own unit, leave the unit out of that output.
+  Cladogen then refuses it. If there are only a few units, publish one output for each. If any of those has an ID,
+  [more rules apply](#required-if-the-publisher-supplies-ids).
 
 ## Everything else in the document
 
@@ -82,8 +83,9 @@ The last rule rests on the publisher alone. If a known ID moves to another measu
 seen, it looks the same as a rename. A publisher that cannot promise this should leave IDs out.
 
 If one measure is published in two units in one scope, the two outputs cannot share an ID. If neither has an ID, they can
-share a label. If either has one, give them different labels, and the caller must accept only the matching label for each.
-Otherwise, once a session has read an output that has an ID, it refuses the other, although a new session would accept it.
+share a label. If either has one, give them different labels, and a caller's request for one must not accept the label of
+the other. Otherwise, once a session has read an output that has an ID, it refuses the other, although a new session would
+accept it.
 
 ## Optional
 
