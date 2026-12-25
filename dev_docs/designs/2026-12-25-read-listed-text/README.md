@@ -256,7 +256,8 @@ not true of what it asked about.
    says something slightly different, and passes.
 
 The publisher contract would gain a rule for the last two: never change what a listed value means. A publisher that has to
-gives the field a new label, or a new meaning version if it has an ID. For the first two, it should use a full label, such
+gives the field a new label. A new meaning version is not enough, because a restarted app
+[trusts the first one it sees](../../publisher-contract.md#what-a-session-remembers). For the first two, it should use a full label, such
 as `Precipitation correction` instead of `Correction`.
 
 **What carries over:** the label, scope, ID, meaning version, contract version, tie and repeated-ID checks all apply to text
@@ -269,13 +270,13 @@ unchanged.
 The aim needs every kind of field, free text above all. They come in stages, because each kind has a different check and
 different wrong results.
 
-| Stage                  | What is compared, besides the label, scope and ID            | What a wrong match could return             |
-| ---------------------- | ------------------------------------------------------------ | ------------------------------------------- |
-| 1. Text with a list    | The list, before the call and in the reply                   | A word the caller accepts                   |
-| 2. Free text, booleans | The type, and for text its `format`                          | Any text, or the answer to another question |
-| 3. Dates and times     | `format`, as for an input                                    | Another date, such as when it was issued    |
-| 4. Lists               | To be designed: which row a value came from                  | Another row's value                         |
-| 5. `$ref`              | Nothing new. Until then the host must fill in each reference | Nothing new                                 |
+| Stage                  | What is compared, besides the label, scope and ID            | What a wrong match could return                   |
+| ---------------------- | ------------------------------------------------------------ | ------------------------------------------------- |
+| 1. Text with a list    | The list, before the call and in the reply                   | A word the caller accepts                         |
+| 2. Free text, booleans | The type, and for text its `format`                          | Any text, or the answer to another question       |
+| 3. Dates and times     | `format`, as for an input                                    | Another date, such as when it was issued          |
+| 4. Lists               | To be designed: which row a value came from                  | Another row's value                               |
+| 5. `$ref`              | Nothing new. Until then the host must fill in each reference | Nothing new, if ties behind a reference are found |
 
 Listed text goes first because it is the smallest step that makes a read return something other than a number, it has the
 strongest check, and a host needs it now. Lists come before `$ref` because a host can fill in most references itself, but it
@@ -287,7 +288,8 @@ at `9e69f78`, the read is refused as `invalid_publication`.
 
 **Free text gets a weaker promise.** Cladogen would say that this is the field the publisher labelled, but could not say that
 the value makes sense. A caller would ask for `type: 'string'` with no `values`, which stage 1 refuses, so allowing it later
-breaks nobody. A caller that does list values would still be refused on a field with no list.
+breaks nobody. A caller that does list values would still be refused on a field with no list. One that lists none could also read a field
+that has a list, which suits an app that only shows the text.
 
 - **Rejected: every simple type at once.** It mixes four different checks in one change, and most of the new wrong results
   would come from the weakest.
@@ -306,6 +308,7 @@ such mark, because its type already says that it has no unit.
 ### A new value refuses only the replies that use it
 
 If the publisher adds `wind_corrected` for a few mountain stations, an installed client keeps showing the others.
+The cost is that those few stations stay refused until the client is updated, and the publisher cannot fix that.
 
 - **Rejected: refuse as soon as the publisher lists a value the caller does not.** It would catch the fourth wrong result
   above, and more cases of the first. But every added value would stop every installed client, for every station, until it
