@@ -253,18 +253,16 @@ export function session(proposer = propose) {
     return values;
   }
 
-  function heldInfo(name: string, doc: OpenApiDocument) {
-    const info = documentInfo('validate', doc);
-    if (info.title !== name) {
+  function requireProvider(name: string, doc: OpenApiDocument) {
+    if (documentInfo('validate', doc).title !== name) {
       throw new ReadError('invalid_publication', 'validate', 'invalid publication identity');
     }
-    return info;
   }
 
   // For a host that makes the call itself. Refuses what `readReply` would refuse with this contract,
   // so that the host can find out before it calls. It teaches nothing.
   function checkOutputs(name: string, doc: OpenApiDocument, wanted: HeldRequirement) {
-    heldInfo(name, doc);
+    requireProvider(name, doc);
     selectOutputs(wanted, doc, stateOf(name).prior);
   }
 
@@ -277,9 +275,10 @@ export function session(proposer = propose) {
     reply: HeldReply,
   ) {
     // Compared first, because the wrong contract's other faults say nothing about this reply.
-    if (reply?.contractVersion !== heldInfo(name, doc).version) {
+    if (reply?.contractVersion !== documentInfo('validate', doc).version) {
       throw new ReadError('stale_reply', 'reply', 'reply names another contract version, or none');
     }
+    requireProvider(name, doc);
     const { prior } = stateOf(name);
     const { identities, decode } = selectOutputs(wanted, doc, prior);
     const values = decode(reply.body, 'reply');

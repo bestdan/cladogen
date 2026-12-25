@@ -27,7 +27,7 @@ condition to its code and gives the rules to follow when changing the read path.
 | Binding or catalog facts for another revision                                                                                                             | `validate`                                     | `stale_binding`           | Rebuild against the current revision                          |
 | Reply without the expected revision, refresh succeeded                                                                                                    | `dispatch`, body never read                    | `stale_reply`             | Withhold data. A separate read may proceed                    |
 | Reply without the expected revision, refresh failed                                                                                                       | `refresh`                                      | The refresh failure's own | Follow that code. The next read must discover again           |
-| Reply to the host's own call names another contract version, or none                                                                                      | `reply`, body never read                       | `stale_reply`             | Read the same reply with the contract it names                |
+| Reply to the host's own call names another contract version, or none                                                                                      | `reply`, body never read                       | `stale_reply`             | Read the same reply with the contract it names, if any        |
 | Missing field or invalid scalar                                                                                                                           | `decode`                                       | `invalid_reply`           | Withhold the result and investigate the response              |
 | Provider throws, or its publication is not JSON                                                                                                           | `discover`, `refresh` or `dispatch`            | `provider_failed`         | Host owns transport retry policy                              |
 | Optional catalog has no usable evidence                                                                                                                   | Not a read stage                               | None. Returns null        | Authorize nothing on that basis                               |
@@ -62,8 +62,9 @@ They have two stages. `validate` covers the contract and what the caller asked f
   [hide a tie or a repeated ID](decisions/2026-12-23-compare-what-is-not-read.md).
 - **Never make a host repeat its own call.** Keep every refusal of a reply it already has repeatable without one, and compare
   the contract version before anything else. A fault in the wrong contract says nothing about the reply.
-- **Keep the refresh failure's own code.** `stale_reply` always means that rediscovery completed. If
-  rediscovery failed, report that failure at stage `refresh`.
+- **Keep the refresh failure's own code.** At stage `dispatch`, `stale_reply` always means that rediscovery completed. If
+  rediscovery failed, report that failure at stage `refresh`. At stage `reply`, nothing is rediscovered, because the host
+  supplies the contract.
 - **Force rediscovery after any failure between discovery and dispatch**, unexpected faults
   included. Such a read cannot learn that the contract changed, so a publication that causes one would
   otherwise be reused indefinitely. The cost is one extra discovery for each repeated attempt. An

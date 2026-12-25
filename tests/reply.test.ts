@@ -259,12 +259,13 @@ it.each([undefined, 'v2'])(
     const read = () => client.readReply('A', doc, wanted, reply);
     // A fault in the wrong contract says nothing about this reply.
     rain.title = 'Reworded';
+    doc.info.title = 'B';
     const error = caught(read);
     expect(error).toEqual(refusal('stale_reply'));
     expect(error).toMatchObject({ stage: 'reply', dispatched: false });
     expect(opened).toBe(0);
     rain.title = 'Precipitation amount';
-    doc.info.version = 'v2';
+    doc.info = { title: 'A', version: 'v2' };
     if (contractVersion) expect(read()).toEqual({ amount: 13 });
     else expect(read).toThrow(refusal('stale_reply'));
   },

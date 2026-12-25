@@ -127,8 +127,9 @@ document's `info.title`. The operation can use any method, and its inputs can ta
 
 - **The outputs get the same checks as in a read,** and what they teach is shared with the session's reads. Making the check
   before the call teaches nothing, and `readReply` checks again.
-- **The reply must name its contract version.** If it names another one, or none, the refusal is `stale_reply`. Get the
-  document for the version it names, and read the same reply with that.
+- **The reply must name its contract version.** If it names another one, or none, the refusal is `stale_reply`. For another
+  one, get the document for that version, and read the same reply with it. If the response names none anywhere, its reply
+  cannot be read. Never pass the version of the document you hold instead, because that turns the check off.
 - **A refusal never means that you should call again.** You can read one reply any number of times. If a refusal names one
   output, read the same reply without it.
 - **You are responsible for the call.** Cladogen does not see the inputs. It cannot tell whether you sent the right ones,
@@ -144,19 +145,19 @@ change. `stage` says where the read stopped, `target` names the affected operati
 output, `dispatched` says whether Cladogen attempted a request, and `action` describes the remedy. For
 [a call the host made](#when-the-host-makes-the-call), `dispatched` is always false. It does not mean that nothing was called.
 
-| `code`                    | What the host does                                                               |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| `permission_denied`       | Obtain explicit authorization for the provider                                   |
-| `invalid_request`         | Correct the caller's requirement                                                 |
-| `invalid_publication`     | Report the contract to its publisher                                             |
-| `no_match`                | Supply missing evidence, such as an accepted label                               |
-| `ambiguous_match`         | Supply evidence that selects one candidate                                       |
-| `incompatible_definition` | Require a definition with a compatible scope, unit, format and meaning version   |
-| `invalid_proposal`        | Discard the binding and correct whatever proposed it                             |
-| `stale_binding`           | Rebuild the binding, and any catalog facts, against the current revision         |
-| `stale_reply`             | Read again if the value is still wanted. If the host called, reuse the old reply |
-| `invalid_reply`           | Show no value and investigate the provider's response                            |
-| `provider_failed`         | Apply the host's own retry policy. `cause` holds the provider's error            |
+| `code`                    | What the host does                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `permission_denied`       | Obtain explicit authorization for the provider                                                                      |
+| `invalid_request`         | Correct the caller's requirement                                                                                    |
+| `invalid_publication`     | Report the contract to its publisher                                                                                |
+| `no_match`                | Supply missing evidence, such as an accepted label                                                                  |
+| `ambiguous_match`         | Supply evidence that selects one candidate                                                                          |
+| `incompatible_definition` | Require a definition with a compatible scope, unit, format and meaning version                                      |
+| `invalid_proposal`        | Discard the binding and correct whatever proposed it                                                                |
+| `stale_binding`           | Rebuild the binding, and any catalog facts, against the current revision                                            |
+| `stale_reply`             | Read again if the value is still wanted. If the host called, read the same reply with the contract version it names |
+| `invalid_reply`           | Show no value and investigate the provider's response                                                               |
+| `provider_failed`         | Apply the host's own retry policy. `cause` holds the provider's error                                               |
 
 - A failure at stage `refresh` means a reply drifted and rediscovery then failed. The next read
   discovers again.

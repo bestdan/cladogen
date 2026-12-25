@@ -301,13 +301,21 @@ export const plantedBugs = [
     rule: 'dev_docs/decisions/2026-12-25-read-replies-the-host-already-has.md',
     bugs: [
       ['a held reply that names no contract version is read', 'session.ts', [
-        'if (reply?.contractVersion !== heldInfo(name, doc).version) {',
-        'if ((reply?.contractVersion ?? heldInfo(name, doc).version) !== heldInfo(name, doc).version) {',
+        "if (reply?.contractVersion !== documentInfo('validate', doc).version) {",
+        "const { version } = documentInfo('validate', doc);\n    if ((reply?.contractVersion ?? version) !== version) {",
       ]],
       ['a held reply is matched before its contract version is compared', 'session.ts', [
         'if (reply?.contractVersion !==',
         'selectOutputs(wanted, doc, stateOf(name).prior);\n    if (reply?.contractVersion !==',
       ]],
+      [
+        'another provider’s document is refused before the contract version is compared',
+        'session.ts',
+        [
+          'if (reply?.contractVersion !==',
+          'requireProvider(name, doc);\n    if (reply?.contractVersion !==',
+        ],
+      ],
       ['a held reply teaches nothing', 'session.ts', [
         'for (const [key, meaning] of identities) prior.set(key, meaning);',
         '',
@@ -320,7 +328,7 @@ export const plantedBugs = [
         ';\n    return values;',
       ]],
       ['another provider’s document is accepted with a held reply', 'session.ts', [
-        'if (info.title !== name) {',
+        "if (documentInfo('validate', doc).title !== name) {",
         'if (false) {',
       ]],
       ['a held reply is refused as if Cladogen had sent a request', 'session.ts', [
