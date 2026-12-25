@@ -9,7 +9,7 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | A new contract version, in `info.version`, for every contract change             | Cladogen keeps using the old contract and can return the wrong value                     |
 | Each reply names the contract version that produced it                           | A missing or different contract version is refused. A false one can hide a changed value |
-| The unit an output states is true of every reply that names the version          | **Cannot detect this.** The number is returned as if it were in the stated unit          |
+| The unit an output states is true of every reply from its contract version       | **Cannot detect this.** The number is returned as if it were in the stated unit          |
 | An `operationId` that no other operation under `paths` uses, whatever its method | Refused                                                                                  |
 | Labels in wording the caller accepts, for the first read in each session         | Refused                                                                                  |
 | Each output is a `number` or an `integer` and states one unit                    | Refused                                                                                  |
