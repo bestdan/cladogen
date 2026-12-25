@@ -1,4 +1,57 @@
-# What should survive an API change?
+# Project direction
+
+## The north star
+
+This is the ambition, and we may not reach all of it. Use it to choose between options. It does not describe
+[what the library does today](#how-far-away-it-is).
+
+**What Cladogen is for.** An app reads a publisher's contract and can use the API straight away, as an AI agent would.
+Unlike an agent, it is fast, gives the same answer every time and needs no AI model to read a value. It saves what it learned
+and reuses it until the contract changes. Then the app adapts by itself, with no code to edit and no update to install.
+
+It should read most of an API, from publishers who cooperate, starting with people who own both the server and the app.
+
+**It finds new things too.** Cladogen lists what a contract offers, and the app or the person using it chooses. When a
+weather service adds wind gusts, an installed app can offer "Wind gust, km/h", and it works once picked. Cladogen never
+decides by itself that a new field is wanted, and never swaps one in for an old one.
+
+**When it is unsure.** An agent guesses. Cladogen adapts as far as the contract's evidence goes, then refuses. A refusal has
+a cost: someone sees a gap where a number was. So it should withhold as little as possible, say what is missing, and be
+something the publisher can fix without an app update. If the contract already held the answer, the refusal is Cladogen's
+fault.
+
+**What it refuses to become.** A generated client that is rebuilt for every API change. A mapping file that someone
+maintains. A tool that guesses.
+
+### Test a decision against it
+
+Each answer should be yes. A no is a reason to look for another option, or to say why the cost is worth it.
+
+1. If the API changes but the values mean the same, does the installed app keep working?
+2. Does Cladogen use what the contract already says, instead of asking someone to repeat it?
+3. Can an app read one more field without someone describing that field by hand?
+4. When the evidence runs out, does it refuse instead of guessing?
+5. Can the publisher fix a refusal without an app update?
+
+For example, making an app fill in every `$ref` before a read fails the second question, because the contract already says
+what each one points to.
+
+### How far away it is
+
+On 2026-12-25:
+
+- **[Nothing learned is saved](publisher-contract.md#what-a-session-remembers).** A session follows a
+  renamed label by its ID, but after a restart the app is refused.
+- **Harmless changes can stop a read.** An optional parameter added to an operation
+  [refuses every read of it](publisher-contract.md#always-required). Moving the wanted definition behind a `$ref`
+  [refuses the read too](publisher-contract.md#everything-else-in-the-document).
+- **[Nothing lists what a contract offers](../src/index.ts).** An app states the label, scope and unit of every
+  output in advance.
+- **A refusal can withhold too much.** If one output of a read is missing,
+  [the others are refused with it](../README.md#when-something-was-removed).
+- **[Only numbers with a unit can be read](publisher-contract.md#always-required).**
+
+## What should survive an API change?
 
 Cladogen asks how little a publisher must promise for an unchanged client to keep reading the
 right data. The second question is who maintains that promise. Moving every client patch into a
@@ -18,10 +71,11 @@ meaning of the request, authorization and checks on the result.
 | First switch to B                              | Keep the same requirement. Start without a translation table. An identical ID in A and B supplies no evidence of equivalence.                            |
 | Return to A, then revisit B after a change     | Reuse each provider's own verified history. Exercise A → B → A and a separate contract version of B.                                                     |
 | Evidence disappears                            | Try the same request without IDs and with conflicting scopes. Accept a unique justified mapping, or refuse before dispatch.                              |
-| New capability while existing reads still work | Separately test whether an unchanged host can discover and offer a compatible new read without waiting for an error.                                     |
+| New capability while existing reads still work | An unchanged host can list and offer a compatible new read without waiting for an error. Cladogen never adds or swaps in a read by itself.               |
 
 The [current library](../README.md) implements synchronous resolution against supplied contracts.
-It has no live discovery service, persistent cache, feature browser or automatic catalog escalation.
+It has no live discovery service or automatic catalog escalation.
+[How far away it is](#how-far-away-it-is) lists the other gaps.
 The [weather example](../example/index.tsx) demonstrates repeated local reads. It cannot establish
 that an installed app survives arbitrary upgrades.
 
@@ -30,6 +84,9 @@ that an installed app survives arbitrary upgrades.
 1. **Caller.** Describe the operation, authorized providers, input roles, accepted labels,
    output names, scopes and representations independently of wire paths. A separate installed
    mapping can provide a starting point. A manually supplied mapping faces the same checks.
+   This is for a read the caller knows in advance. One picked from a list would take the operation,
+   labels, scope and unit from the contract. The caller would still supply its authorized providers
+   and input values.
 2. **Publisher.** Meet the [publisher contract](publisher-contract.md): a new contract version for every contract change,
    unambiguous labels and units, a scope for any fixed condition, and strict rules for any ID it chooses to publish. A
    publisher that silently reuses an ID for a different meaning can defeat these checks.
@@ -58,9 +115,9 @@ that a developer can resolve it from that evidence. A future comparison could te
 authoring tool that proposes declarative bindings for review. It would need the same validator
 and a measured advantage over deterministic alternatives. No model is required or bundled.
 
-Compatibility comes first. Discovery of new features, typed presentation, personalization and
-sync are separate host questions. A repaired mapping gives no authority to rearrange a saved
-view, broaden access or write data.
+Compatibility comes first. Listing what a contract offers is Cladogen's job. Which new reads to offer, how
+to present them, personalization and sync are questions for the host. A repaired mapping gives no authority
+to rearrange a saved view, broaden access or write data.
 
 See [earlier experiments](research/2026-12-22-binding-evidence.md) and the
 [transfer audit](research/2026-12-22-transfer-audit.md) for the limits of the evidence.
