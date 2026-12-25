@@ -28,7 +28,7 @@ condition to its code and gives the rules to follow when changing the read path.
 | Reply without the expected revision, refresh succeeded                                                                                                    | `dispatch`, body never read                    | `stale_reply`             | Withhold data. A separate read may proceed                    |
 | Reply without the expected revision, refresh failed                                                                                                       | `refresh`                                      | The refresh failure's own | Follow that code. The next read must discover again           |
 | Reply to the host's own call names another contract version, or none                                                                                      | `reply`, body never read                       | `stale_reply`             | Read the same reply with the contract it names, if any        |
-| Missing field or invalid scalar                                                                                                                           | `decode`                                       | `invalid_reply`           | Withhold the result and investigate the response              |
+| Missing field, invalid scalar, undeclared null, or a fraction for an `integer`                                                                            | `decode`                                       | `invalid_reply`           | Withhold the result and investigate the response              |
 | Provider throws, or its publication is not JSON                                                                                                           | `discover`, `refresh` or `dispatch`            | `provider_failed`         | Host owns transport retry policy                              |
 | Optional catalog has no usable evidence                                                                                                                   | Not a read stage                               | None. Returns null        | Authorize nothing on that basis                               |
 | Unexpected exception                                                                                                                                      | Unknown                                        | None. Same object thrown  | Debug it. Never treat it as a missing match                   |
@@ -82,5 +82,5 @@ They have two stages. `validate` covers the contract and what the caller asked f
   enumerable. Loggers that follow `cause` still print it.
 - **Let `catalog` return null only for a refusal or when no facts match.** Any other exception
   propagates.
-- **Never retry, and never treat zero or null as a failure.** Hosts own retries, and both are valid
-  results.
+- **Never retry, and never treat zero or a declared null as a failure.** Hosts own retries, and both are
+  valid results. A null that was not declared [is a failure](decisions/2026-12-24-read-ordinary-units-and-types.md).

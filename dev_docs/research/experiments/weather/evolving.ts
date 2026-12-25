@@ -1,4 +1,4 @@
-import type { Publication } from '../../../../src/contract';
+import type { OutputSchema, Publication } from '../../../../src/contract';
 import { original } from './client/installed';
 import { ordinary, revised } from './publications';
 
@@ -10,6 +10,8 @@ export type Contract = {
   ids: 'kept' | 'replaced' | 'none' | 'swapped';
   version: '1' | '2';
   extra: 'none' | 'forecast' | 'undeclared' | 'twin' | 'inches' | 'clutter';
+  // How every output states its unit and type.
+  form: 'plain' | 'prose' | 'integer' | 'optional' | 'either';
   release: 1 | 2;
 };
 
@@ -19,8 +21,29 @@ movedB.paths['/totals/{sensor}'].get.parameters[1].name = 'after';
 const bases = { A: [original, revised], B: [ordinary, movedB] };
 export type Name = keyof typeof bases;
 
+type Facts = Pick<OutputSchema, 'title' | 'x-scope' | 'x-identity'>;
+function output(facts: Facts, unit: string, form: Contract['form']): OutputSchema {
+  const description = 'Total since the last reading, or nothing if the gauge was off.';
+  switch (form) {
+    case 'prose':
+      return { ...facts, type: 'number', description, 'x-unit': unit };
+    case 'integer':
+      return { ...facts, type: 'integer', 'x-unit': unit };
+    case 'optional':
+      return { ...facts, type: ['number', 'null'], description, 'x-unit': unit };
+    case 'either':
+      return {
+        ...facts,
+        description,
+        anyOf: [{ type: 'number', 'x-unit': unit }, { type: 'null' }],
+      };
+    default:
+      return { ...facts, type: 'number', description: 'Unit: ' + unit };
+  }
+}
+
 export function evolve(name: Name, contract: Contract): Publication {
-  const { moved, title, ids, version, extra } = contract;
+  const { moved, title, ids, version, extra, form } = contract;
   const doc = structuredClone(bases[name][Number(moved)]);
   doc.info.version = Object.values(contract).join('/');
   const [{ get }] = Object.values(doc.paths);
@@ -28,11 +51,14 @@ export function evolve(name: Name, contract: Contract): Publication {
   const { observed } = properties;
   if (observed.type !== 'object') throw Error('fixture');
   const [[field, leaf]] = Object.entries(observed.properties);
-  if (leaf.type !== 'number') throw Error('fixture');
+  if (leaf.type === 'object') throw Error('fixture');
 
-  leaf.title = title;
-  if (ids === 'none') delete leaf['x-identity'];
-  else leaf['x-identity'] = { id: ids === 'replaced' ? 'second' : 'first', version };
+  const facts: Facts = { title, 'x-scope': leaf['x-scope'] };
+  if (ids !== 'none') {
+    facts['x-identity'] = { id: ids === 'replaced' ? 'second' : 'first', version };
+  }
+  const own = output(facts, 'mm', form);
+  observed.properties = { [field]: own };
   if (ids === 'swapped') {
     const [start, end] = get.parameters.filter(p => p.schema.format);
     [start['x-identity'], end['x-identity']] = [end['x-identity'], start['x-identity']];
@@ -41,26 +67,23 @@ export function evolve(name: Name, contract: Contract): Publication {
   // Another measure under the same label: in its own scope, in none, beside this one, or in another
   // unit.
   const sibling = {
-    ...leaf,
+    ...facts,
     'x-identity': { id: ids === 'replaced' ? 'first' : 'second', version: '1' },
   };
   if (extra === 'forecast') {
     properties.forecast = {
       type: 'object',
-      properties: { outlook: { ...sibling, 'x-scope': 'Forecast' } },
+      properties: { outlook: output({ ...sibling, 'x-scope': 'Forecast' }, 'mm', form) },
     };
   }
   if (extra === 'undeclared') {
     const { 'x-scope': _, ...unscoped } = sibling;
-    observed.properties = { undeclared: unscoped, [field]: leaf };
+    observed.properties = { undeclared: output(unscoped, 'mm', form), [field]: own };
   }
-  if (extra === 'twin') observed.properties = { twin: sibling, [field]: leaf };
+  if (extra === 'twin') observed.properties = { twin: output(sibling, 'mm', form), [field]: own };
   if (extra === 'inches') {
-    observed.properties.inches = {
-      ...sibling,
-      description: 'Unit: in',
-      'x-identity': { id: 'inches', version: '1' },
-    };
+    const inches = { ...facts, 'x-identity': { id: 'inches', version: '1' } };
+    observed.properties.inches = output(inches, 'in', form);
   }
   // Parts that Cladogen does not read, in a published shape it does not model. A read that finds its
   // output must not notice. One that finds none is refused because of the reference.

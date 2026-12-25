@@ -68,12 +68,20 @@ it.each(declared)('refuses an output that %s when asked for none', (_, change) =
 });
 
 // The publisher contract tells publishers that a scope in these places does nothing.
-it.each(['holder', 'operation', 'anyOf'])('ignores a scope declared on the %s', place => {
+it.each(['holder', 'operation', 'allOf', 'oneOf'])('ignores a scope declared on the %s', place => {
   const { get, observed, rain, read } = fixture();
   const forecast = { 'x-scope': 'Forecast' };
-  if (place === 'anyOf') Object.assign(rain, { anyOf: [forecast] });
+  if (place.endsWith('Of')) Object.assign(rain, { [place]: [forecast] });
   else Object.assign(place === 'holder' ? observed : get, forecast);
   expect(read()).toEqual({ amount: 13 });
+});
+
+it.each(['number', undefined])('refuses a scope inside an anyOf beside the type %s', type => {
+  const { rain, read, execute } = fixture();
+  const anyOf = [{ type: 'number', 'x-scope': 'Forecast' }, { type: 'null' }];
+  Object.assign(rain, { type, anyOf });
+  expect(read).toThrow(refusal('incompatible_definition', 'representation'));
+  expect(execute).not.toHaveBeenCalled();
 });
 
 it('refuses a tie between two undeclared outputs', () => {

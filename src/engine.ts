@@ -217,12 +217,13 @@ export function validateOutputs(
     }
     measured.add(place);
     record(target, choice, w.scope);
-    return { name: w.name, path: choice.item.path, basis: choice.basis };
+    const { type, nullable } = choice.item;
+    return { name: w.name, path: choice.item.path, type, nullable, basis: choice.basis };
   });
   return {
     selections,
     decode(body: unknown, stage: FailureStage = 'decode'): Record<string, number | null> {
-      return Object.fromEntries(selections.map(({ name, path }) => {
+      return Object.fromEntries(selections.map(({ name, path, type, nullable }) => {
         let value = body;
         for (const k of path) {
           if (
@@ -234,12 +235,13 @@ export function validateOutputs(
           }
           value = (value as Record<string, unknown>)[k];
         }
-        if (value !== null && (typeof value !== 'number' || !Number.isFinite(value))) {
+        const fits = type === 'integer' ? Number.isInteger(value) : Number.isFinite(value);
+        if (!fits && !(value === null && nullable)) {
           throw new ReadError('invalid_reply', stage, 'invalid scalar', {
             target: { kind: 'output', name },
           });
         }
-        return [name, value];
+        return [name, value as number | null];
       }));
     },
   };

@@ -30,7 +30,7 @@ function member(value: unknown, key: string): unknown {
 
 function scalar(body: unknown, parent: string, field: string) {
   const value = member(member(body, parent), field);
-  if (value !== null && (typeof value !== 'number' || !Number.isFinite(value))) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
     throw new Error('invalid scalar');
   }
   return value;

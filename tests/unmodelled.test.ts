@@ -208,7 +208,7 @@ const refused: [string, FailureCode, (f: Fixture) => void][] = [
     f.observed.$ref = reference.$ref;
   }],
   ['the wanted output in a shape it does not read', 'incompatible_definition', ({ rain }) => {
-    rain.type = ['number', 'null'];
+    rain.type = ['number', 'string'];
   }],
   ['a reply that is one bare number', 'incompatible_definition', ({ content, rain }) => {
     content.schema = rain;
@@ -302,9 +302,17 @@ it('answers a document with any one part malformed by the right value or a coded
     'additionalProperties',
     ...['note', 'snow', 'levels', 'tags', 'either', 'list', 'other'],
   ];
-  const changes = corruptions(doc);
-  const results = changes.map(({ place, change }) => {
-    const copy = structuredClone(doc);
+  // The same document with the wanted output in the form that has the most places to go wrong.
+  const nested = structuredClone(doc);
+  const { rain } = nested.paths[route].get.responses['200'].content['application/json'].schema
+    .properties.observed.properties;
+  delete rain.type;
+  rain.description = 'Water collected by the gauge.';
+  rain.anyOf = [{ type: 'number', 'x-unit': 'mm' }, { type: 'null' }];
+  const results = [doc, nested].flatMap(whole =>
+    corruptions(whole).map(corruption => ({ whole, ...corruption }))
+  ).map(({ whole, place, change }) => {
+    const copy = structuredClone(whole);
     change(copy);
     try {
       const { amount } = session().read('A', offline(() => copy, execute), requirement);

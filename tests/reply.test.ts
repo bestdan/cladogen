@@ -107,6 +107,8 @@ it.each(methods)('reads the reply to a call the host made with a %s operation', 
   expect(f.check()).toBeUndefined();
   expect(f.read()).toEqual({ amount: 13 });
   f.reply.body = { observed: { rain: null } };
+  expect(f.read).toThrow(refusal('invalid_reply', 'invalid scalar'));
+  f.rain.type = ['number', 'null'];
   expect(f.read()).toEqual({ amount: null });
   expect(f.client.counts).toMatchObject({ discoveries: 0, dispatches: 0 });
 });

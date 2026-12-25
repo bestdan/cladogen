@@ -92,8 +92,9 @@ const { amount } = client.read('A', source, requirement);
   Session reads never consult the catalog automatically.
 
 The synchronous API accepts typed plain JSON in a narrow OpenAPI subset. It supports required string
-path and query parameters, JSON object paths and finite numbers or null. The rest of a document can
-stay in place: Cladogen [skips it](dev_docs/publisher-contract.md#everything-else-in-the-document).
+path and query parameters, JSON object paths, and finite numbers, integers or a declared null. The
+rest of a document can stay in place: Cladogen
+[skips it](dev_docs/publisher-contract.md#everything-else-in-the-document).
 Callers supply trusted contracts and adapters. Cladogen does not authenticate publishers or resolve
 references, so a `$ref` in what it reads refuses the read.
 See the [migration inventory](dev_docs/migration.md) for evidence and limits.

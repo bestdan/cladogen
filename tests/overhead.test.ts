@@ -158,7 +158,7 @@ describe('the hand-written client accepts and refuses what a session does', () =
 
   it.each([
     ['zero', body(0), { amount: 0 }],
-    ['null', body(null), { amount: null }],
+    ['null', body(null), 'refused'],
     ['a string', body('13'), 'refused'],
     ['an infinite number', body(Infinity), 'refused'],
     ['a missing field', { revision: 'v1', body: { observed: {} } }, 'refused'],

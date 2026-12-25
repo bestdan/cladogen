@@ -17,18 +17,22 @@ export type Parameter = Location & {
   'x-identity'?: Identity;
 };
 
+export type Numeric = 'number' | 'integer';
+type Null = { type: 'null' };
+// The unit is in `x-unit`, or is the whole description, as `Unit: <unit>`.
+type Unit = { description?: string; 'x-unit'?: string };
+type OptionalNumber = Unit & { type: Numeric };
+export type OutputSchema =
+  & Unit
+  & { title: string; 'x-identity'?: Identity; 'x-scope'?: string }
+  & (
+    | { type: Numeric | [Numeric, 'null'] | ['null', Numeric] }
+    | { type?: undefined; anyOf: [OptionalNumber, Null] | [Null, OptionalNumber] }
+  );
+
 export type ObjectSchema = {
   type: 'object';
-  properties: Record<
-    string,
-    ObjectSchema | {
-      type: 'number';
-      title: string;
-      description: string;
-      'x-identity'?: Identity;
-      'x-scope'?: string;
-    }
-  >;
+  properties: Record<string, ObjectSchema | OutputSchema>;
 };
 
 // What a host passes with a reply it already has. Its operations can use any method, and
