@@ -75,7 +75,8 @@ This is the share of fields Cladogen could read if each had a label, each number
 | Weather Service | 3%      | 5%          | 10%                | 29%       | 55%   |
 
 The rest are in combined schemas such as `anyOf`, or in maps. **Free text and lists matter most.** Without both, no API here
-gets past 74%.
+gets past 74%. Text that may be null is counted, although this design does not read it yet. Without it, Stripe's 29% would be
+25%.
 
 A host cannot always fill in every `$ref`. A schema that refers to itself cannot be expanded fully. Even when each path stops
 at the first repeat, 149 of Stripe's 273 GET replies grow past a million schemas.
@@ -149,9 +150,9 @@ Values are compared exactly, so `As_Measured` is another value.
 Each refusal covers the whole read, so the amount is withheld too. The host can read again without the text, but then
 nothing checks it.
 
-`incompatible_definition` after a reply is new. The stage, `decode` or `reply`, tells it apart from a refusal before the
-call. The error names the output but not the value, because an error
-[never repeats a reply](../../read-failures.md#rules).
+`incompatible_definition` after a reply is new. The stage tells it apart from a refusal before the call, which is at `propose`
+or `validate`. After the reply it is `decode`, or `reply` when the host makes the call. The error names the output but not
+the value, because an error [never repeats a reply](../../read-failures.md#rules).
 
 The same rules apply when [the host makes the call](../../../README.md#when-the-host-makes-the-call), where `checkOutputs`
 gives the refusals that come before it. A refusal there never means calling again.
@@ -254,11 +255,14 @@ not true of what it asked about.
    such as `mm` has a meaning outside the API, but a publisher's own word does not.
 4. **A new value narrows an old one.** `rain` used to include drizzle, then `drizzle` is added. A reply that says `rain` now
    says something slightly different, and passes.
+5. **A field with the same label is behind a `$ref`.** If the host did not fill it in, Cladogen does not see the tie and
+   returns the other field's value. Numbers have this risk today, and [stage 2](#start-with-listed-text-and-plan-for-the-rest)
+   would close it.
 
-The publisher contract would gain a rule for the last two: never change what a listed value means. A publisher that has to
-gives the field a new label. A new meaning version is not enough, because a restarted app
-[trusts the first one it sees](../../publisher-contract.md#what-a-session-remembers). For the first two, it should use a full label, such
-as `Precipitation correction` instead of `Correction`.
+The publisher contract would gain a rule for the third and fourth: never change what a listed value means. A publisher that
+has to gives the field a new label. A new meaning version is not enough, because a restarted app
+[trusts the first one it sees](../../publisher-contract.md#what-a-session-remembers). For the first two, it should use a full
+label, such as `Precipitation correction` instead of `Correction`.
 
 **What carries over:** the label, scope, ID, meaning version, contract version, tie and repeated-ID checks all apply to text
 unchanged.
@@ -357,8 +361,8 @@ reply are not at fault, so `invalid_reply` would send the host to the wrong part
 
 ## Order of work
 
-1. Read listed text in `read`, `checkOutputs` and `readReply`, and match removal notices for text, with the new types, tests
-   and documents. This is one PR.
+1. Read listed text in `read`, `validate`, `checkOutputs` and `readReply`, and match removal notices for text, with the new
+   types, tests and documents. Refuse a unit of `null`, with a test, because none covers it today. This is one PR.
 2. Extend the random publications in `tests/reuse.test.ts` with listed text, in the same PR or the next, so that cached and
    new sessions must agree.
 
