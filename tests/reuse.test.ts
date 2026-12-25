@@ -35,6 +35,7 @@ type Trouble =
   | 'crashed';
 type Step =
   | { act: 'publish'; name: Name; contract: number }
+  | { act: 'held'; name: Name; shape: number; trouble: 'none' | 'garbled' | 'drifted' }
   | { act: 'read'; name: Name; shape: number; station: string; trouble: Trouble };
 type World = {
   contracts: Record<Name, Contract[]>;
@@ -100,6 +101,13 @@ const read = fc.record({
     'crashed',
   ),
 });
+// The host calls the live contract itself, and hands over the reply.
+const held = fc.record({
+  act: fc.constant('held' as const),
+  name,
+  shape: pick(0, 0, 1),
+  trouble: pick('none' as const, 'none', 'none', 'none', 'garbled', 'drifted'),
+});
 const publish = fc.record({ act: fc.constant('publish' as const), name, contract: fc.nat(2) });
 const worlds: fc.Arbitrary<World> = fc.record({
   contracts: fc.record({ A: contracts, B: contracts }),
@@ -119,11 +127,14 @@ const worlds: fc.Arbitrary<World> = fc.record({
     }),
   ),
   erratic: pick(false, false, false, true),
-  steps: fc.array(fc.oneof({ weight: 5, arbitrary: read }, { weight: 1, arbitrary: publish }), {
-    minLength: 1,
-    maxLength: 30,
-    size: 'max',
-  }),
+  steps: fc.array(
+    fc.oneof(
+      { weight: 8, arbitrary: read },
+      { weight: 2, arbitrary: publish },
+      { weight: 4, arbitrary: held },
+    ),
+    { minLength: 1, maxLength: 35, size: 'max' },
+  ),
 });
 
 function ask({ outputs, alias }: World['shapes'][0], station: string): Requirement {
@@ -214,6 +225,26 @@ function truth(provider: Name, { moved, ids, extra }: Contract, station: string)
   };
 }
 
+// The measures each output may return. An ID settles a tie only if an earlier read taught it under a
+// label this caller accepts.
+type Taught = { id: string; title: string }[];
+function known({ outputs }: Requirement, measures: Record<string, Measure[]>, taught: Taught) {
+  const accepted = outputs.flatMap(o => [o.label, ...o.aliases ?? []]);
+  const right = outputs.map(o => {
+    const fitting = measures[o.name];
+    return fitting.length === 1
+      ? fitting
+      : fitting.filter(({ id }) => taught.some(t => t.id === id && accepted.includes(t.title)));
+  });
+  return { right, accepted };
+}
+
+// The contract as if its operation took no inputs, because Cladogen is not told what the host sent.
+function withoutInputs(doc: Publication): Publication {
+  const [{ get }, ...others] = Object.values(doc.paths);
+  return { ...doc, paths: { '/held': { get: { ...get, parameters: [] } }, '/others': others[0] } };
+}
+
 const states = [
   'read again with another input value',
   'reused a binding',
@@ -225,6 +256,10 @@ const states = [
   'only history refused the read',
   'one known ID settled a tie',
   'read an output that declares no scope',
+  'read a held reply',
+  'only history allowed reading a held reply',
+  'only a held reply allowed the read',
+  'refused a held reply',
   'refused a tie between known measures',
   'drift withheld a reply',
   'refresh failed after drift',
@@ -267,13 +302,16 @@ function run(
     held?: Publication;
     history: Prior;
     // The evaluator's own record of the IDs that decoded reads returned, and their labels.
-    taught: { id: string; title: string }[];
+    taught: Taught;
+    // The keys of the evidence that an ordinary read has confirmed.
+    own: Set<string>;
     reads: { revision: string; shape: number; station: string }[];
   };
   const start = (live: Contract): Provider => ({
     live,
     history: new Map(),
     taught: [],
+    own: new Set(),
     reads: [],
   });
   const providers = { A: start(contracts.A[0]), B: start(contracts.B[0]) };
@@ -297,6 +335,58 @@ function run(
     const provider = providers[step.name];
     if (step.act === 'publish') {
       provider.live = contracts[step.name][step.contract];
+      continue;
+    }
+    if (step.act === 'held') {
+      const { history, taught, live } = provider;
+      const doc = evolve(step.name, live);
+      const { revision, body, fields } = reply(doc);
+      const asked = { ...ask(shapes[step.shape], 'S17'), inputs: {} };
+      const [{ get: { operationId } }] = Object.values(doc.paths);
+      const outcome = attempt(() =>
+        client.readReply(
+          step.name,
+          doc,
+          { operationId, outputs: asked.outputs },
+          {
+            contractVersion: step.trouble === 'drifted' ? 'another' : revision,
+            body: step.trouble === 'garbled' ? {} : body,
+          },
+        )
+      );
+      if (step.trouble === 'drifted') {
+        expect(outcome).toEqual({ code: 'stale_reply' });
+        continue;
+      }
+      const bare = withoutInputs(doc);
+      const fresh = propound(asked, bare, history);
+      if ('code' in fresh) {
+        const faults = asked.outputs.map(o => propound({ ...asked, outputs: [o] }, bare, history));
+        expect([fresh, ...faults]).toContainEqual(outcome);
+        reach('refused a held reply');
+        continue;
+      }
+      if (step.trouble === 'garbled') {
+        expect(outcome).toEqual({ code: 'invalid_reply' });
+        continue;
+      }
+      if (!('value' in outcome)) throw Error('refused a good held reply as ' + outcome.code);
+      expect(outcome.value).toEqual(fresh.value.decode(body));
+      const { right, accepted } = known(asked, truth(step.name, live, 'S17').measures, taught);
+      expect(right.map(found => found.map(m => m.path)))
+        .toEqual(asked.outputs.map(o => [fields.get(outcome.value[o.name])]));
+      for (const [{ id }] of right) {
+        if (id && accepted.includes(live.title)) taught.push({ id, title: live.title });
+      }
+      // It teaches what the outputs mean, and nothing about the operation that ordinary reads use.
+      provider.history = new Map([
+        ...history,
+        ...[...fresh.value.identities].filter(([key]) => key.startsWith('["output"')),
+      ]);
+      reach('read a held reply');
+      if ('code' in propound(asked, bare, new Map())) {
+        reach('only history allowed reading a held reply');
+      }
       continue;
     }
     const { trouble, station, shape } = step;
@@ -362,14 +452,7 @@ function run(
 
     const { history, taught } = provider;
     const { request, measures } = truth(step.name, live, station);
-    // An ID settles a tie only if an earlier read taught it under a label this caller accepts.
-    const accepted = asked.outputs.flatMap(o => [o.label, ...o.aliases ?? []]);
-    const right = asked.outputs.map(o => {
-      const fitting = measures[o.name];
-      return fitting.length === 1
-        ? fitting
-        : fitting.filter(({ id }) => taught.some(t => t.id === id && accepted.includes(t.title)));
-    });
+    const { right, accepted } = known(asked, measures, taught);
     const fresh = propound(asked, basis, history);
     const cold = propound(asked, basis, new Map());
     expect([fresh, cold]).not.toContainEqual({ code: 'unexpected' });
@@ -457,6 +540,9 @@ function run(
       reach('read one provider after learning another');
     }
     if ('code' in cold) reach('only history allowed the read');
+    const own = new Map([...history].filter(([key]) => provider.own.has(key)));
+    if ('code' in propound(asked, basis, own)) reach('only a held reply allowed the read');
+    for (const key of checked.identities.keys()) provider.own.add(key);
     if (live.extra === 'twin') reach('one known ID settled a tie');
     if (asked.outputs.some(o => o.scope === null)) reach('read an output that declares no scope');
     reads.push({ revision, shape, station });
@@ -518,7 +604,7 @@ it.each(Object.keys(proposers) as Proposer[])(
         run(world, proposer, state => {
           reached[state] = (reached[state] ?? 0) + 1;
         })),
-      { seed: Number(seed ?? 1), numRuns: Number(runs ?? 300), path, examples },
+      { seed: Number(seed ?? 1), numRuns: Number(runs ?? 400), path, examples },
     );
     if (runs) console.log(proposer, reached);
     // A state the search stops reaching is one the property no longer checks.

@@ -1,8 +1,9 @@
 import type { Alias } from './catalog';
 import type { Binding, Publication } from './contract';
-import { documentInfo, openOperation, operationElements } from './document';
-import { type FailureCode, type FailureTarget, ReadError } from './errors';
+import { documentInfo, openOperation, type Operation, operationElements } from './document';
+import { type FailureCode, type FailureStage, type FailureTarget, ReadError } from './errors';
 import {
+  type Capability,
   operations,
   outputs,
   parameters,
@@ -41,36 +42,8 @@ function authorize<T extends { repeated: boolean }>(
   return selected;
 }
 
-// Check the supplied locations against the publication. Proposals have no authority
-// over the route, input values, or which roles and results are required.
-export function validate(
-  c: Requirement,
-  doc: Publication,
-  prior: Prior,
-  b: Binding,
-  facts: Alias[] = [],
-) {
-  const { title, version } = documentInfo('validate', doc);
-  if (!c.allowedProviders.includes(title)) refuse('permission_denied', 'unauthorized provider');
-  exact(b, ['provider', 'revision', 'operationId', 'inputs', 'outputs'], 'malformed binding');
-  if (b.provider !== title || facts.some(f => f.provider !== title)) {
-    refuse('invalid_proposal', 'binding or catalog facts name another provider');
-  }
-  if (b.revision !== version || facts.some(f => f.revision !== version)) {
-    refuse('stale_binding', 'binding or catalog facts name another revision');
-  }
-  const op = authorize(
-    operations('validate', c, doc, prior, facts),
-    ({ item }) => item.operationId === b.operationId,
-    { kind: 'operation' },
-  );
-  if (
-    operationElements('validate', doc).filter(o => o.operationId === b.operationId).length !== 1
-  ) {
-    refuse('invalid_publication', 'duplicate operation ID', { kind: 'operation' });
-  }
-  const operation = openOperation('validate', op.item);
-
+// Collect what one read would teach, and refuse evidence that contradicts itself.
+export function recorder(prior: Prior) {
   const identities: Prior = new Map();
   const placements = new Set<string>();
   function record(
@@ -109,6 +82,40 @@ export function validate(
       identities.set(key, { role, version: identity.version, labels, scopes });
     }
   }
+  return { identities, record };
+}
+
+// Check the supplied locations against the publication. Proposals have no authority
+// over the route, input values, or which roles and results are required.
+export function validate(
+  c: Requirement,
+  doc: Publication,
+  prior: Prior,
+  b: Binding,
+  facts: Alias[] = [],
+) {
+  const { title, version } = documentInfo('validate', doc);
+  if (!c.allowedProviders.includes(title)) refuse('permission_denied', 'unauthorized provider');
+  exact(b, ['provider', 'revision', 'operationId', 'inputs', 'outputs'], 'malformed binding');
+  if (b.provider !== title || facts.some(f => f.provider !== title)) {
+    refuse('invalid_proposal', 'binding or catalog facts name another provider');
+  }
+  if (b.revision !== version || facts.some(f => f.revision !== version)) {
+    refuse('stale_binding', 'binding or catalog facts name another revision');
+  }
+  const op = authorize(
+    operations('validate', c, doc, prior, facts),
+    ({ item }) => item.operationId === b.operationId,
+    { kind: 'operation' },
+  );
+  if (
+    operationElements('validate', doc).filter(o => o.operationId === b.operationId).length !== 1
+  ) {
+    refuse('invalid_publication', 'duplicate operation ID', { kind: 'operation' });
+  }
+  const operation = openOperation('validate', op.item);
+
+  const { identities, record } = recorder(prior);
   record({ kind: 'operation' }, op);
   const roles = Object.keys(c.inputs);
   exact(b.inputs, roles, 'malformed inputs');
@@ -150,19 +157,44 @@ export function validate(
   }
   if (/[{}]/.test(path)) refuse('invalid_publication', 'undeclared route parameter');
 
+  const { selections, decode } = validateOutputs(c, operation, prior, b.outputs, record, facts);
+  const request: Request = { method: 'GET', path, query: Object.fromEntries(query) };
+  return {
+    request,
+    identities,
+    usedCatalog: op.basis === 'catalog' || proofs.some(([, basis]) => basis === 'catalog')
+      || selections.some(s => s.basis === 'catalog'),
+    proof: {
+      operation: op.basis,
+      inputs: Object.fromEntries(proofs),
+      outputs: Object.fromEntries(selections.map(({ name, basis }) => [name, basis])),
+    },
+    decode,
+  };
+}
+
+// Check the supplied output paths, whether Cladogen or the host makes the call.
+export function validateOutputs(
+  c: Capability,
+  operation: Operation,
+  prior: Prior,
+  proposed: Binding['outputs'][number][],
+  record: ReturnType<typeof recorder>['record'],
+  facts: Alias[] = [],
+) {
   if (!c.outputs.length || new Set(c.outputs.map(w => w.name)).size !== c.outputs.length) {
     refuse('invalid_request', 'missing or repeated output names');
   }
-  if (!Array.isArray(b.outputs) || b.outputs.length !== c.outputs.length) {
+  if (!Array.isArray(proposed) || proposed.length !== c.outputs.length) {
     refuse('invalid_proposal', 'malformed outputs');
   }
-  exact(b.outputs, c.outputs.map((_, i) => String(i)), 'malformed outputs');
+  exact(proposed, c.outputs.map((_, i) => String(i)), 'malformed outputs');
   const measured = new Set<string>();
   const selections = c.outputs.map(w => {
     // First, because a proposal cannot name a scope that the caller left out.
     requireScope('validate', w);
     const target: FailureTarget = { kind: 'output', name: w.name };
-    const [selected, ...repeated] = b.outputs.filter(o => o?.name === w.name);
+    const [selected, ...repeated] = proposed.filter(o => o?.name === w.name);
     if (repeated.length) refuse('invalid_proposal', 'malformed output', target);
     exact(selected, ['name', 'scope', 'path'], 'malformed output', target);
     const path = selected.path;
@@ -187,32 +219,23 @@ export function validate(
     record(target, choice, w.scope);
     return { name: w.name, path: choice.item.path, basis: choice.basis };
   });
-  const request: Request = { method: 'GET', path, query: Object.fromEntries(query) };
   return {
-    request,
-    identities,
-    usedCatalog: op.basis === 'catalog' || proofs.some(([, basis]) => basis === 'catalog')
-      || selections.some(s => s.basis === 'catalog'),
-    proof: {
-      operation: op.basis,
-      inputs: Object.fromEntries(proofs),
-      outputs: Object.fromEntries(selections.map(({ name, basis }) => [name, basis])),
-    },
-    decode(body: unknown): Record<string, number | null> {
+    selections,
+    decode(body: unknown, stage: FailureStage = 'decode'): Record<string, number | null> {
       return Object.fromEntries(selections.map(({ name, path }) => {
         let value = body;
         for (const k of path) {
           if (
             !value || typeof value !== 'object' || Array.isArray(value) || !Object.hasOwn(value, k)
           ) {
-            throw new ReadError('invalid_reply', 'decode', 'missing output', {
+            throw new ReadError('invalid_reply', stage, 'missing output', {
               target: { kind: 'output', name },
             });
           }
           value = (value as Record<string, unknown>)[k];
         }
         if (value !== null && (typeof value !== 'number' || !Number.isFinite(value))) {
-          throw new ReadError('invalid_reply', 'decode', 'invalid scalar', {
+          throw new ReadError('invalid_reply', stage, 'invalid scalar', {
             target: { kind: 'output', name },
           });
         }

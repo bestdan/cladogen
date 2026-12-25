@@ -98,25 +98,66 @@ Callers supply trusted contracts and adapters. Cladogen does not authenticate pu
 references, so a `$ref` in what it reads refuses the read.
 See the [migration inventory](dev_docs/migration.md) for evidence and limits.
 
+## When the host makes the call
+
+Some hosts have to make the call themselves, for example because it is a POST. They can still use Cladogen to find the
+values in the reply:
+
+```ts
+const wanted = {
+  operationId: 'estimateRain',
+  outputs: [{
+    name: 'amount',
+    label: 'Precipitation amount',
+    scope: null,
+    type: 'number',
+    unit: 'mm',
+  }],
+};
+client.checkOutputs('A', contract, wanted); // Optional. Throws if this contract cannot supply the outputs.
+const response = await estimate(station); // The host's own call.
+const { amount } = client.readReply('A', contract, wanted, {
+  contractVersion: response.contractVersion,
+  body: response.body,
+});
+```
+
+`contract` is the publisher's whole OpenAPI document, already parsed. `'A'` is the provider's name, which must be the
+document's `info.title`. The operation can use any method, and its inputs can take any form.
+
+- **The outputs get the same checks as in a read,** and what they teach is shared with the session's reads. Making the check
+  before the call teaches nothing, and `readReply` checks again.
+- **The reply must name its contract version.** If it names another one, or none, the refusal is `stale_reply`. For another
+  one, get the document for that version, and read the same reply with it. If the response names none anywhere, its reply
+  cannot be read. Never pass the version of the document you hold instead, because that turns the check off.
+- **A refusal never means that you should call again.** You can read one reply any number of times. If a refusal names one
+  output, read the same reply without it.
+- **You are responsible for the call.** Cladogen does not see the inputs. It cannot tell whether you sent the right ones,
+  or called the operation that `operationId` names. It does refuse an operation whose meaning version changed.
+- **Only a `200` JSON reply can be read.** Do not pass the body of any other. An operation that
+  declares its outputs only under another status, such as `201`, is refused.
+- A custom proposer given to `session` is not used here.
+
 ## When a read fails
 
 A refusal throws a `ReadError`. Branch on `code`, which is stable. Messages are for people and can
 change. `stage` says where the read stopped, `target` names the affected operation, input role or
-output, `dispatched` says whether a request was attempted, and `action` describes the remedy.
+output, `dispatched` says whether Cladogen attempted a request, and `action` describes the remedy. For
+[a call the host made](#when-the-host-makes-the-call), `dispatched` is always false. It does not mean that nothing was called.
 
-| `code`                    | What the host does                                                               |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| `permission_denied`       | Obtain explicit authorization for the provider                                   |
-| `invalid_request`         | Correct the caller's requirement                                                 |
-| `invalid_publication`     | Report the contract to its publisher                                             |
-| `no_match`                | Supply missing evidence, such as an accepted label                               |
-| `ambiguous_match`         | Supply evidence that selects one candidate                                       |
-| `incompatible_definition` | Require a definition with a compatible scope, unit, format and meaning version   |
-| `invalid_proposal`        | Discard the binding and correct whatever proposed it                             |
-| `stale_binding`           | Rebuild the binding, and any catalog facts, against the current revision         |
-| `stale_reply`             | Read again if the value is still wanted. The contract has already been refreshed |
-| `invalid_reply`           | Show no value and investigate the provider's response                            |
-| `provider_failed`         | Apply the host's own retry policy. `cause` holds the provider's error            |
+| `code`                    | What the host does                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `permission_denied`       | Obtain explicit authorization for the provider                                                                      |
+| `invalid_request`         | Correct the caller's requirement                                                                                    |
+| `invalid_publication`     | Report the contract to its publisher                                                                                |
+| `no_match`                | Supply missing evidence, such as an accepted label                                                                  |
+| `ambiguous_match`         | Supply evidence that selects one candidate                                                                          |
+| `incompatible_definition` | Require a definition with a compatible scope, unit, format and meaning version                                      |
+| `invalid_proposal`        | Discard the binding and correct whatever proposed it                                                                |
+| `stale_binding`           | Rebuild the binding, and any catalog facts, against the current revision                                            |
+| `stale_reply`             | Read again if the value is still wanted. If the host called, read the same reply with the contract version it names |
+| `invalid_reply`           | Show no value and investigate the provider's response                                                               |
+| `provider_failed`         | Apply the host's own retry policy. `cause` holds the provider's error                                               |
 
 - A failure at stage `refresh` means a reply drifted and rediscovery then failed. The next read
   discovers again.
