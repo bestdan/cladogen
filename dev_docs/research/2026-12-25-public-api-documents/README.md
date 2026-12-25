@@ -14,7 +14,7 @@ publisher tested before this was synthetic.
 ## Answer
 
 **It never crashed or returned a wrong value in 9,813 reads. It also read nothing as published.** Almost no field has a label
-(`title`), and no number states a unit in a form Cladogen reads. With both added by rule, it read every number in a
+(`title`), and none of the 8,077 number schemas states a unit in a form Cladogen reads, which every read needs. With both added by rule, it read every number in a
 plain object for Stripe and Twilio, 72% of them for GitHub and 65% for DigitalOcean. Most numbers sit in lists, which it
 does not read.
 
@@ -32,7 +32,8 @@ The Weather Service's document came from `https://api.weather.gov/openapi.json`,
 `0e2f7a9579e26062da8011de3a93d431beb57acfa611b986963ea522660d06d8`. We found no licence and no public history for it, so no copy is
 kept and its row cannot be reproduced once the address serves something else.
 
-The other scripts are in [`references/`](references/). They describe the library and documents of that day:
+The other scripts are in [`references/`](references/). The figures here are of that day, but the scripts use
+whatever library and planted bugs are checked out. To repeat the figures, use `src` and `scripts` from `99d1ee4`:
 
 - `version-history.py` compares monthly snapshots of a document. `snapshots.json` lists the commits: the last one each month
   that changed the file, from December 2024.
@@ -50,7 +51,8 @@ The other scripts are in [`references/`](references/). They describe the library
 | Twilio          |   654 |       0 |            0 |
 | Weather Service |    71 |       0 |            0 |
 
-Of these, 8,176 had added labels. The other 1,637 used the documents as published, and all were refused.
+Of these, 8,176 had added labels. The other 1,637 used the documents as published and asked for a label that no
+field has. All were refused, as they should be. They look for crashes and invented values, and do not show what is readable.
 
 | Document     | Places a labelled number sits | Inside a list | In plain objects | Read, with a different label for each definition |
 | ------------ | ----------------------------: | ------------: | ---------------: | -----------------------------------------------: |

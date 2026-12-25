@@ -10,6 +10,7 @@ credentials or frozen execution tools.
 
 Use pnpm with the committed lockfile. Run `just fmt`, then `just check` (locally `dli -- check`). After changing
 `src` or `tests`, also run `just test-integrity`. A change to how documents or labels are read needs
-[two more checks by hand](dev_docs/verification.md#search-further).
+two more checks by hand: [a longer search](dev_docs/verification.md#search-further) and
+[real documents](dev_docs/verification.md#check-real-documents).
 Keep proposals in `dev_docs/designs` and dated evidence in `dev_docs/research`. Record
 limitations and distinguish exposed regression tests from independent evaluation.

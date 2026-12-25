@@ -2,7 +2,8 @@
 
 Needs PyYAML. Pass the snapshots in order. A contract counts as changed if a GET operation or a property
 of a component schema or a 200 JSON reply was added, removed or given another type. It does not follow a
-`$ref`, so in a document split across files it sees only the operations.
+`$ref`, so in a document split across files it sees only the operations. It also misses a reply whose root
+changes type, or that is added or removed, when no property changes with it.
 """
 import json
 import sys

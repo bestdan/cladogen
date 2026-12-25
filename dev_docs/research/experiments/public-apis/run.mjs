@@ -3,7 +3,8 @@
 //   node dev_docs/research/experiments/public-apis/run.mjs [--update]
 //
 // Prints a summary to paste into a pull request. Fails on a crash, a wrong value or a count that
-// differs from expected.json. --update records the new counts, and still fails on the first two.
+// differs from expected.json. --update records the new counts, unless there was a crash or a wrong
+// value: those counts would describe the fault.
 // dev_docs/verification.md says when to run it and what to do about the result.
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -89,25 +90,29 @@ try {
     '| --- | --- | --- | --- | --- |',
   ];
   const details = [];
-  let failed = false;
+  let [faulty, differs] = [false, false];
   documents.forEach(({ name }, i) => {
     const { reads, crashes, wrong, counts } = reports[i];
     const changed = changes(expected[name], counts);
     const cells = [name, reads, crashes.length, wrong.length, changed.length ? 'changed' : 'same'];
     rows.push(`| ${cells.join(' | ')} |`);
     const faults = [...crashes, ...wrong];
-    if (faults.length || (changed.length && !update)) failed = true;
+    faulty ||= faults.length > 0;
+    differs ||= changed.length > 0;
     details.push(
       ...faults.slice(0, 5).map(fault => `- ${name}: ${JSON.stringify(fault)}`),
       ...changed.map(change => `- ${name}, ${change}`),
     );
   });
   console.log([...rows, ...(details.length ? ['', ...details] : [])].join('\n'));
-  if (update) {
+  if (update && faulty) {
+    console.log('\nexpected.json was not updated, because of the faults above.');
+  }
+  if (update && !faulty) {
     const counts = Object.fromEntries(documents.map(({ name }, i) => [name, reports[i].counts]));
     writeFileSync(expectedFile, JSON.stringify(counts, null, 2) + '\n');
   }
-  if (failed) process.exitCode = 1;
+  if (faulty || (differs && !update)) process.exitCode = 1;
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }

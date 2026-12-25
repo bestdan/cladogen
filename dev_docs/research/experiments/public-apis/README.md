@@ -17,7 +17,7 @@ The documents have almost no labels and no units that Cladogen reads, so `read.m
 - **definition:** every definition of a number gets its own label. A tie then means that one definition is used in several places.
 - **name:** each number is labelled with its published `title`, or else its field name. Fields called `id` or `limit` then compete.
 
-It finds where each label sits without using the library, and puts a different number in each place. A read is right only if
+It finds where each label sits without using the library, and puts a different number in each one that is inside a plain object. A read is right only if
 the label sits in one place and the value is the one put there. A refusal is always safe, so it is only counted.
 
 ## Files

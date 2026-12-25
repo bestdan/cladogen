@@ -140,7 +140,10 @@ function read(group, doc, operationId, label, sharing, body, parent) {
   try {
     const { v } = session().readReply(provider, doc, request, { contractVersion, body });
     const right = others.length ? undefined : only?.value;
-    if (v !== right) report.wrong.push({ group, operationId, label, returned: v, right });
+    // With no right answer, any return is wrong, even an empty one.
+    if (right === undefined || v !== right) {
+      report.wrong.push({ group, operationId, label, returned: v, right });
+    }
     count(group, 'value');
     return undefined;
   } catch (error) {
@@ -165,6 +168,7 @@ for (const pass of ['definition', 'name']) {
   for (const [route, { get }] of Object.entries(doc.paths)) {
     if (!get?.operationId) continue;
     const { operationId } = get;
+    // Looks only for a crash or a value on the untouched document. It cannot show what is readable.
     if (first) read('as published', published, operationId, 'no field has this label', [], {});
     const success = get.responses?.['200'];
     const reply = success && withoutReferences(doc, success);

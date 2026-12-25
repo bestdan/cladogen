@@ -22,7 +22,7 @@ which the author may update with an explanation.
 
 ## Consequences
 
-- Good, because a changed count always comes from the library.
+- Good, because a publisher cannot change a count by changing its document.
 - Good, because CI cannot fail on a download.
 - Good, because the counts show changes that give no wrong value. Three of the six planted bugs it notices do only that.
 - Bad, because a manual check can be forgotten. A missing summary is the only sign.
@@ -46,5 +46,5 @@ The check refuses a document whose SHA-256 differs. Nothing enforces the run its
 - **Commit compressed copies of all four:** 2.6 MB for a check that is run by hand.
 - **Commit small extracts:** they hold only the shapes we already know. They suit a test for a fault the check finds.
 - **Always fetch the latest:** the counts would change on their own.
-- **Run it on every pull request, or on a schedule:** the first has not earned its time yet. The second would find nothing,
-  because neither the documents nor the code would have changed.
+- **Run it on every pull request, or on a schedule:** the first has not earned its time yet. The second would mostly repeat a run on
+  unchanged code, and would report a fault only after it had merged.
