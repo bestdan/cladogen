@@ -82,7 +82,7 @@ at the first repeat, 149 of Stripe's 273 GET replies grow past a million schemas
 
 ## What is true today
 
-These results come from running `main` at `99d1ee4` on changed copies of the weather fixture.
+These results come from running `main` at `9e69f78` on changed copies of the weather fixture.
 
 | The caller asks for             | The publisher declares               | Result                                    |
 | ------------------------------- | ------------------------------------ | ----------------------------------------- |
@@ -156,6 +156,35 @@ call. The error names the output but not the value, because an error
 The same rules apply when [the host makes the call](../../../README.md#when-the-host-makes-the-call), where `checkOutputs`
 gives the refusals that come before it. A refusal there never means calling again.
 
+### What the publisher writes when it removes the text
+
+A [removal notice](../../publisher-contract.md#removing-something-on-purpose) has to state a unit, and one without a unit matches
+nothing. Text has none, so its notice says `"type": "string"` instead:
+
+```json
+"x-removed": [
+  {
+    "labels": ["Precipitation correction"],
+    "scope": "Observed",
+    "type": "string",
+    "parent": "observed"
+  }
+]
+```
+
+| Notice                                             | Result                                                                     |
+| -------------------------------------------------- | -------------------------------------------------------------------------- |
+| `"type": "string"` and no unit                     | Matches a caller that asks for text, never one that asks for a number      |
+| A unit, with or without a `type`                   | Matches a caller that asks for a number, as today. The `type` is ignored   |
+| Neither, or no unit and another `type`             | Matches nothing, so a forgotten unit is never taken for text               |
+| `"type": "string"`, while such text is still there | `invalid_publication`, even if that text has no list or none of the values |
+
+The notice does not give the old list. The label and scope already name the text, because two text fields that share both are
+a tie. That is also why any live text with that label and scope conflicts with the notice. Each later type can add its own
+word, such as `boolean`.
+
+- **Rejected: leave the unit out and say nothing else.** A number's notice with a forgotten unit would look the same.
+
 ### A text field that says how an amount is stated
 
 A client reads rainfall, and must also know whether it was corrected for wind. The publisher says so in an object with
@@ -181,7 +210,7 @@ so the caller asks for it with `scope: null`.
 | Adds `wind_corrected`, and the reply says `as_measured`     | Both values are still read                                    |
 | Adds `wind_corrected`, and the reply says `wind_corrected`  | Refused, so the amount is not shown as if it were as measured |
 | Replaces the constant with `wind_corrected`                 | Refused before the call                                       |
-| Removes the field                                           | Refused before the call, as `no_match`                        |
+| Removes the field                                           | Refused before the call, as `removed` if it leaves a notice   |
 | Lets the text be null                                       | Refused before the call, as `incompatible_definition`         |
 | Splits the object into an `anyOf` with one shape per method | Refused before the call. One object with both values is read  |
 | Fills in `factor` but still says `as_measured`              | **Not noticed.** Cladogen does not read the other two keys    |
@@ -195,7 +224,7 @@ every reply.
 ### What changes for existing callers and publishers
 
 No publisher has to change anything, and nor does a caller, apart from the two unusual cases marked below. A throwaway
-prototype passed all 437 tests with none of them edited.
+prototype passed all 493 tests at `9e69f78` with none of them edited.
 
 - **Request type.** `Requirement`, `HeldRequirement` and `Capability` stay as they are. A caller that wants text uses a new,
   wider type.
@@ -314,12 +343,11 @@ reply are not at fault, so `invalid_reply` would send the host to the wrong part
 - How to read free text, booleans, dates, values inside lists and a `$ref`. Each needs a design and the maintainer's approval.
 - Text that may be null. A caller could list `null` among its values.
 - Letting a number name the text that qualifies it, so that asking for the number alone is refused.
-- How a [removal notice](../2026-12-25-declared-output-removal.md) covers text. It identifies an output by its unit, and text
-  has none.
 
 ## Order of work
 
-1. Read listed text in `read`, `checkOutputs` and `readReply`, with the new types, tests and documents. This is one PR.
+1. Read listed text in `read`, `checkOutputs` and `readReply`, and match removal notices for text, with the new types, tests
+   and documents. This is one PR.
 2. Extend the random publications in `tests/reuse.test.ts` with listed text, in the same PR or the next, so that cached and
    new sessions must agree.
 
@@ -328,7 +356,7 @@ The later stages are in [the first decision](#start-with-listed-text-and-plan-fo
 ## Graduation
 
 - **Decision records:** one for each choice above, and one for the aim.
-- **Conventions:** `dev_docs/publisher-contract.md` gets the list, the rule about meanings and the advice on counts.
+- **Conventions:** `dev_docs/publisher-contract.md` gets the list, the rule about meanings, the notice for text and the advice on counts.
   `dev_docs/read-failures.md` and the README get the new conditions, the request and the wider meaning of
   `incompatible_definition`.
   `dev_docs/direction.md` gets the aim.
