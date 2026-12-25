@@ -15,7 +15,7 @@ forgotten is still refused.
 
 ## How much of an API should Cladogen read?
 
-**The aim is most of an API, from publishers that cooperate.** The maintainer chose this on 2026-12-25. It starts with
+**The aim is most of an API, from publishers that cooperate,** as [the north star](../../direction.md#the-north-star) says. It starts with
 people who own both the server and the installed app. Labelling is then one decision, and old copies of the app that nobody
 can update are a cost they already carry.
 
@@ -366,8 +366,8 @@ The later stages are in [the first decision](#start-with-listed-text-and-plan-fo
 
 ## Graduation
 
-- **Decision records:** one for each choice above, and one for the aim.
+- **Decision records:** one for each choice above, and one for why the aim is not any API as it is published.
 - **Conventions:** `dev_docs/publisher-contract.md` gets the list, the rule about meanings, the notice for text and the advice on counts.
   `dev_docs/read-failures.md` and the README get the new conditions, the request and the wider meaning of
   `incompatible_definition`.
-  `dev_docs/direction.md` gets the aim.
+  `dev_docs/direction.md` drops "only numbers with a unit" from its list of gaps, or says what is left of it.
