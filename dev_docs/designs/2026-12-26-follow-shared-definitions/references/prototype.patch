@@ -1,0 +1,549 @@
+diff -ruN a/src/document.ts b/src/document.ts
+--- a/src/document.ts
++++ b/src/document.ts
+@@ -17,6 +17,8 @@
+ export type Element = {
+   // Absent when the publisher gives no wording. Such an element matches none.
+   label?: string;
++  // Wording it also carries but cannot be read by: a title that another one, nearer the field, replaces.
++  replaced?: string[];
+   identity?: Identity;
+   // Why this element cannot be selected. A reference is not followed, so its content is unknown.
+   skipped?: 'reference' | 'unsupported';
+@@ -33,11 +35,85 @@
+   const node = record(value);
+   return node !== undefined && Object.hasOwn(node, '$ref');
+ }
++// --- References inside the document ---
++// Words that say something about a value and never change what it can be.
++const words = ['title', 'summary', 'description', 'default', 'deprecated', 'readOnly', 'writeOnly', 'example',
++  'examples', '$comment', 'externalDocs', 'nullable'];
++const unitPrefix = 'Unit: ';
++// Every node that describes one place, from what stands there to the definition.
++type Chain = {
++  parts: Json[];
++  last: Json;
++  // Whether something on the way cannot be looked up, so what it holds is unknown.
++  broken: boolean;
++  // Whether every reference on the way has only words beside it.
++  plain: boolean;
++};
++function lookUp(doc: unknown, ref: unknown) {
++  if (typeof ref !== 'string' || !ref.startsWith('#/')) return undefined;
++  let node = doc;
++  try {
++    for (const written of decodeURIComponent(ref.slice(2)).split('/')) {
++      const key = written.replace(/~1/g, '/').replace(/~0/g, '~');
++      // JSON Schema does not say what a pointer through a schema with its own `$id` means.
++      if (node !== doc && typeof record(node)?.$id === 'string') return undefined;
++      if (!node || typeof node !== 'object' || !Object.hasOwn(node, key)) return undefined;
++      node = (node as Json)[key];
++    }
++  } catch {
++    return undefined;
++  }
++  return record(node);
++}
++function follow(doc: unknown, first: Json, rebased = false): Chain {
++  const parts = [first];
++  let [last, broken, plain] = [first, false, true];
++  while (isReference(last)) {
++    // A nearer `$id` changes what a pointer is relative to.
++    rebased ||= typeof last.$id === 'string';
++    plain &&= Object.keys(last).every(k => k === '$ref' || words.includes(k) || k.startsWith('x-'));
++    const next = rebased ? undefined : lookUp(doc, last.$ref);
++    if (!next || parts.includes(next)) {
++      broken = true;
++      break;
++    }
++    parts.push(next);
++    last = next;
++  }
++  broken ||= parts.some(p => Object.hasOwn(p, '$dynamicRef') || Object.hasOwn(p, '$recursiveRef'));
++  return { parts, last, broken, plain };
++}
++// OpenAPI 3.0 says that whatever is beside a `$ref` is ignored, and 3.1 gives a schema's a meaning.
++function readsBeside(doc: unknown) {
++  return /^3\.[1-9]/.test(text(record(doc)?.openapi) ?? '');
++}
++// Whether something beside a reference would change which request the element fits.
++function beside(parts: Json[], keys: string[]) {
++  return parts.slice(0, -1).some(p => keys.some(key => p[key] !== undefined));
++}
++// The same for a schema, in a version that says to ignore it.
++function ignoredBeside(doc: unknown, parts: Json[]) {
++  return !readsBeside(doc) && (beside(parts, ['title', 'x-scope', 'x-unit', 'x-identity'])
++    || parts.slice(0, -1).some(p => text(p.description)?.startsWith(unitPrefix)));
++}
++const present = (parts: Json[], key: string) => parts.map(p => p[key]).filter(v => v !== undefined);
++function wording(parts: Json[], key: string) {
++  const [label, ...replaced] = new Set(parts.map(p => text(p[key])).filter(t => t !== undefined));
++  return { label, replaced };
++}
++
+ function identity(node: Json) {
+   const published = record(node['x-identity']);
+   // Without a usable ID of its own, it would share one with every other such element.
+   return text(published?.id) ? published as Identity : undefined;
+ }
++// The IDs that describe one place, the nearest first, without repeating one.
++function distinct(parts: Json[]) {
++  const [first, ...others] = parts.map(identity).filter(found => found !== undefined);
++  return first
++    ? [first, ...others.filter(({ id, version }) => id !== first.id || version !== first.version)]
++    : [];
++}
+ 
+ export function documentInfo(stage: FailureStage, doc: OpenApiDocument): OpenApiDocument['info'] {
+   const info = record(record(doc)?.info);
+@@ -86,8 +162,10 @@
+     });
+   }
+   return Object.entries(paths).flatMap(([route, value]): OperationElement[] => {
+-    const item = record(value);
+-    if (!item) return [];
++    const written = record(value);
++    if (!written) return [];
++    const chain = follow(doc, written);
++    const item = chain.broken || !chain.plain ? written : chain.last;
+     // Parameters published for every method on the path. No role can select one.
+     const { parameters } = item;
+     const shared = parameters !== undefined && !(Array.isArray(parameters) && !parameters.length);
+@@ -126,6 +204,7 @@
+   format?: unknown;
+ };
+ export type Operation = {
++  doc: unknown;
+   route: string;
+   operationId: string;
+   parameters: ParameterElement[];
+@@ -146,31 +225,44 @@
+ 
+ // A fault in a parameter is a fault in the read, unless the parameter is plainly optional and its
+ // name, label and ID can still be compared.
+-export function openOperation(stage: FailureStage, element: OperationElement): Operation {
++export function openOperation(
++  stage: FailureStage,
++  element: OperationElement,
++  doc: unknown,
++): Operation {
+   const { route, operationId, body } = element;
+   const fault = (reason: string) =>
+     new ReadError('invalid_publication', stage, reason, { target: { kind: 'operation' } });
+   if (operationId === undefined) throw fault('missing operation ID');
+   const listed = body.parameters === undefined ? [] : body.parameters;
+   if (!Array.isArray(listed)) throw fault('malformed parameters');
+-  const parameters = listed.map((value): ParameterElement => {
+-    const p = record(value);
+-    const schema = record(p?.schema);
++  const parameters = listed.flatMap((value): ParameterElement[] => {
++    const written = record(value);
++    const chain = written && follow(doc, written);
+     // Whatever is behind a reference may be required, or be what an input names.
+-    if (isReference(p)) throw fault('unresolved parameter reference');
++    if (chain && (chain.broken || !chain.plain)) throw fault('unresolved parameter reference');
++    const p = chain?.last;
++    const described = record(p?.schema);
++    const form = described && follow(doc, described);
++    const schema = form?.last;
+     const name = text(p?.name);
+     const place = text(p?.in);
+     if (!p || name === undefined || place === undefined) throw fault('malformed parameter');
+     const optional = optionalPlaces.includes(place)
+       && (p.required === undefined || p.required === false);
+-    if (isReference(schema) && !optional) throw fault('unresolved parameter reference');
+-    return {
++    if (form?.broken && !optional) throw fault('unresolved parameter reference');
++    const [published, ...others] = distinct(chain!.parts);
++    const parameter: ParameterElement = {
+       name,
+       in: place as Location['in'],
+-      label: text(p.description),
+-      identity: identity(p),
+-      skipped: isReference(schema)
++      ...wording(chain!.parts, 'description'),
++      identity: published,
++      skipped: form?.broken
+         ? 'reference'
++        : form?.plain === false
++        ? 'unsupported'
++        : beside(chain!.parts, readsBeside(doc) ? ['x-identity'] : ['x-identity', 'description'])
++        ? 'unsupported'
+         : place === 'path' || place === 'query'
+         ? undefined
+         : 'unsupported',
+@@ -178,8 +270,20 @@
+       type: schema?.type,
+       format: schema?.format,
+     };
++    // An ID that another one replaces is compared, but asks nothing of the request.
++    return [
++      parameter,
++      ...others.map(identity => ({
++        ...parameter,
++        label: undefined,
++        replaced: [],
++        identity,
++        skipped: 'unsupported' as const,
++        required: false,
++      })),
++    ];
+   });
+-  return { route, operationId, parameters, ...replySource(body) };
++  return { doc, route, operationId, parameters, ...replySource(body) };
+ }
+ 
+ export type Field = Element & {
+@@ -187,7 +291,7 @@
+   path: Binding['outputs'][0]['path'];
+   // The name of whatever directly holds the field.
+   holder?: string;
+-  scope?: unknown;
++  scopes: unknown[];
+   // Every unit it states. One that is not text is kept, because it still contradicts another.
+   units: Set<unknown>;
+   // Set only for a number. A reply may hold null only if the publisher declared it.
+@@ -216,17 +320,20 @@
+ 
+ // The number in an `anyOf` that offers only a number or null. A label, scope or ID of its own could
+ // contradict the ones beside the `anyOf`, so a schema that has any is not this form.
+-function numberOrNull(anyOf: unknown) {
++function numberOrNull(doc: unknown, anyOf: unknown, resolve: (node: Json) => Chain) {
+   if (!Array.isArray(anyOf) || anyOf.length !== 2) return undefined;
+-  const schemas = anyOf.map(record);
++  const chains = anyOf.map(record).map(node => node && resolve(node));
++  const schemas = chains.map(chain => chain && !chain.broken && chain.plain ? chain.last : undefined);
+   const number = schemas.find(schema => numbers.includes(schema?.type));
+   const other = schemas.find(schema => schema !== number);
+   if (!number || other?.type !== 'null' || Object.keys(other).length !== 1) return undefined;
+   // Like one beside a `type`, it could contradict the type.
+   if (number.anyOf !== undefined) return undefined;
+-  const named = text(number.title) !== undefined || number['x-scope'] !== undefined
+-    || identity(number) !== undefined;
+-  return named || isReference(number) ? undefined : number;
++  const { parts } = chains[schemas.indexOf(number)]!;
++  const named = parts.some(p =>
++    text(p.title) !== undefined || p['x-scope'] !== undefined || identity(p) !== undefined
++  );
++  return named || ignoredBeside(doc, parts) ? undefined : parts;
+ }
+ 
+ function declaredNumber(type: unknown): Pick<Field, 'type' | 'nullable'> | undefined {
+@@ -255,7 +362,6 @@
+   return only === undefined && isTexts(listed) ? listed : undefined;
+ }
+ 
+-const unitPrefix = 'Unit: ';
+ function declaredUnits(schema: Json | undefined) {
+   const unit = schema?.['x-unit'];
+   const description = text(schema?.description);
+@@ -265,69 +371,130 @@
+   ];
+ }
+ 
+-function walk(
+-  value: unknown,
+-  path: string[],
+-  holder?: string,
+-  inherited?: Element['skipped'],
+-): Field[] {
+-  const schema = record(value);
+-  if (!schema) return [];
+-  const { type } = schema;
+-  const listsFields = type === 'object' && record(schema.properties) !== undefined;
+-  const optional = type === undefined ? numberOrNull(schema.anyOf) : undefined;
+-  const number = declaredNumber(optional ? [optional.type, 'null'] : type);
+-  const units = new Set([...declaredUnits(schema), ...declaredUnits(optional)]);
+-  // A number whose units disagree, or whose `type` an `anyOf` could contradict, is not read. It may
+-  // be the one the caller wants, so it still counts as a tie.
+-  const plain = number
+-    ? units.size < 2 && (optional !== undefined || schema.anyOf === undefined)
+-    : scalars.includes(type);
+-  const context = isReference(schema) ? 'reference' : inherited;
+-  const skipped = context ?? (listsFields || (plain && path.length) ? undefined : 'unsupported');
+-  // An object that lists its fields is only their container, so its own title labels no value.
+-  // It can still publish an ID, which must not also belong to a field.
+-  const container = listsFields && !isReference(schema);
+-  const beyond = skipped ?? 'unsupported';
+-  const own: Field = {
+-    path: path as Field['path'],
+-    holder,
+-    label: container ? undefined : text(schema.title),
+-    identity: identity(schema),
+-    skipped: container ? beyond : skipped,
+-    scope: schema['x-scope'],
+-    units,
+-    ...number,
+-    textual: declaresText(schema),
+-    values: listedValues(schema, units),
++type Visit = {
++  schema: Json;
++  path: string[];
++  holder?: string;
++  inherited?: Element['skipped'];
++  rebased: boolean;
++};
++
++// Goes through each definition at most twice for each name that can hold it. Twice is enough to show that
++// whatever it holds can be reached in two ways, so a definition inside itself ends too.
++function walk(doc: unknown, root: Json): Field[] {
++  const visits = new Map<Json, Map<string, number>>();
++  const fields: Field[] = [];
++  const queue: Visit[] = [];
++  const add = (
++    value: unknown,
++    path: string[],
++    holder: string | undefined,
++    inherited: Element['skipped'],
++    rebased: boolean,
++  ) => {
++    const schema = record(value);
++    if (!schema) return;
++    const counts = visits.get(schema) ?? new Map<string, number>();
++    visits.set(schema, counts);
++    const key = JSON.stringify([holder, inherited, rebased]);
++    const count = counts.get(key) ?? 0;
++    if (count === 2) return;
++    counts.set(key, count + 1);
++    queue.push({ schema, path, holder, inherited, rebased });
+   };
+-  const name = path.at(-1);
+-  const map = (key: string) => Object.entries(record(schema[key]) ?? {});
+-  const list = (key: string) => [schema[key]].flat();
+-  return [
+-    own,
+-    ...contentMaps.flatMap(key =>
+-      map(key).flatMap(([field, node]) =>
+-        walk(node, [...path, field], name, listsFields && key === 'properties' ? skipped : beyond)
+-      )
+-    ),
+-    ...contents.flatMap(list).flatMap(node => walk(node, path, name, beyond)),
+-    ...refinementMaps.flatMap(map).flatMap(([, node]) => walk(node, path, holder, beyond)),
+-    ...refinements.flatMap(list).flatMap(node => walk(node, path, holder, beyond)),
+-  ];
++  add(root, [], undefined, undefined, false);
++  for (const { schema, path, holder, inherited, rebased: outer } of queue) {
++    const resolve = (node: Json) => follow(doc, node, outer);
++    const { parts, last, broken, plain: onlyWords } = resolve(schema);
++    const rebased = outer || parts.some(p => typeof p.$id === 'string');
++    const { type } = last;
++    const listsFields = type === 'object' && record(last.properties) !== undefined;
++    const optional = type === undefined ? numberOrNull(doc, last.anyOf, resolve) : undefined;
++    const number = declaredNumber(optional ? [optional[optional.length - 1].type, 'null'] : type);
++    const units = new Set([...parts, ...optional ?? []].flatMap(declaredUnits));
++    // A number whose units disagree, or whose `type` an `anyOf` could contradict, is not read. It may
++    // be the one the caller wants, so it still counts as a tie.
++    const plain = number
++      ? units.size < 2 && (optional !== undefined || last.anyOf === undefined)
++      : scalars.includes(type);
++    const [published, ...conflicting] = distinct(parts);
++    const unclear = ignoredBeside(doc, parts);
++    const own = broken
++      ? 'reference'
++      : onlyWords && !conflicting.length && !unclear
++      ? undefined
++      : 'unsupported';
++    const context = broken ? own : inherited ?? own;
++    const skipped = context ?? (listsFields || (plain && path.length) ? undefined : 'unsupported');
++    // An object that lists its fields is only their container, so its own title labels no value.
++    // It can still publish an ID, which must not also belong to a field.
++    const container = listsFields && !broken;
++    const beyond = skipped ?? 'unsupported';
++    const field: Field = {
++      path: path as Field['path'],
++      holder,
++      ...(container ? {} : wording(parts, 'title')),
++      identity: published,
++      skipped: container ? beyond : skipped,
++      scopes: present(parts, 'x-scope'),
++      units,
++      ...number,
++      textual: parts.some(declaresText),
++      values: listedValues(last, units),
++    };
++    fields.push(field);
++    for (const identity of conflicting) {
++      fields.push({ ...field, label: undefined, replaced: [], identity, skipped: 'unsupported' });
++    }
++    // What the definition says without the words beside the reference, which may be meant to be ignored.
++    if (unclear && !container) {
++      fields.push({
++        ...field,
++        ...wording([last], 'title'),
++        identity: undefined,
++        scopes: present([last], 'x-scope'),
++        units: new Set(declaredUnits(last)),
++      });
++    }
++    const name = path.at(-1);
++    for (const part of parts) {
++      const map = (key: string) => Object.entries(record(part[key]) ?? {});
++      const list = (key: string) => [part[key]].flat();
++      for (const key of contentMaps) {
++        const readable = listsFields && part === last && key === 'properties';
++        for (const [at, node] of map(key)) {
++          add(node, [...path, at], name, readable ? skipped : beyond, rebased);
++        }
++      }
++      for (const node of contents.flatMap(list)) add(node, path, name, beyond, rebased);
++      for (const [, node] of refinementMaps.flatMap(map)) add(node, path, holder, beyond, rebased);
++      for (const node of refinements.flatMap(list)) add(node, path, holder, beyond, rebased);
++    }
++  }
++  return fields;
+ }
+ 
++// One walk for all the outputs of a read. Nothing is kept for the next read, because a host may change
++// its document in place.
++const walked = new WeakMap<Operation, Field[]>();
+ export function replyFields(
+   stage: FailureStage,
+   target: FailureTarget,
+-  { responses }: Operation,
++  operation: Operation,
+ ): Field[] {
++  const kept = walked.get(operation);
++  if (kept) return kept;
++  const { doc, responses } = operation;
+   let node = record(responses);
+   for (const key of ['200', 'content', 'application/json', 'schema']) {
+-    if (isReference(node)) {
+-      throw new ReadError('invalid_publication', stage, 'unresolved response reference', {
+-        target,
+-      });
++    if (node) {
++      const { last, broken, plain } = follow(doc, node);
++      if (broken || !plain) {
++        throw new ReadError('invalid_publication', stage, 'unresolved response reference', {
++          target,
++        });
++      }
++      node = last;
+     }
+     node = record(node?.[key]);
+   }
+@@ -336,5 +503,7 @@
+       target,
+     });
+   }
+-  return walk(node, []);
++  const fields = walk(doc, node);
++  walked.set(operation, fields);
++  return fields;
+ }
+diff -ruN a/src/engine.ts b/src/engine.ts
+--- a/src/engine.ts
++++ b/src/engine.ts
+@@ -176,7 +176,7 @@
+   ) {
+     refuse('invalid_publication', 'duplicate operation ID', { kind: 'operation' });
+   }
+-  const operation = openOperation('validate', op.item);
++  const operation = openOperation('validate', op.item, doc);
+ 
+   const { identities, record } = recorder(prior);
+   record({ kind: 'operation' }, op);
+diff -ruN a/src/evidence.ts b/src/evidence.ts
+--- a/src/evidence.ts
++++ b/src/evidence.ts
+@@ -75,6 +75,8 @@
+     // An element with no wording matches none. Its ID still counts.
+     const current = item.label === undefined ? undefined : normalize(item.label);
+     const named = current !== undefined && labels.includes(current);
++    // A title that another one replaces cannot be read by, but the caller may mean this element.
++    const replaced = !named && item.replaced?.some(l => labels.includes(normalize(l)));
+     const key = identity && JSON.stringify([kind, identity.id]);
+     const known = key ? prior.get(key) : undefined;
+     const supported = identity?.id && identity.version
+@@ -113,7 +115,7 @@
+     // Keep conflict history even when a caller withdraws the only alias
+     // that authorized this ID. Independent label evidence can still qualify.
+     const trusted = known?.labels.some(previous => labels.includes(previous));
+-    if (!trusted && !supported && !named) return [];
++    if (!trusted && !supported && !named && !replaced) return [];
+     const evidence = new Set(known?.labels);
+     // An ID can disambiguate this read, but ambiguous prose alone cannot
+     // confer a new authorization for future reads.
+@@ -121,12 +123,14 @@
+       named
+       && (!trusted
+         || !items.some(other =>
+-          other !== item && inScope(other) && other.label !== undefined
+-          && normalize(other.label) === current
++          other !== item && inScope(other)
++          && [other.label, ...other.replaced ?? []].some(l =>
++            l !== undefined && normalize(l) === current
++          )
+         ))
+     ) evidence.add(current);
+     return [{
+-      item,
++      item: trusted || supported || named ? item : { ...item, skipped: item.skipped ?? 'unsupported' as const },
+       // Compare every element, whatever its label. Learning an ID that two of them
+       // share would let a later contract version return the other one.
+       repeated: identity !== undefined
+@@ -146,6 +150,9 @@
+     if (items.some(isReference)) throw unresolved(stage, target);
+     throw new ReadError('no_match', stage, 'unresolved ' + kind, { target });
+   }
++  // Whatever is behind the reference could be a second match, or repeat an ID. An input's label, name and
++  // ID are never behind one here, because only the schema of a parameter can be.
++  if (kind !== 'input' && !removed && items.some(isReference)) throw unresolved(stage, target);
+   const stable = matches.filter(m => inScope(m.item) && m.basis === 'id');
+   return stable.length ? stable : matches;
+ }
+@@ -269,10 +276,9 @@
+ 
+ // Ordinary operation descriptions and immediate parent names have meaning
+ // only in the caller's vocabulary. All recognized declarations must agree.
+-type Declaration = Pick<Field, 'scope' | 'holder'>;
+-function declaredScopes(c: MixedCapability, operation: Operation, { scope, holder }: Declaration) {
+-  const scopes = new Set<unknown>();
+-  if (scope !== undefined) scopes.add(scope);
++type Declaration = Pick<Field, 'scopes' | 'holder'>;
++function declaredScopes(c: MixedCapability, operation: Operation, { scopes: own, holder }: Declaration) {
++  const scopes = new Set<unknown>(own);
+   const publicLabels = [operation.description, holder];
+   for (const [scope, aliases] of Object.entries(c.contexts ?? {})) {
+     if (
+@@ -319,7 +325,7 @@
+   const unitless = acceptedValues(wanted) !== undefined;
+   return operation.removed.some(({ labels, unit, scope, parent }) =>
+     (unit === undefined ? unitless : unit === wanted.unit) && accepts(wanted, labels)
+-    && context(c, operation, { scope, holder: parent }) === wanted.scope
++    && context(c, operation, { scopes: scope === undefined ? [] : [scope], holder: parent }) === wanted.scope
+   );
+ }
+ 
+diff -ruN a/src/propose.ts b/src/propose.ts
+--- a/src/propose.ts
++++ b/src/propose.ts
+@@ -50,6 +50,7 @@
+   const operation = openOperation(
+     'propose',
+     select(operations('propose', c, doc, prior, facts), { kind: 'operation' }, facts).item,
++    doc,
+   );
+   const inputs = Object.fromEntries(
+     Object.keys(c.inputs).map(role => {
+diff -ruN a/src/reply.ts b/src/reply.ts
+--- a/src/reply.ts
++++ b/src/reply.ts
+@@ -36,7 +36,7 @@
+     }
+     refuse('removed', 'removed operation');
+   }
+-  if (found ? found.skipped === 'reference' : elements.some(o => o.skipped === 'reference')) {
++  if (elements.some(o => o.skipped === 'reference')) {
+     refuse('invalid_publication', 'unresolved reference for operation');
+   }
+   if (!found) refuse('no_match', 'unresolved operation');
+@@ -44,7 +44,7 @@
+   if (identity && elements.some(o => o !== found && o.identity?.id === identity.id)) {
+     refuse('invalid_publication', 'duplicate identity');
+   }
+-  const operation: Operation = { route, operationId, parameters: [], ...replySource(body) };
++  const operation: Operation = { doc, route, operationId, parameters: [], ...replySource(body) };
+   return { operation, identity };
+ }
+ 
