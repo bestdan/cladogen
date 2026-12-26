@@ -59,13 +59,16 @@ In 3.1 that rule [no longer covers schemas](https://spec.openapis.org/oas/v3.1.1
 each application decides
 [which of two titles to use](https://json-schema.org/draft/2020-12/json-schema-core#section-7.7.1.1).
 
-| Beside a schema's `$ref`                          | OpenAPI 3.1 and later                                                                           | OpenAPI 3.0, or no version                                                     |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Nothing, or words that Cladogen does not use      | Read by the definition alone                                                                    | The same                                                                       |
-| `title`                                           | [Replaces the definition's title](#read-by-the-nearest-title-and-compare-both)                  | Not read, but compared. Beside an object that lists its fields it does nothing |
-| `x-scope` or a unit                               | Added to the definition's. If they differ, the field cannot be read                             | Not read, but compared                                                         |
-| `x-identity`                                      | Used if the definition has none. If they differ, both are compared and the field cannot be read | Not read, but compared                                                         |
-| Anything that limits the value, such as `minimum` | Not read, but compared                                                                          | The same                                                                       |
+| Beside a schema's `$ref`                          | OpenAPI 3.1 and later                                                                           | OpenAPI 3.0, or no version |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------- |
+| Nothing, or words that Cladogen does not use      | Read by the definition alone                                                                    | The same                   |
+| `title`                                           | [Replaces the definition's title](#read-by-the-nearest-title-and-compare-both)                  | Not read, but compared     |
+| `x-scope` or a unit                               | Added to the definition's. If they differ, the field cannot be read                             | Not read, but compared     |
+| `x-identity`                                      | Used if the definition has none. If they differ, both are compared and the field cannot be read | Not read, but compared     |
+| Anything that limits the value, such as `minimum` | Not read, but compared                                                                          | The same                   |
+
+An object that lists its fields is [an exception in every version](#words-beside-an-object-that-lists-its-fields-do-not-affect-them).
+A `title`, `x-scope`, unit or `x-identity` beside its `$ref` does not affect the fields inside.
 
 A parameter's label is its `description`. In 3.1 one beside the `$ref` replaces the definition's, as the specification says.
 In 3.0, or if there is an `x-identity` beside it in any version, the parameter is compared but cannot be used. If two IDs
@@ -191,17 +194,25 @@ If the definition is titled "Observed rainfall" and its use is titled "Forecast 
 
 ### Do not read a field if OpenAPI 3.0 says to ignore what is beside it
 
-If a 3.0 publisher writes `x-scope: Forecast` beside a `$ref`, the specification says to ignore it, but the publisher plainly
-meant something. So the field is not read. It is compared both with and without those words.
+If a 3.0 publisher writes `x-scope: Forecast` beside a `$ref` to the rainfall itself, the specification says to ignore it, but
+the publisher plainly meant something. So the field is not read. It is compared both with and without those words.
 
 - **Rejected: ignore it, as 3.0 says.** A caller that asks for no scope would get a value marked as a forecast.
 - **Rejected: treat 3.0 like 3.1.** It would read a field by a title that 3.0 says to ignore.
 
 This costs little: none of the four documents, which are all 3.0, has anything beside a `$ref`.
 
-A `title` beside a `$ref` to an object that lists its fields is different. `today: { $ref: Day, title: Today }` says nothing
-about the rainfall inside, because an object's own title labels no value in any version. So the rainfall is read as if that
-title were not there.
+### Words beside an object that lists its fields do not affect them
+
+If a publisher writes `today: { $ref: Day, x-scope: Forecast }`, the rainfall inside `Day` is read as if the scope were not
+there. That is what happens when `Day` is written out in place, because an object's own title, scope, unit or ID
+[says nothing about its fields](../../publisher-contract.md#always-required). An ID there is still compared, and if the
+definition has another ID, both are.
+
+- **The cost:** a caller that asks for no scope gets a value whose object is marked as a forecast. That is
+  [already agreed](../../decisions/2026-12-25-read-outputs-that-declare-no-scope.md) for an object that is written out.
+- **Rejected: refuse in OpenAPI 3.0,** as for a single value. The read would then depend on whether the publisher moved
+  `Day` into a shared definition.
 
 ### Refuse if a reference that cannot be followed could hide a match
 
@@ -232,13 +243,13 @@ The prototype is [a patch](references/prototype.patch) to `src` at `22fa155`. It
 | ------------------------------------------------------------------------------------------------------------------- | --------------- | ----- |
 | [Public documents](references/check-public.mjs), against `main` on a copy with every definition written out         | 13,508          | 0     |
 | The same documents, against a separate search for every way to reach a field, which also covers the largest replies | 104,326         | 0     |
-| [Random documents](references/check-random.mjs), against `main` on written-out copies                               | 480,256         | 0     |
-| The same random documents with one `$ref` that cannot be followed. All must be refused as `invalid_publication`     | 480,256         | 0     |
-| [Examples of requests](references/requests.mjs) with a parameter, path or ID behind a `$ref`                        | 33              | 0     |
+| [Random documents](references/check-random.mjs), against `main` on written-out copies                               | 796,672         | 0     |
+| The same random documents with one `$ref` that cannot be followed. All must be refused as `invalid_publication`     | 796,672         | 0     |
+| [Examples of requests](references/requests.mjs) with a parameter, path or ID behind a `$ref`                        | 41              | 0     |
 
 - **The random check notices mistakes.** It failed for each of four planted bugs: visiting a definition once, ignoring the
   name that holds it, skipping a `$ref` that cannot be followed, and refusing it with another code.
-- **99 random reads were refused with another code than on `main`,** a tie instead of a repeated ID or the reverse. A read
+- **155 random reads were refused with another code than on `main`,** a tie instead of a repeated ID or the reverse. A read
   looks for a repeated ID only in the first match, so the code already depends on the order of the fields, and the prototype goes
   through them in another order.
 - **614 of the 620 existing tests pass unchanged.** The other 6 have a `$ref` that cannot be followed and expect the old rule.

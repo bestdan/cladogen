@@ -70,9 +70,9 @@ diff -ruN a/src/document.ts b/src/document.ts
 +function beside(parts: Json[], keys: string[]) {
 +  return parts.slice(0, -1).some(p => keys.some(key => p[key] !== undefined));
 +}
-+// The same for a schema, in a version that says to ignore it. An object's own title labels no value.
-+function ignoredBeside(doc: unknown, parts: Json[], titled = true) {
-+  return !readsBeside(doc) && (beside(parts, [...titled ? ['title'] : [], 'x-scope', 'x-unit', 'x-identity'])
++// The same for a schema, in a version that says to ignore it.
++function ignoredBeside(doc: unknown, parts: Json[]) {
++  return !readsBeside(doc) && (beside(parts, ['title', 'x-scope', 'x-unit', 'x-identity'])
 +    || parts.slice(0, -1).some(p => text(p.description)?.startsWith(unitPrefix)));
 +}
 +const present = (parts: Json[], key: string) => parts.map(p => p[key]).filter(v => v !== undefined);
@@ -337,17 +337,17 @@ diff -ruN a/src/document.ts b/src/document.ts
 +      ? units.size < 2 && (optional !== undefined || last.anyOf === undefined)
 +      : scalars.includes(type);
 +    const [published, ...conflicting] = distinct(parts);
-+    const unclear = ignoredBeside(doc, parts, !listsFields);
++    // An object that lists its fields is only their container, so its own title, scope and unit label no
++    // value. It can still publish an ID, which must not also belong to a field.
++    const container = listsFields && !broken;
++    const unclear = !container && ignoredBeside(doc, parts);
 +    const own = broken
 +      ? 'reference'
-+      : onlyWords && !conflicting.length && !unclear
++      : onlyWords && (container || (!conflicting.length && !unclear))
 +      ? undefined
 +      : 'unsupported';
 +    const context = broken ? own : inherited ?? own;
 +    const skipped = context ?? (listsFields || (plain && path.length) ? undefined : 'unsupported');
-+    // An object that lists its fields is only their container, so its own title labels no value.
-+    // It can still publish an ID, which must not also belong to a field.
-+    const container = listsFields && !broken;
 +    const beyond = skipped ?? 'unsupported';
 +    const field: Field = {
 +      path: path as Field['path'],
@@ -366,7 +366,7 @@ diff -ruN a/src/document.ts b/src/document.ts
 +      fields.push({ ...field, label: undefined, replaced: [], identity, skipped: 'unsupported' });
 +    }
 +    // What the definition says without the words beside the reference, which may be meant to be ignored.
-+    if (unclear && !container) {
++    if (unclear) {
 +      fields.push({
 +        ...field,
 +        ...wording([last], 'title'),

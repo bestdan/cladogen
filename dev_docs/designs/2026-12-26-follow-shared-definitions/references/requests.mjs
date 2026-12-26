@@ -34,6 +34,8 @@ const old = change => parts => {
   parts.doc.openapi = '3.0.4';
   change(parts);
 };
+const besideRain = beside => old(reply(object({ rain: to('schemas', 'Rainfall', beside) })));
+const besideDay = (beside, day = 'Day') => old(reply(to('schemas', day, beside)));
 const schemaOf = schema => parameters({ ...Station, schema });
 const Other = { name: 'other', in: 'query', description: 'Other', schema: { type: 'string' } };
 const outside = { $ref: 'other.yaml#/T' };
@@ -123,12 +125,16 @@ const examples = [
       get.responses[200] = to('responses', 'Rain', { headers: {} });
     },
   ],
-  ['Title beside an object, OpenAPI 3.0', 13, old(reply(to('schemas', 'Day', { title: 'Today' })))],
-  [
-    '  a scope beside it',
-    'incompatible_definition',
-    old(reply(to('schemas', 'Day', { 'x-scope': 'Today' }))),
-  ],
+  ['Title beside a value, OpenAPI 3.0', 'incompatible_definition', besideRain({ title: 'Rain' })],
+  ['  an ID beside it', 'incompatible_definition', besideRain(id('r'))],
+  ['Title beside an object, OpenAPI 3.0', 13, besideDay({ title: 'Today' })],
+  ['  a scope beside it', 13, besideDay({ 'x-scope': 'Forecast' })],
+  ['  a unit beside it', 13, besideDay({ 'x-unit': 'in' })],
+  ['  a unit in its description', 13, besideDay({ description: 'Unit: in' })],
+  ['  an ID beside it', 13, besideDay(id('d'))],
+  ['  an ID that the value also has', 'invalid_publication', besideDay(id('i'), 'IdentifiedDay')],
+  ['  an ID that differs from its own', 13, besideDay(id('d'), 'DayWithId')],
+  ['  the same in OpenAPI 3.1', 13, reply(to('schemas', 'DayWithId', id('d')))],
   [
     'ID on a definition used twice',
     'invalid_publication',
@@ -216,6 +222,8 @@ for (const [name, expected, change] of examples) {
       Text: { type: 'string' },
       Bare: { type: 'number' },
       Day: object({ rain: Rainfall }),
+      DayWithId: { ...object({ rain: Rainfall }), ...id('e') },
+      IdentifiedDay: object({ rain: to('schemas', 'Identified') }),
       Identified: { ...Rainfall, ...id('i') },
       Based: { $id: 'https://example.com/', ...object({ rain: to('schemas', 'Rainfall') }) },
     },
