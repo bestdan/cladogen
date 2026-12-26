@@ -2,9 +2,9 @@ import type { Binding, OpenApiDocument, Publication } from './contract';
 import { documentInfo } from './document';
 import { validate } from './engine';
 import { ReadError } from './errors';
-import type { Prior, Requirement } from './evidence';
+import type { MixedRequirement, Prior, Requirement } from './evidence';
 import { propose } from './propose';
-import { type HeldRequirement, selectOutputs } from './reply';
+import { type HeldMixedRequirement, type HeldRequirement, selectOutputs } from './reply';
 
 // Publications, requirements and bindings are plain JSON. Evidence also owns sets.
 function copyJson<T>(data: T): T {
@@ -17,7 +17,7 @@ function copyPrior(prior: Prior): Prior {
 }
 // An entry serves many reads, so it keeps no read's values. The placeholder is safe in any
 // parameter, so revalidating the entry depends only on its structure.
-function withoutValues(c: Requirement): Requirement {
+function withoutValues(c: MixedRequirement): MixedRequirement {
   return {
     ...c,
     inputs: Object.fromEntries(
@@ -63,7 +63,7 @@ export function offline(current: () => Publication, execute: (request: Request) 
   };
 }
 
-type Entry = { caller: Requirement; binding: Binding; meanings: Prior };
+type Entry = { caller: MixedRequirement; binding: Binding; meanings: Prior };
 type Selection = { parts: [string, Entry][]; checked: ReturnType<typeof validate> };
 type State = {
   doc?: Publication;
@@ -144,7 +144,17 @@ export function session(proposer = propose) {
     return doc;
   }
 
-  function read(name: string, source: Provider, caller: Requirement) {
+  function read(
+    name: string,
+    source: Provider,
+    caller: Requirement,
+  ): Record<string, number | null>;
+  function read(
+    name: string,
+    source: Provider,
+    caller: MixedRequirement,
+  ): Record<string, number | string | null>;
+  function read(name: string, source: Provider, caller: MixedRequirement) {
     if (!caller.allowedProviders.includes(name)) {
       throw new ReadError('permission_denied', 'request', 'unauthorized provider');
     }
@@ -184,7 +194,8 @@ export function session(proposer = propose) {
         } else {
           counts.proposals++;
           const binding = proposer(
-            copyJson(single),
+            // A proposer is given requests for text too, if the host makes any.
+            copyJson(single) as Requirement,
             copyJson(doc),
             copyPrior(prior),
           );
@@ -261,7 +272,7 @@ export function session(proposer = propose) {
 
   // For a host that makes the call itself. Refuses what `readReply` would refuse with this contract,
   // so that the host can find out before it calls. It teaches nothing.
-  function checkOutputs(name: string, doc: OpenApiDocument, wanted: HeldRequirement) {
+  function checkOutputs(name: string, doc: OpenApiDocument, wanted: HeldMixedRequirement) {
     requireProvider(name, doc);
     selectOutputs(wanted, doc, stateOf(name).prior);
   }
@@ -272,6 +283,18 @@ export function session(proposer = propose) {
     name: string,
     doc: OpenApiDocument,
     wanted: HeldRequirement,
+    reply: HeldReply,
+  ): Record<string, number | null>;
+  function readReply(
+    name: string,
+    doc: OpenApiDocument,
+    wanted: HeldMixedRequirement,
+    reply: HeldReply,
+  ): Record<string, number | string | null>;
+  function readReply(
+    name: string,
+    doc: OpenApiDocument,
+    wanted: HeldMixedRequirement,
     reply: HeldReply,
   ) {
     // Compared first, because the wrong contract's other faults say nothing about this reply.

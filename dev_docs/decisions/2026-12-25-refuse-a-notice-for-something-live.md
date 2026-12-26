@@ -6,6 +6,10 @@ convention: ../publisher-contract.md
 
 # Refuse a contract whose removal notice describes something live
 
+> [!NOTE]
+> 2026-12-25: Text counts as live even if it cannot be read, because its label and scope
+> [already name it](2026-12-25-give-the-type-in-a-notice-for-text.md). Numbers are unchanged.
+
 ## Context
 
 A notice and a live output can both fit a request. Either the value came back and the notice was left behind, or another

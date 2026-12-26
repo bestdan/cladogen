@@ -5,16 +5,17 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 
 ## Always required
 
-| Fact                                                                             | If it is missing or wrong                                                                |
-| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| A new contract version, in `info.version`, for every contract change             | Cladogen keeps using the old contract and can return the wrong value                     |
-| Each reply names the contract version that produced it                           | A missing or different contract version is refused. A false one can hide a changed value |
-| The unit an output states is true of every reply from its contract version       | **Cannot detect this.** The number is returned as if it were in the stated unit          |
-| Leaving out an optional parameter never changes what an output means             | **Cannot detect this.** A default that changes the meaning returns the wrong value       |
-| An `operationId` that no other operation under `paths` uses, whatever its method | Refused                                                                                  |
-| Labels in wording the caller accepts, for the first read in each session         | Refused                                                                                  |
-| Each output is a `number` or an `integer` and states one unit                    | Refused                                                                                  |
-| At most one scope for each output                                                | Refused                                                                                  |
+| Fact                                                                                                       | If it is missing or wrong                                                                    |
+| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| A new contract version, in `info.version`, for every contract change                                       | Cladogen keeps using the old contract and can return the wrong value                         |
+| Each reply names the contract version that produced it                                                     | A missing or different contract version is refused. A false one can hide a changed value     |
+| The unit an output states is true of every reply from its contract version                                 | **Cannot detect this.** The number is returned as if it were in the stated unit              |
+| Leaving out an optional parameter never changes what an output means                                       | **Cannot detect this.** A default that changes the meaning returns the wrong value           |
+| An `operationId` that no other operation under `paths` uses, whatever its method                           | Refused                                                                                      |
+| Labels in wording the caller accepts, for the first read in each session                                   | Refused                                                                                      |
+| Each output is a `number` or an `integer` that states one unit, or text that lists every value it can hold | Refused                                                                                      |
+| A listed value keeps its meaning, however many are added                                                   | **Cannot detect this.** The caller gets a word it accepts, but one that means something else |
+| At most one scope for each output                                                                          | Refused                                                                                      |
 
 - **Provider and contract version:** `info.title` and `info.version` are strings that are not empty. Anything else
   is refused.
@@ -22,8 +23,8 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   returns it as `contractVersion`, beside `body`.
 - **Labels:** an operation's `summary`, an input's `description` and an output's `title`. Each is compared as a
   whole, ignoring case and spacing. On a first read the accepted wording must match only one operation in the document,
-  one input of that type and format in the operation, and one output in that scope and unit. Otherwise the read is
-  refused as ambiguous.
+  one input of that type and format in the operation, and one output in that scope and unit. For text, it must match only
+  one text output in that scope, whatever each one lists. Otherwise the read is refused as ambiguous.
 - **Scope:** `x-scope`, compared exactly, or wording that the caller lists in `contexts`. That wording must be the
   whole operation description or the name of the object that directly holds the output. If they disagree, or `x-scope`
   is not text, the output matches no request.
@@ -39,7 +40,10 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   An output that has both and disagrees has no unit. A description that begins with `Unit:` and a space
   states a unit. All of the text after them is that unit, so `Unit: mm, hourly` disagrees with `mm`. Any other
   description is prose, and Cladogen ignores it.
+- **A number with no unit:** state a word, such as `"x-unit": "count"`, and the caller asks for that word. Use `fraction` or
+  `percent` to tell 0.35 from 35. `"x-unit": null` [matches nothing](decisions/2026-12-25-keep-a-unit-on-every-number.md).
 - **Type:** a caller asks for a `number`, and an `integer` output satisfies it. The reply must then hold an integer.
+- **Text:** a caller asks for a `string` and lists the values it can handle. [Text needs a list too](#text-that-lists-its-values).
 - **Null:** a reply can hold null only if the output declares it. Otherwise the reply is refused as `invalid_reply`.
   Declare it as `["number", "null"]` or `["integer", "null"]`, or as an `anyOf` of one `number` or
   `integer` schema and exactly `{"type": "null"}`, with no `type` beside the `anyOf`. `nullable`, from
@@ -74,6 +78,35 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   leave the unit out of that output. Cladogen then refuses it. If there are only a few units, publish one output for
   each. If any of those has an ID, [more rules apply](#required-if-the-publisher-supplies-ids).
 
+## Text that lists its values
+
+A client that shows rainfall may also have to know whether the amount was corrected for wind:
+
+```json
+"correction": {
+  "title": "Precipitation correction",
+  "x-scope": "Observed",
+  "type": "string",
+  "enum": ["as_measured", "wind_corrected"]
+}
+```
+
+- **The list** is `enum`, or `const` for a single value. The label, scope and ID work as they do for a number.
+- **Some text is not read:** text with [no list](decisions/2026-12-25-require-text-to-list-its-values.md), with both `enum`
+  and `const`, with anything but text in the list, or with a schema such as `anyOf` beside it. Neither is text that may be
+  null, or that states a unit. Alone, such text is refused as `incompatible_definition`. Beside other text with its label and
+  scope, it is a tie.
+- **You can add a value.** An installed client [refuses only the replies that hold it](decisions/2026-12-25-refuse-only-replies-with-a-new-value.md),
+  until an update accepts it. If you replace every value a client accepts, it is refused before the call.
+- **Never change what a listed value means,** and never add one that narrows another. If `rain` includes drizzle, do not
+  add `drizzle` beside it. Give the field a new label instead. A new meaning version is not enough, because a restarted client
+  [trusts the first one it sees](#what-a-session-remembers).
+- **Use a full label,** such as `Precipitation correction` instead of `Correction`. Another field that takes the label and lists
+  a word in common, such as `active` or `final`, would be read in its place.
+- **Text that qualifies an amount needs a label or scope that says which amount.** Cladogen finds each output separately, and
+  does not check that they belong together.
+- **Give two text fields different labels or scopes.** Cladogen [never chooses by the list](decisions/2026-12-25-never-choose-text-by-its-list.md).
+
 ## Everything else in the document
 
 A document can hold anything beside what a caller reads, so a host does not have to cut it down first. Cladogen skips
@@ -85,6 +118,7 @@ operation's own parameters and the schema of its JSON reply.
 | An operation on a path that lists parameters, or under another method, including `query` and `additionalOperations` from OpenAPI 3.2 | Never selects it. Refuses the read if it shares the wanted label, ID or `operationId`                     |
 | A list, a map, any other `anyOf`, any other field that is not a plain value, or a schema nested inside a plain value                 | Never selects it. Refuses the read if it, or a schema inside it, shares the label or ID in the same scope |
 | A number whose units disagree, or that has both a `type` and an `anyOf`                                                              | Never selects it. Refuses the read if it shares the label or ID in the same scope, whatever the units     |
+| Text with no usable list                                                                                                             | Never selects it. Refuses a read of text if it shares the label or ID in the same scope                   |
 | An object that lists its fields                                                                                                      | Never selects it. Refuses the read if it shares the ID in the same scope. Its own `title` labels no value |
 | An operation, input or field with no label                                                                                           | Matches it to no wording. A known ID still finds it                                                       |
 | An optional parameter of the wanted operation that no input names, even one with a `$ref` as its schema                              | Leaves it out of the request. Refuses the read if it shares an input's label, ID or query name            |
@@ -115,7 +149,7 @@ seen, it looks the same as a rename. A publisher that cannot promise this should
 If one measure is published in two units in one scope, the two outputs cannot share an ID. If neither has an ID, they can
 share a label. If either has one, give them different labels, and a caller's request for one must not accept the label of
 the other. Otherwise, once a session has read an output that has an ID, it refuses the other, although a new session would
-accept it.
+accept it. The same goes for a number and text with one label: if either has an ID, give them different labels.
 
 ## Optional
 
@@ -149,12 +183,30 @@ An output's notice goes in `x-removed` on its operation:
 | Field    | Needed                                | Meaning                                                                      |
 | -------- | ------------------------------------- | ---------------------------------------------------------------------------- |
 | `labels` | Always                                | Every `title` the output has had, because an old client may know only one    |
-| `unit`   | Always                                | Its unit                                                                     |
+| `unit`   | For a number                          | Its unit                                                                     |
+| `type`   | For text                              | `"string"`, with no `unit`                                                   |
 | `scope`  | If it had an `x-scope`                | That `x-scope`                                                               |
 | `parent` | Unless it was at the top of the reply | The name of the object that directly held it. A caller can use it as a scope |
 | `reason` | Never                                 | Text for people. Cladogen ignores it, and any field not listed here          |
 
 An output that was published in two scopes or units needs one entry for each.
+
+Text has no unit, so its notice says `"type": "string"`
+[instead](decisions/2026-12-25-give-the-type-in-a-notice-for-text.md):
+
+```json
+"x-removed": [
+  {
+    "labels": ["Precipitation correction"],
+    "scope": "Observed",
+    "type": "string",
+    "parent": "observed"
+  }
+]
+```
+
+A notice with a `unit` is for a number, and its `type` is ignored. One with neither, or with no unit and another `type`,
+matches nothing. A notice for text conflicts with any text that still has the label and scope, whatever it lists.
 
 An operation's notice goes in `x-removed` at the top of the document, and covers all its outputs:
 
@@ -184,10 +236,11 @@ the two lists stands on its own.
   [refused](decisions/2026-12-25-refuse-a-notice-for-something-live.md) as `invalid_publication`.
 - **Never reuse a label that a notice lists,** even an early one, for another meaning. Nor an `operationId`.
 - **Tell apart what shares a label.** A notice for one of two operations with the same label blocks the other. So does one for an
-  output that declares no scope, if another such output has its label and unit. Give the one that remains its own label.
+  output that declares no scope, if another such output has its label and unit, or if both are text. Give the one that remains
+  its own label.
 - **Keep the operation's description if it supplies a scope.** If it changes, a caller that knows only the old wording no longer
   matches the notice.
-- **Check it in CI.** Compare the new contract with the last one. An operation, or an output's label, scope and unit, that is no
+- **Check it in CI.** Compare the new contract with the last one. An operation, or an output's label, scope and unit or type, that is no
   longer published needs a notice, or a person to confirm that it was renamed. Cladogen sees one contract at a time, so it
   cannot do this.
 - **A live output behind a `$ref`, or split across an `allOf`, may not be recognized as live.** Its caller is then told

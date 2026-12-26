@@ -9,7 +9,8 @@ This is the ambition, and we may not reach all of it. Use it to choose between o
 Unlike an agent, it is fast, gives the same answer every time and needs no AI model to read a value. It saves what it learned
 and reuses it until the contract changes. Then the app adapts by itself, with no code to edit and no update to install.
 
-It should read most of an API, from publishers who cooperate, starting with people who own both the server and the app.
+It should read most of an API, from [publishers who cooperate](decisions/2026-12-25-aim-for-publishers-that-cooperate/README.md),
+starting with people who own both the server and the app.
 
 **It finds new things too.** Cladogen lists what a contract offers, and the app or the person using it chooses. When a
 weather service adds wind gusts, an installed app can offer "Wind gust, km/h", and it works once picked. Cladogen never
@@ -48,7 +49,8 @@ On 2026-12-25:
   output in advance.
 - **A refusal can withhold too much.** If one output of a read is missing,
   [the others are refused with it](../README.md#when-something-was-removed).
-- **[Only numbers with a unit can be read](publisher-contract.md#always-required).**
+- **[Only numbers with a unit, and text that lists its values, can be read](publisher-contract.md#always-required).** `$ref`,
+  free text, booleans, dates and lists [come in stages](decisions/2026-12-25-read-kinds-of-field-in-stages.md).
 
 ## What should survive an API change?
 
