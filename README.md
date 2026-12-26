@@ -100,6 +100,27 @@ Callers supply trusted contracts and adapters. Cladogen does not authenticate pu
 references, so a `$ref` in what it reads refuses the read.
 See the [migration inventory](dev_docs/migration.md) for evidence and limits.
 
+## Send every value you rely on
+
+A publisher can change the default of an input that you leave out. Your unchanged request then returns something else, and
+Cladogen doesn't tell you. If your app relies on how amounts are rounded, send that, even though the parameter is optional:
+
+```ts
+const wanted = {
+  ...requirement,
+  inputs: {
+    ...requirement.inputs,
+    rounding: { label: 'Rounding', type: 'string', value: 'nearest' },
+  },
+};
+```
+
+- **This can't cover an input that didn't exist when your app was built.** If the service adds a `basis` input that defaults to
+  `forecast`, your app shows the forecast as observed rainfall. Only
+  [the publisher's check](dev_docs/publisher-contract.md#checking-the-inputs-before-each-release) can prevent that.
+- **It has a cost.** If the publisher removes the parameter, the read is refused as `no_match`.
+- **It applies to [a call you make yourself](#when-the-host-makes-the-call) too,** in its parameters or its body.
+
 ## Read text that lists its values
 
 Some values are words, such as whether an amount of rain was corrected for wind. List the ones your app can handle, in
