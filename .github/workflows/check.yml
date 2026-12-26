@@ -27,4 +27,9 @@ jobs:
           fetch-depth: 2
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
       - run: pnpm install --frozen-lockfile
-      - run: node scripts/test-integrity.mjs ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
+      # Only a pull request into main may skip. One based on another branch can be pointed at main
+      # later, which does not run this again.
+      - run: >-
+          node scripts/test-integrity.mjs
+          ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
+          ${{ github.base_ref == 'main' && '--allow-skip' || '' }}

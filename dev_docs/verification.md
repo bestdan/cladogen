@@ -157,6 +157,12 @@ protecting less than they did, so that the owner need not read a test change tha
 `just test-integrity`. It takes five to six minutes on 12 cores. CI usually takes four to nine, and stops the job at the
 `timeout-minutes` in [`check.yml`](../.github/workflows/check.yml).
 
+In CI, a pull request into `main` passes within a minute if it changes only files that the tests never read, such as this
+page. `unread` in [`scripts/test-integrity.mjs`](../scripts/test-integrity.mjs) lists them, and the log says which it did
+and why. Any other path gets the full check, including everything in `dev_docs/research/experiments`. The full
+check leaves the listed files out when it plants bugs, so it fails if a test starts to need one. Take that path off the
+list, or stop the test from reading it.
+
 | It fails when                                                                | What to do                                                 |
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | No test notices a planted bug                                                | Restore the check that noticed it                          |
