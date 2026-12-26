@@ -60,7 +60,7 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   - **Never let a default change what an output means.** Suppose an operation that returns `Observed` rainfall gains an
     optional `basis` parameter. If leaving it out now returns a forecast, Cladogen returns that forecast as observed
     rainfall. Keep observations as the default, or give the output a new label, scope or unit. Cladogen does not read a
-    parameter's `default`.
+    parameter's `default`, so [check the inputs before each release](#checking-the-inputs-before-each-release).
   - **Do not reuse an input's label, ID or query name** for an optional parameter, even of another type. The read is
     [refused](decisions/2026-12-25-leave-out-optional-parameters.md), unless only the label is shared and the session
     already knows the input's ID.
@@ -245,6 +245,26 @@ the two lists stands on its own.
   cannot do this.
 - **A live output behind a `$ref`, or split across an `allOf`, may not be recognized as live.** Its caller is then told
   `removed` if a notice describes it.
+
+## Checking the inputs before each release
+
+Compare the new contract with the last one. Cladogen
+[doesn't do this for you](decisions/2026-12-26-advise-on-changed-inputs-without-a-method.md), and an installed app isn't told. An
+input here is a parameter or, if the host makes the call, also a property of the request body.
+
+| What changed                                                    | What a person confirms                    | If they can't                                                                      |
+| --------------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------- |
+| An optional input is new, or its default or description changed | A request without it still means the same | Keep the old meaning as the default, or give the output a new label, scope or unit |
+| A required input is new, or was optional                        | Every installed app already sends it      | Keep it optional                                                                   |
+
+- **If an app doesn't send a required input,** Cladogen refuses its read. If the host makes the call, Cladogen doesn't check the
+  inputs, and the call may fail at the service.
+- **State each default in `default`,** and not only in the description, so that a tool can find a change.
+- **An existing tool can list the changes.** [oasdiff](https://github.com/oasdiff/oasdiff) 1.46.0 finds all of them with
+  `oasdiff diff`. `oasdiff changelog` misses a default that only a description states. To stop a release, `diff`
+  needs `--fail-on-diff` and `changelog` needs `--fail-on INFO`. Each then stops at every change it lists, not only at inputs.
+- **A comparison can't show everything.** If a `default` such as `best_estimate` keeps its name and changes its
+  method, the contract looks the same.
 
 ## Never relied on
 
