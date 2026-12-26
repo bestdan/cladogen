@@ -83,6 +83,11 @@ still gets `removed`, [as already agreed](../../decisions/2026-12-25-report-a-re
 
 ### A definition that holds itself
 
+> [!NOTE]
+> 2026-12-26: [Reading values in lists](../2026-12-26-read-values-in-lists/README.md#do-not-let-a-list-block-a-single-value) changes
+> this. A definition that repeats only through a list, as in this example, no longer ties, and "Rainfall" gives Hudson's 13. One
+> that repeats through a single object, such as a `parent`, still ties.
+
 ```
 Station:  name, rainfall ("Rainfall"), nearby: [Station]
 Reply:    { name: "Hudson", rainfall: 13, nearby: [{ name: "Albany", rainfall: 99, nearby: [] }] }
