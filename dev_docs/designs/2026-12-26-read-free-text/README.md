@@ -28,13 +28,15 @@ Text that the caller sends, in a path or query input, already works.
 
 Free text would add [17 to 47 percentage points](../../decisions/2026-12-25-read-kinds-of-field-in-stages.md) to the
 fields that could be read in five public APIs, if each had a label. A [script](references/describe-free-text.py) describes
-that text in the four APIs whose documents are [pinned here](../../research/experiments/public-apis/README.md):
+that text in the four APIs whose documents are [pinned here](../../research/experiments/public-apis/README.md). It leaves
+out text whose `format` is `date` or `date-time`, because
+[dates have their own stage](../../decisions/2026-12-25-read-kinds-of-field-in-stages.md).
 
 | API          | Free text fields | `nullable: true` | No `format` | Neither | GET replies with a `$ref` |
 | ------------ | ---------------- | ---------------- | ----------- | ------- | ------------------------- |
 | DigitalOcean | 2,018            | 1%               | 90%         | 89%     | 504 of 504                |
-| GitHub       | 3,626            | 14%              | 79%         | 67%     | 605 of 644                |
-| Stripe       | 2,835            | 55%              | 97%         | 43%     | 272 of 272                |
+| GitHub       | 3,621            | 14%              | 79%         | 67%     | 604 of 642                |
+| Stripe       | 2,516            | 53%              | 96%         | 44%     | 272 of 272                |
 | Twilio       | 901              | 87%              | 52%         | 0%      | 102 of 102                |
 
 In 100 of these fields the `format` shows that the text is an amount: `uint64` or `int64` in DigitalOcean, such as a size in
@@ -219,7 +221,7 @@ read. Nothing changes: a host that wants a currency code from unlisted text can 
 ### Do not read text that declares a `format`
 
 A `format` often says that the text is not prose. It can be an amount, a date or an encoded file. It is refused, and never
-used to choose between two fields. The cost is 3% to 48% of the free text in the four APIs. Two thirds of that is web
+used to choose between two fields. The cost is 4% to 48% of the free text in the four APIs. Two thirds of that is web
 addresses. Adding a `format` to a note also stops installed apps until the publisher removes it.
 
 - **Rejected: ignore it.** The 100 amounts above would be returned without a unit.

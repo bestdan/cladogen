@@ -5,7 +5,9 @@ dev_docs/research/experiments/public-apis lists them, and run.mjs there download
 DigitalOcean's has to be unpacked first with gunzip.
 
 It walks the documents as count-fields.py does: each field definition that a GET operation's 200 JSON
-reply can reach counts once. Free text is a string with no list and no date format.
+reply can reach counts once. Free text is a string with no list, whose format is not `date` or `date-time`. A
+string counts however it is composed, but not if the field may also be an object or an array. So the count
+describes what the APIs return, not what the design would read.
 """
 import json
 import sys
@@ -45,11 +47,11 @@ def describe(path):
     replies = referring = 0
     for item in doc["paths"].values():
         reply, referred = resolve(doc, item.get("get", {}).get("responses", {}).get("200", {}))
-        for media, content in (reply.get("content") or {}).items():
-            if "json" in media and "schema" in content:
-                replies += 1
-                referring += referred or '"$ref"' in json.dumps(content["schema"])
-                todo.append((content["schema"], None, False))
+        content = (reply.get("content") or {}).items()
+        schemas = [media["schema"] for name, media in content if "json" in name and "schema" in media]
+        replies += bool(schemas)
+        referring += bool(schemas) and (referred or '"$ref"' in json.dumps(schemas))
+        todo += [(schema, None, False) for schema in schemas]
     while todo:
         # `field` is the outermost schema of the field, or None for a whole reply.
         raw, field, null = todo.pop()
@@ -65,7 +67,7 @@ def describe(path):
         below = [(node, node, False) for node in inside]
         below += [(p, field, optional) for p in parts if p.get("type") != "null"]
         todo += below
-        if field is not None and not below and schema.get("type") not in ("object", "array"):
+        if field is not None and (inside or not below):
             entry = fields.setdefault(id(field), {"schemas": [], "null": False})
             entry["schemas"].append(schema)
             entry["null"] |= null
