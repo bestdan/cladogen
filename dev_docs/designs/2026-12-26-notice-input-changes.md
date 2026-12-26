@@ -4,13 +4,13 @@ status: proposed
 tracks: https://github.com/bestdan/cladogen/issues/59
 ---
 
-# Notice new inputs and changed defaults
+# Let publishers check new inputs and changed defaults
 
-When a weather service adds an optional `basis` input that defaults to `forecast`, an installed app's unchanged request
-can start to return a forecast, and nothing tells the app. This design adds one session method that compares a contract's inputs
-with a list shipped in the app, and returns the ones that are new or changed. The app keeps showing its value. It can also show the
-person "Basis: forecast" and let them choose `observed`, which it then sends. Cladogen can't tell whether a
-change matters, so the method catches no wrong value by itself. The publisher's own release check would catch more, so it comes first.
+When a weather service adds an optional `basis` input that defaults to `forecast`, an installed app's unchanged request can start
+to return a forecast, and nothing tells the app. This proposal builds nothing in Cladogen. It asks publishers to compare each new
+contract with the last one before they release it, which an existing tool can do, and asks apps to send every value they rely on.
+Only the publisher's check covers `basis`, because the app was built before that input existed. If a publisher skips the check, the
+app still shows the forecast. A session method that tells the app is described below, for when an app needs one.
 
 ## What is true today
 
@@ -30,237 +30,160 @@ but `checkOutputs` doesn't warn it first.
 ### How often it happens
 
 A [script](../research/experiments/input-changes/count.mjs) compares the documents of GitHub, Stripe and Twilio from December 2024
-with the newer ones [pinned here](../research/experiments/public-apis/documents.json). 848 GET operations are in both. The counts follow
-references unless they say otherwise.
+with the newer ones [pinned here](../research/experiments/public-apis/documents.json). 848 GET operations are in both.
 
-| Change to an optional input  | Inputs | What it did                                                                                                          |
-| ---------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------- |
-| Added                        | 86     | Reading each description, none says that a request without it now returns something else                             |
-| `default` changed            | 1      | GitHub now says that a page of events holds 15, not 30                                                               |
-| Only the description changed | 64     | One describes a changed result: Twilio now says that its list of conferences holds only those in progress by default |
+| Change to an optional input  | Inputs | What it did                                                                              |
+| ---------------------------- | ------ | ---------------------------------------------------------------------------------------- |
+| Added                        | 86     | Reading each description, none says that a request without it now returns something else |
+| `default` changed            | 1      | GitHub now says that a page of events holds 15, not 30                                   |
+| Only the description changed | 64     | One describes a changed result, at Twilio                                                |
 
 - **New inputs are common and look harmless.** Refusing them would have stopped reads for nothing.
-- **The change that mattered most was only in prose.** The new description of Twilio's `Status` says "Starting from September
-  30th, 2026, the default is `in-progress`". It has no `default`, and `info.version` is `1.0.0` in both documents.
-- **Most defaults aren't stated where a program can read them.** GitHub gives a `default` for 681 of its 1,096 optional GET
-  inputs, and 576 of those are on a parameter that is a `$ref`. Stripe and Twilio give none for their 1,384.
+- **The change that mattered most was only in prose.** Twilio's list of conferences has a `Status` input, and its new description
+  says "Starting from September 30th, 2026, the default is `in-progress`". It has no `default`, and `info.version` is `1.0.0` in
+  both documents.
 
 These are three large public APIs, and one reader judged the descriptions. They show what can happen, not how often a small
 publisher does it.
 
-## What a host and a publisher can do now
-
-None of this needs a build.
-
-- **Send every value you rely on.** An input fills an optional parameter, so an app that sends `round=1` isn't affected when the
-  default changes. This works today for an integer too, given as text, though the README promises only string parameters.
-  It has two limits: the read is refused as `no_match` if the publisher removes `round`, and an app can't name an input that
-  didn't exist when it was built.
-- **Check at release.** The publisher compares the new contract with the last one. For each optional input that is new, or has another
-  default or description, a person confirms that a request without it still means the same. This is the only
-  check here that can stop a wrong value before anyone sees it, and it protects every installed app at once.
-- **Compare the contracts in the host.** The host already has the document. For its own calls it also knows the `operationId`.
-  For a `read` it can find the operation with `propose`, but only by label. A session that followed a renamed operation by its
-  ID doesn't share what it learned.
-
 ## Proposal
 
-### 1. Ask publishers to check their inputs at release
+### 1. Publishers compare the contracts before each release
 
-The [publisher contract](../publisher-contract.md) already forbids a default that changes a meaning. Add the release check above to it,
-and ask publishers to state each default in `default`. Add "send every value you rely on" to the README.
+The [publisher contract](../publisher-contract.md) already forbids a default that changes a meaning. Add how to check it:
 
-### 2. Add a method that lists what changed
+- **Compare the new contract with the last one.** For each optional input that is new, or has another default or description, a
+  person confirms that a request without it still means the same. If it doesn't, the publisher keeps the old meaning as the
+  default, or gives the output a new label, scope or unit.
+- **State each default in `default`**, and not only in the description, so that a tool can find a change.
 
-```ts
-const { inputs, unseen } = client.newInputs('A', contract, wanted, known);
-```
+A publisher doesn't need a new tool for this. [oasdiff](https://github.com/oasdiff/oasdiff) 1.46.0 found each of these in changed
+copies of a small weather contract:
 
-- **`wanted`** is what the host passes to `read` or to `readReply`.
-- **`known`** is the `inputs` list from an earlier call. Without one, every input is new. The app's build calls the method once
-  without `known`, and ships that `inputs` list as a JSON file.
-- **`inputs`** holds each input that isn't in `known` exactly as it is now. For a `read`, it leaves out those that the request fills.
-- **`unseen`** holds each part Cladogen can't look into. It is returned every time, even if it is in `known`, so an empty
-  `inputs` never looks like a full check. An entry can be in both lists.
+| Change                                   | `oasdiff changelog` | `oasdiff diff` |
+| ---------------------------------------- | ------------------- | -------------- |
+| A new optional parameter                 | Yes                 | Yes            |
+| A changed `default`, also behind `$ref`  | Yes                 | Yes            |
+| A new body property, or its new default  | Yes                 | Yes            |
+| A default that only a description states | **No**              | Yes            |
 
-It sends nothing, teaches the session nothing and never changes what a read does. For the new `basis`, `inputs` is:
+By default, `changelog` exits with 0 for all of these. `--fail-on INFO` makes a release check stop at them, and at every other
+change it lists. On the public documents it found the same 86 new inputs and the same changed `default` as the script.
 
-```json
-[{
-  "in": "query",
-  "path": ["basis"],
-  "label": "Basis",
-  "required": false,
-  "default": "forecast",
-  "values": ["observed", "forecast"]
-}]
-```
+### 2. Apps send every value they rely on
 
-An input counts as changed if its place, name, label, default or `required` differs. A new allowed value alone doesn't count,
-because a request that leaves the input out isn't affected.
+Add this to the README. An input fills an optional parameter, so an app that sends `round=1` isn't affected when the default of
+`round` changes. The same holds for a call that the host makes itself, in its parameters or its body.
 
-A throwaway prototype took about 70 lines and passed all 617 tests with none edited. The results below come from it.
+- **It doesn't help with `basis`.** An app can't name an input that didn't exist when it was built.
+- **It has a cost.** If the publisher removes `round`, the read is refused as `no_match`.
+- **It works for an integer too**, given as text, though the README promises only string parameters.
 
-### What an app does with it
+### 3. The list of what a contract offers includes its inputs
 
-A small app can do three useful things:
+The [north star](../direction.md#the-north-star) says that Cladogen lists what a contract offers and the person chooses. No issue
+covers that list yet. When it is designed, it should include each operation's optional inputs, with their labels, defaults and
+allowed values. An app could then show "Basis: forecast" and let the person pick `observed`. Today's `read` can already send that
+choice.
 
-1. **Show it.** Beside the rainfall: "The weather service added a setting. Basis: forecast". The app doesn't
-   understand those words, but the person reading them may.
-2. **Offer the choice.** The person picks `observed` from `values`. The app saves that and adds an input labelled `Basis` to its
-   request. Today's `read` then sends `basis=observed`, with no app update. If the publisher later removes or relabels `basis`, the
-   read is refused as `no_match` and names that input. The app should then tell the person and ask again, because dropping the
-   choice silently could bring the forecast back.
-3. **Repair a refused read.** If `basis` became required, the read is refused and names no input. The method names it, and the
-   same choice makes the read work again.
+## The weather example
 
-If the person dismisses the notice, the app adds the entry to its own copy of `known`. An app with nobody looking, such as
-a background job, can only log it. If that is the only kind of app, this method isn't worth building.
+| What happens                                 | What the app shows                     | What can catch it                                   |
+| -------------------------------------------- | -------------------------------------- | --------------------------------------------------- |
+| `basis` is added, and defaults to `observed` | The observed rainfall                  | Nothing is wrong                                    |
+| `basis` is added, and defaults to `forecast` | **The forecast, as observed rainfall** | Only the publisher's check                          |
+| The default of `round` changes from 1 to 0   | Rainfall rounded in another way        | The publisher's check, or an app that sends `round` |
+| `basis` becomes required                     | No value, because the read is refused  | The publisher's check. The app needs an update      |
+| The app restarts after any of these          | The same as before                     | The same as before                                  |
 
-### The weather example
+## What stays unnoticed
 
-The app shipped with a `known` list that holds `round`, with a default of 1.
-
-| What happens                                   | The value         | `inputs`                                                         |
-| ---------------------------------------------- | ----------------- | ---------------------------------------------------------------- |
-| Nothing about the inputs changes               | Shown             | Empty                                                            |
-| `basis` is added, and defaults to `forecast`   | Shown             | `basis`                                                          |
-| `basis` is added, and defaults to `observed`   | Shown             | `basis`, though nothing is wrong                                 |
-| The default of `round` becomes 0               | Shown             | `round`                                                          |
-| The app restarts, or is opened after two years | As above          | As above, because `known` comes with the app and not the session |
-| The person picked `observed`                   | Shown             | Empty, because the request now fills `basis`                     |
-| `basis` becomes required, and nobody picked    | Refused, as today | `basis`, with `required: true`                                   |
-
-### Calls that the host makes
-
-Cladogen lists every input of the operation that `operationId` names: the parameters of the path and the operation, and the
-properties of the `application/json` request body, including those of objects inside it. A property's `title` is its label, as
-[#24](https://github.com/bestdan/cladogen/issues/24) suggests for a body that Cladogen would send.
-
-**The host doesn't have to say what it sent.** Its `known` list already covers the inputs it fills and those it leaves out. The cost
-is an unneeded notice when the default changes for an input it always sends. The host can ignore that one by name.
-
-This doesn't depend on #24. If Cladogen later sends a body, it will know what it filled, and can leave that out as it does for a `read`.
-
-### Contracts that say less
-
-| The contract                                                      | What the method returns                                                                                                                    |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Gives an input no label                                           | The entry with no `label`. The app can show its name from `path`, but can't offer the choice, because a `read` finds an input by its label |
-| States no default                                                 | The entry with no `default`, so the app can say that there is a new setting but not its value                                              |
-| States the default in a parameter's description                   | The entry, whenever the description changes, because a parameter's description is its label                                                |
-| Has a `$ref` as an input's schema                                 | The entry in `unseen` every time, and in `inputs` if it is new or its name, label or `required` changed. It has no `default` or `values`   |
-| Has a `$ref` as its body, or a body that isn't `application/json` | The body in `unseen`                                                                                                                       |
-| Has a `$ref` in place of a parameter                              | For a `read`, the refusal it gets today. For the host's own call, an entry in `unseen`                                                     |
-| Has a list, a map or an `anyOf` in a body                         | The entry in `unseen`                                                                                                                      |
-
-Whatever [#57](https://github.com/bestdan/cladogen/issues/57) decides to follow moves from `unseen` to `inputs`. 47 of GitHub's 382
-request bodies are a `$ref`, and 315 are written in place, so bodies are worth covering first.
-
-## What it catches
-
-It catches no wrong value by itself. It shows the person a change that may have caused one.
-
-Offering the choice can also cause one. If the person picks `forecast`, Cladogen still returns the reply under the scope that the
-contract states, `Observed`. So the app should show the choice beside the value.
-
-| Change                                                                                             | Noticed                                |
-| -------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| An input that is new, renamed or newly required                                                    | Yes                                    |
-| A changed `default`                                                                                | Yes                                    |
-| A changed default that only a parameter's description states, as at Twilio                         | Yes, as new wording                    |
-| Any of these with the same contract version                                                        | Yes, if the host passes a new document |
-| A `default` such as `best_estimate` that keeps its name and changes method                         | **No**                                 |
-| A change behind a `$ref`, or in a list, a map or an `anyOf`                                        | **No**, but `unseen` says where        |
-| A default stated only in a body property's description, the operation's description or a changelog | **No**                                 |
-| An optional input that was removed, with its default                                               | **No**                                 |
-| A service that changes what it does and not its contract                                           | **No**                                 |
-
-It will also show harmless changes. On the three APIs, 51 of the 848 operations would have given at least one notice in about two
-years. Twilio's change is one of them. The one changed `default`, at GitHub, isn't, because its parameter is a `$ref`. If #57 lets
-Cladogen follow references, that one is noticed too, and 51 becomes 76.
+- **Any of these changes, if the publisher skips the check.** This is the main cost of building nothing. A wrong value gets through,
+  and neither Cladogen nor the app can tell.
+- **A `default` such as `best_estimate` that keeps its name and changes its method.** No comparison of contracts shows it.
+- **A service that changes what it does and not its contract.**
 
 ## Decisions
 
-### Build the method, and not only the advice
+### Give advice, and don't build a method yet
 
-[The decision to leave out optional parameters](../decisions/2026-12-25-leave-out-optional-parameters.md) rejected two close ideas.
+The alternative is a method that compares the contract with a list of inputs that the app ships, and returns those that are new or
+changed.
 
-- **"The host knows no more than Cladogen about what a default means."** This still stands for the app's code, so nothing here
-  lets code decide that a value is wrong. But the objection leaves out two things. The host knows what it was built with, so
-  it can tell what is new. And the person using the app can read "Basis: forecast".
+- **For the method:** it is the only option that could tell an installed app after a publisher slips. It uses what the contract
+  already says, and the person could pick `observed` with no app update.
+- **Against it:** it can't tell a harmless change from a harmful one. On the three APIs it would have given a notice on 51 of the
+  848 operations, and one of those describes a changed result. It would have missed the one changed `default`, because that
+  parameter is a `$ref`. An app that nobody is looking at could only log a notice, and no app has asked for one.
+
+The publisher knows whether a change is harmless, and can fix it before any app sees it. That suits the first users, who own both
+the server and the app. The maintainer chose this on 2026-12-26.
+
+**Revisit when** an app has a screen where someone would see the notice and act on it, or when the list of what a contract offers is
+designed.
+
+### Keep the rule that leaves the parameter out
+
+[The decision to leave out optional parameters](../decisions/2026-12-25-leave-out-optional-parameters.md) stays as it is. It
+rejected two ideas close to the method, and each objection still partly stands:
+
+- **"The host knows no more than Cladogen about what a default means."** This holds for the app's code. It leaves out that the host
+  knows which inputs it was built with, and that a person can read "Basis: forecast". So a notice could help a person, but no code
+  could act on it safely.
 - **"A running app would stop where a restarted one carried on, and a changed default on an old parameter would still go
-  unnoticed."** The first half still stands against comparing with the session's last read. A list shipped with the app gives the
-  same answer before and after a restart. It holds the old defaults too, so it also answers the second half.
+  unnoticed."** This holds for a comparison with the session's last read. A list shipped with the app would answer both halves. It
+  isn't what decided against the method.
 
-The rule itself stays: Cladogen still leaves the parameter out and returns the value.
+### Never refuse a read because an input is new
 
-- **Rejected: only give the advice.** This is the strongest alternative. It costs nothing, the release check prevents the wrong
-  value, and no app has asked for the method yet. But an app that wants to offer the choice would then have to find the
-  operation and read its inputs itself, beside a library that already does both. The north star says that Cladogen lists what a
-  contract offers and the person chooses.
-- **Rejected: wait for a method that lists everything a contract offers.** No issue covers that yet, and it answers another
-  question. It would list fields to add, and this looks at a read that the app already has.
-
-### Tell the host, and never refuse
-
-A refusal would have hidden a value for each of the 86 added inputs, and probably every one was still right. A host that must be
-strict can call the method first and withhold the value itself.
-
-- **Rejected: an option that refuses.** It saves the host one `if`, and invites a choice that is nearly always wrong.
-
-### Compare with a list that comes with the app
-
-- **Rejected: remember the last contract in the session.** A restarted app would have nothing to compare with.
-- **Rejected: save the list on the first run.** An app installed after the change would accept it without a word. An app
-  can still do this if it has no build step.
-- **It isn't a mapping file that someone maintains.** No one writes it. The build makes it again for each release, and its
-  diff shows the developer what changed. A stale list only causes extra notices.
-
-This doesn't depend on saving a session. No open issue covers that: [#15](https://github.com/bestdan/cladogen/issues/15) and
-[#29](https://github.com/bestdan/cladogen/issues/29) are about published IDs.
-
-### Return it from its own method
-
-- **Rejected: put it in the result of `read`.** It would change what every caller gets, and a refused read has no result.
-- **Rejected: return every input, and let the host compare.** Each host would write the same comparison.
-
-The host calls it whenever it gets a new document. The [contract-update operation](https://github.com/bestdan/cladogen/issues/27)
-would be a natural time.
-
-### Count new wording as a change
-
-Without this, the Twilio change goes unnoticed. It raises the operations with a notice from 30 to 51 of the 848.
-
-- **Rejected: look for the word "default".** "Lists those in progress if you leave it out" says the same without it.
+A refusal would have hidden a value for each of the 86 added inputs, and probably every one was still right.
 
 ### Don't choose a value for the person
 
-An agent might see `observed` in `values`, match it to the scope the app asked for, and send it.
+Something might see `observed` among the allowed values, match it to the scope that the app asked for, and send it. Nothing in the
+contract says that the two words mean the same, so this would be a guess.
 
-- **Rejected.** Nothing in the contract says that the two words mean the same, so this would be a guess.
+## If an app needs the method
+
+A throwaway prototype took about 70 lines and passed all 617 tests with none edited. What it settled:
+
+- **It is its own call.** `client.newInputs('A', contract, wanted, known)` never changes a read. `wanted` is what the host passes to
+  `read` or `readReply`.
+- **`known` ships with the app.** The build calls the method once without it and saves the result. A session has no memory
+  after a restart, and a list saved on the first run would accept a change made before the app was installed.
+- **New wording counts as a change.** Without that, Twilio's change goes unnoticed. It raises the operations with a notice from 30
+  to 51.
+- **It returns what it can't look into every time**, such as a `$ref`, a list or a body that isn't JSON. An empty result then
+  never looks like a full check. If [#57](https://github.com/bestdan/cladogen/issues/57) lets Cladogen follow references, 51
+  becomes 76.
+- **An input with no label can be shown by its name, but not offered as a choice**, because a `read` finds an input by its label.
+  One with no `default` can be shown as a new setting whose value isn't known.
+- **It covers the host's own calls** by listing the operation's parameters and the properties of its body. The host doesn't have
+  to say what it sent. So this doesn't depend on [#24](https://github.com/bestdan/cladogen/issues/24), where Cladogen would send
+  the body.
+- **The app shows the choice beside the value.** If the person picks `forecast`, Cladogen still returns the reply under the scope
+  that the contract states, `Observed`.
+
+It doesn't depend on published IDs ([#15](https://github.com/bestdan/cladogen/issues/15),
+[#29](https://github.com/bestdan/cladogen/issues/29)) or on saving a session.
 
 ## What needs the maintainer's decision
 
-1. **Is the method worth building?** It is, if an app will show the change to a person or offer them the choice. If not, only the
-   advice in step 1 should go ahead.
-
-The other choices above can still change cheaply before the method is built.
+Nothing is still open. Merging this agrees to the documents in steps 1 and 2. Building the method or the list needs its own
+approval.
 
 ## Not decided here
 
+- How the list of what a contract offers works.
 - How references are followed, which #57 covers.
-- Whether Cladogen sends a body, which #24 covers.
-- Noticing an optional input that was removed.
+- Whether the refusal should name an input that became required.
 - Changes to the outputs a contract offers.
-- How an app words or places the notice.
 
 ## Graduation
 
-1. **PR 1, documents only:** the release check and stated defaults in the publisher contract, and the advice in the README.
-2. **PR 2:** `newInputs` for a `read`.
-3. **PR 3:** `newInputs` for the host's own calls, with bodies.
+One PR, documents only:
 
-- Decision records: tell the host about changed inputs and never refuse, which replaces the "Report the parameters left out"
-  alternative in the decision above; compare with a list that comes with the app; count new wording as a change.
-- Conventions: the [publisher contract](../publisher-contract.md) and the [README](../../README.md).
+- Conventions: the comparison and stated defaults in the [publisher contract](../publisher-contract.md), and "send every value you
+  rely on" in the [README](../../README.md).
+- Decision record: give advice and don't build a method yet, with the reasons and what the prototype settled. It adds to the
+  decision above and doesn't replace it.
