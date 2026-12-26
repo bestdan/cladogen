@@ -154,7 +154,8 @@ the actions in both, and seed the mistakes that operation makes possible.
 
 CI runs `test-integrity` on every pull request. It looks for signs that a change leaves the tests
 protecting less than they did, so that the owner need not read a test change that passes. Run it locally with
-`just test-integrity`. It takes about nine minutes on 12 cores, and 11 to 17 in CI, where the job stops after 20.
+`just test-integrity`. It takes seven to nine minutes on 12 cores. In CI it takes about 12, but a slow machine can come
+close to the 20 at which the job stops.
 
 | It fails when                                                                | What to do                                                 |
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------- |
