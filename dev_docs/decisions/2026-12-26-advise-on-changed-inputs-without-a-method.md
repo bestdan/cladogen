@@ -15,7 +15,8 @@ and return those that are new or changed.
 
 A [script](../research/experiments/input-changes/count.mjs) compared documents of GitHub, Stripe and Twilio from December 2024
 with newer ones. Of the 848 GET operations in both, the method would have reported a new or changed input on 51. The
-description of one of those says that the result changes. These are three large APIs, and one reader judged the descriptions.
+description of one of those says that the result changes. It would have missed the only changed `default`, because that
+parameter is a `$ref`, which Cladogen doesn't follow. These are three large APIs, and one reader judged the descriptions.
 
 ## Decision
 
@@ -59,7 +60,7 @@ Nothing. This adds no rule to the library, and no test can check that a publishe
 
 - **Build the method now:** it is the only option that could tell an installed app after a publisher slips. But it can't tell a
   harmless change from a harmful one, and no app has asked for it.
-- **Refuse a read because an input is new:** it would have hidden a value for each of the 86 inputs added in those documents, and
-  probably every one was still right.
+- **Refuse a read because an input is new:** those documents added 86 optional inputs. Refusing would have hidden the
+  values of every operation that gained one, and probably every value was still right.
 - **Choose a value for the person,** such as `observed` because the app asked for that scope: nothing in the contract says that the
   two words mean the same, so this would be a guess.

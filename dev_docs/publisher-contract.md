@@ -252,16 +252,19 @@ Compare the new contract with the last one. Cladogen
 [doesn't do this for you](decisions/2026-12-26-advise-on-changed-inputs-without-a-method.md), and an installed app isn't told. An
 input here is a parameter or, if the host makes the call, also a property of the request body.
 
-| What changed                                                    | What a person confirms                                                              | If they can't                                                                      |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| An optional input is new, or its default or description changed | A request without it still means the same                                           | Keep the old meaning as the default, or give the output a new label, scope or unit |
-| A required input is new, or was optional                        | Every installed app already sends it. Cladogen refuses the read in one that doesn't | Keep it optional                                                                   |
+| What changed                                                    | What a person confirms                    | If they can't                                                                      |
+| --------------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------- |
+| An optional input is new, or its default or description changed | A request without it still means the same | Keep the old meaning as the default, or give the output a new label, scope or unit |
+| A required input is new, or was optional                        | Every installed app already sends it      | Keep it optional                                                                   |
 
+- **If an app doesn't send a required input,** Cladogen refuses its read. If the host makes the call, Cladogen doesn't check the
+  inputs, and the call may fail at the service.
 - **State each default in `default`,** and not only in the description, so that a tool can find a change.
 - **An existing tool can list the changes.** [oasdiff](https://github.com/oasdiff/oasdiff) 1.46.0 finds all of them with
-  `oasdiff diff`. `oasdiff changelog` misses a default that only a description states, and needs `--fail-on INFO` to stop a
-  release.
-- **A comparison can't show everything.** If `best_estimate` keeps its name and changes its method, the contract looks the same.
+  `oasdiff diff`. `oasdiff changelog` misses a default that only a description states. It needs `--fail-on INFO` to stop a
+  release, and then stops at every change it lists, not only at inputs.
+- **A comparison can't show everything.** If a `default` such as `best_estimate` keeps its name and changes its
+  method, the contract looks the same.
 
 ## Never relied on
 
