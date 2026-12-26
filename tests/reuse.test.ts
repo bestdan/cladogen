@@ -666,8 +666,9 @@ function run(
       }
       const unlisted = evolve(step.name, { ...live, list: 'none' });
       if (current && 'code' in fresh && 'value' in propound(asked, unlisted, history)) {
-        // Only an ID that the list repeats can make a list refuse a read.
-        expect([live.list, fresh.code]).toEqual(['shared', 'invalid_publication']);
+        // Only its ID can make a list refuse a read. It repeats the amount's, or is all that is left of it.
+        const code = live.dropped ? 'incompatible_definition' : 'invalid_publication';
+        expect([live.list, fresh.code]).toEqual(['shared', code]);
         reach('refused an amount whose ID is also in a list');
       }
       if (code === 'removed') {
