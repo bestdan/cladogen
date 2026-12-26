@@ -113,7 +113,8 @@ cannot, such as a list. Going through twice is enough to show a tie, and a defin
 | Stripe       | 18,406                            | 340 ms                    | 1.1 s   |
 
 These times are from a busy desktop computer and an unoptimized prototype, so they are high. A pass that only visits the
-schemas, without describing them, took 19 to 35 ms on Stripe's largest reply. A phone was not tested.
+schemas, without describing them, took 19 to 35 ms on Stripe's largest reply. A separate script measured that, and is not
+kept here. A phone was not tested.
 
 Reading a reply that the host already has takes one pass, and so does repeating a read. A new read through `session.read`
 takes more, because it proposes and validates each output alone and then validates them together: 3 passes for one output and
@@ -205,9 +206,10 @@ This costs little: none of the four documents, which are all 3.0, has anything b
 ### Words beside an object that lists its fields do not affect them
 
 If a publisher writes `today: { $ref: Day, x-scope: Forecast }`, the rainfall inside `Day` is read as if the scope were not
-there. That is what happens when `Day` is written out in place, because an object's own title, scope, unit or ID
-[says nothing about its fields](../../publisher-contract.md#always-required). An ID there is still compared, and if the
-definition has another ID, both are.
+there. That is what happens when `Day` is written out in place. The contract says so for
+[a scope](../../publisher-contract.md#always-required) and for
+[a title](../../publisher-contract.md#everything-else-in-the-document), and the code does the same for a unit and an ID. An
+ID there is still compared, and if the definition has another ID, both are.
 
 - **The cost:** a caller that asks for no scope gets a value whose object is marked as a forecast. That is
   [already agreed](../../decisions/2026-12-25-read-outputs-that-declare-no-scope.md) for an object that is written out.
@@ -274,8 +276,8 @@ done
 
 ## Not decided here
 
-- **Whether a match inside a list should count as a tie at all.** It would open 63 of the 313 fields, and some others. It
-  applies equally to contracts without a `$ref`, so it needs its own decision.
+- **Whether a match inside a list should count as a tie at all.** It would open 63 of the 313 fields, by the same count as
+  the 250 above, and some others. It applies equally to contracts without a `$ref`, so it needs its own decision.
 - **A duplicate split across an `allOf`** ([issue #43](https://github.com/bestdan/cladogen/issues/43)).
 - **Several files, `$anchor`, `$dynamicRef` and `$id`.** They can be followed later without breaking a read.
 - **Combining a path's parameters with an operation's,** which stays as it is.
