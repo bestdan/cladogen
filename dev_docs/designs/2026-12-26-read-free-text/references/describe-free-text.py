@@ -44,11 +44,11 @@ def describe(path):
     todo, seen, fields = [], set(), {}
     replies = referring = 0
     for item in doc["paths"].values():
-        reply, _ = resolve(doc, item.get("get", {}).get("responses", {}).get("200", {}))
+        reply, referred = resolve(doc, item.get("get", {}).get("responses", {}).get("200", {}))
         for media, content in (reply.get("content") or {}).items():
             if "json" in media and "schema" in content:
                 replies += 1
-                referring += '"$ref"' in json.dumps(content["schema"])
+                referring += referred or '"$ref"' in json.dumps(content["schema"])
                 todo.append((content["schema"], None, False))
     while todo:
         # `field` is the outermost schema of the field, or None for a whole reply.

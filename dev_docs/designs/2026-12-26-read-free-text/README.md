@@ -11,7 +11,7 @@ be read at all. This design lets a caller ask for such text by writing `values: 
 this is the field the publisher labelled, not that the text makes sense. A label that moves to another text field returns
 that field's text, and nothing in the reply can show it. So the caller has to accept the weaker promise in writing, and
 text that states a unit or a `format` stays unread. No host is waiting for free text, so
-[the order stays as agreed](#keep-ref-second-with-one-exception): `$ref` first.
+[the order stays as agreed](#follow-ref-before-free-text-with-one-exception): `$ref` comes before it.
 
 ## What is true today
 
@@ -30,15 +30,18 @@ Free text would add [17 to 47 percentage points](../../decisions/2026-12-25-read
 fields that could be read in five public APIs, if each had a label. A [script](references/describe-free-text.py) describes
 that text in the four APIs whose documents are [pinned here](../../research/experiments/public-apis/README.md):
 
-| API          | Free text fields | May be null | No `format` | No `format` and never null | GET replies with a `$ref` |
-| ------------ | ---------------- | ----------- | ----------- | -------------------------- | ------------------------- |
-| DigitalOcean | 2,018            | 1%          | 90%         | 89%                        | 496 of 504                |
-| GitHub       | 3,626            | 14%         | 79%         | 67%                        | 605 of 644                |
-| Stripe       | 2,835            | 55%         | 97%         | 43%                        | 272 of 272                |
-| Twilio       | 901              | 87%         | 52%         | 0%                         | 102 of 102                |
+| API          | Free text fields | `nullable: true` | No `format` | Neither | GET replies with a `$ref` |
+| ------------ | ---------------- | ---------------- | ----------- | ------- | ------------------------- |
+| DigitalOcean | 2,018            | 1%               | 90%         | 89%     | 504 of 504                |
+| GitHub       | 3,626            | 14%              | 79%         | 67%     | 605 of 644                |
+| Stripe       | 2,835            | 55%              | 97%         | 43%     | 272 of 272                |
+| Twilio       | 901              | 87%              | 52%         | 0%      | 102 of 102                |
 
 In 100 of these fields the `format` shows that the text is an amount: `uint64` or `int64` in DigitalOcean, such as a size in
 bytes, and `decimal` in Stripe, such as a price.
+
+All four documents use OpenAPI 3.0, and `nullable: true` is the only way that they declare null for free text.
+[It declares nothing to Cladogen](../../publisher-contract.md#always-required).
 
 ## Proposal
 
@@ -75,16 +78,18 @@ A host sees the weaker promise in its own request, because it has to write `'any
 
 ### Which text is read
 
-| The publisher declares                                                           | Result for `values: 'any'`                                                                    |
-| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `"type": "string"`                                                               | The text                                                                                      |
-| The same, with a usable list                                                     | The text, if it is on the publisher's list. Otherwise `invalid_reply`                         |
-| `["string", "null"]`, or an `anyOf` of one string and exactly `{"type": "null"}` | The text, or null. A list may then hold null too                                              |
-| A unit, in `x-unit` or as `Unit: <unit>`                                         | `incompatible_definition`, because returning `"13.5"` would drop the `mm`                     |
-| Any `format`, `contentEncoding`, `contentMediaType` or `contentSchema`           | `incompatible_definition`, because it says that the text is an amount, a date or encoded data |
-| Any other schema beside it, such as `allOf`, or a list that is not only text     | `incompatible_definition`, because it could say something that Cladogen does not read         |
-| Two texts with the label and scope, whatever else each declares                  | `ambiguous_match`                                                                             |
-| A number or a boolean with the same label                                        | No tie, because the type tells them apart                                                     |
+| The publisher declares                                                                               | Result for `values: 'any'`                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `"type": "string"`                                                                                   | The text                                                                                                                                   |
+| The same, with a usable list                                                                         | The text, if it is on the publisher's list. Otherwise `invalid_reply`                                                                      |
+| `["string", "null"]`, or an `anyOf` of one string and exactly `{"type": "null"}`                     | The text, or null                                                                                                                          |
+| Either of those, with a list                                                                         | The same, if the list allows it. A list beside the `type` has to hold null too. One inside the `anyOf` does not. Otherwise `invalid_reply` |
+| `"type": "string"` and `"nullable": true`                                                            | The text. A null in the reply is `invalid_reply`, as for a number                                                                          |
+| A unit, in `x-unit` or as `Unit: <unit>`                                                             | `incompatible_definition`, because returning `"13.5"` would drop the `mm`                                                                  |
+| Any `format`, `contentEncoding`, `contentMediaType` or `contentSchema`                               | `incompatible_definition`, because it says that the text is an amount, a date or encoded data                                              |
+| Any other schema beside it, such as `allOf`, a list beside an `anyOf`, or a list that holds a number | `incompatible_definition`, because it could say something that Cladogen does not read                                                      |
+| Two texts with the label and scope, whatever else each declares                                      | `ambiguous_match`                                                                                                                          |
+| A number or a boolean with the same label                                                            | No tie, because the type tells them apart                                                                                                  |
 
 All of these come before the call, except a reply that breaks its own contract. Text that is not read still counts as a tie,
 as [every other part does](../../decisions/2026-12-23-compare-what-is-not-read.md).
@@ -179,9 +184,10 @@ Cladogen detects none of these. Each returns text that is not true of what the c
 5. **Nobody chose the label.** Pydantic, which FastAPI uses, gives `forecaster_note` the title "Forecaster Note" by
    itself, and labels are compared without case. A number also needs a unit, which somebody has to write. Free text needs
    nothing else. A publisher has to treat a generated title as a promise, or write its own.
-6. **A second field with the label is not seen.** That happens if its title is inside an `allOf` and its scope is not
-   ([issue #43](https://github.com/bestdan/cladogen/issues/43)). Numbers have this gap too. A `$ref` could also hide one,
-   but the [rule below](#keep-ref-second-with-one-exception) refuses that.
+6. **A second field with the label is not seen.** That happens if its title and its scope are split between the field and
+   a schema nested in it, such as an `allOf` ([issue #43](https://github.com/bestdan/cladogen/issues/43)). Numbers have
+   this gap too. A `$ref` could also hide one, so either references are followed first, or the
+   [rule below](#follow-ref-before-free-text-with-one-exception) refuses the read.
 7. **The app acts on wrong text.** An identifier from the wrong field turns into a wrong number in the next read.
 
 ## Decisions
@@ -222,10 +228,15 @@ addresses. Adding a `format` to a note also stops installed apps until the publi
 
 ### Return a declared null without asking the caller
 
-It is what numbers do, and Twilio's 52% would otherwise be 0%. Listed text that may be null stays unread for a caller with
-a list, which has not said that it can handle null.
+It is what numbers do, and null is declared in the same two forms. Listed text that may be null stays unread for a caller
+with a list, which has not said that it can handle null.
+
+This does not help the four APIs yet. Up to 87% of their free text is `nullable: true`, so a null there refuses the whole
+read until the publisher, or the host, writes it in one of those forms.
 
 - **Rejected: a second mark in the request.** A publisher that lets a note be null would stop every installed app.
+- **Rejected: accept `nullable: true` for text only.** Text and numbers would then disagree about one word.
+- **Rejected: refuse `nullable: true` before the call.** A number that has it is read, and the text may never be null.
 
 ### Return a plain string
 
@@ -252,7 +263,7 @@ one.
 - **Look again when Cladogen lists what a contract offers.** A person could then pick a field that the app's author never
   saw, so the list should show the weaker promise before the pick.
 
-### Keep `$ref` second, with one exception
+### Follow `$ref` before free text, with one exception
 
 A `$ref` can hide a second field with the same label, and free text has no unit or list to catch the mistake. No host is
 waiting for free text, and following `$ref` also protects numbers, which hosts read today. In the four APIs, 94% to 100%
@@ -286,6 +297,8 @@ notices.
 - **Requiring a known ID on a first read** ([issue #15](https://github.com/bestdan/cladogen/issues/15)). It would catch
   the label that moves, for a publisher with IDs.
 - **Finding text through an alias catalog,** which stays limited to numbers.
+- **Accepting `nullable: true`.** It affects numbers too, and belongs with
+  [reading OpenAPI 3.0](../../decisions/2026-12-24-read-ordinary-units-and-types.md).
 - **How to read booleans.**
 
 ## Order of work
@@ -297,8 +310,9 @@ Each needs the maintainer's approval. Merging this design approves neither.
 2. **Check it on real documents.** Extend the [public API check](../../research/experiments/public-apis/README.md) from
    numbers to text. It changes no code in `src`.
 
-A throwaway prototype of the first passed all 617 tests at `dbd15e6` with none of them edited, and gave the results in this
-design. It covered the reference rule for `$ref` in a reply only.
+A throwaway prototype of the first passed all 617 tests at `dbd15e6` with none of them edited. It gave the results in every
+table from [Which text is read](#which-text-is-read) to [Removal notices](#removal-notices). It covered the reference rule
+for `$ref` in a reply only.
 
 The types change in one place. `values` becomes `string[] | 'any'`, so typed code that reads `values` from a
 `MixedRequirement` has to check which it is. Requests for numbers, and the results of every read, keep their types.
