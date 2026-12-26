@@ -117,9 +117,9 @@ runs. A phone was not tested.
 | 721, 302 KB                              | 1.2 to 1.5   | 4.4 to 7.0     | 12 to 16             | 19 to 25              |
 | 7,201, 3.1 MB                            | 25 to 35     | 10 to 18       | 56 to 74             | 36 to 90              |
 
-Most of the time for the smaller replies goes on checking the contract, which does not depend on the number of rows. The
-result is a copy. For 3.1 MB of JSON it took 2 to 4 MB of memory, and for 302 KB it was too small to measure well. There is
-no limit on the number of rows, because the host already holds the whole reply.
+The time to check the contract does not depend on the number of rows. The rest grows with them. The result is a copy. For
+3.1 MB of JSON it took 2 to 4 MB of memory, and for 302 KB it was too small to measure well. There is no limit on the number
+of rows, because the host already holds the whole reply.
 
 ## What changes for callers
 
@@ -303,7 +303,8 @@ Each needs the maintainer's approval. Merging this design approves none of them.
    a series gets its own type, because widening today's types stops callers from compiling. Its result type has the rows.
    The build should report the time on a phone.
 3. **Read a series that Cladogen asks for,** with `read`, `propose` and `validate`. A custom proposer names the list's path once,
-   and each column's path from the row. The proof shows how each column matched. Until then, `read` refuses a series as
+   and each column's path from the row. A proposal must have exactly the columns that were asked for, each named once.
+   Anything else is `invalid_proposal`. The proof shows how each column matched. Until then, `read` refuses a series as
    `invalid_request`.
 4. **Check it on real documents.** The [public API check](../../research/experiments/public-apis/README.md) reads lists too. It
    changes no code in `src`.
