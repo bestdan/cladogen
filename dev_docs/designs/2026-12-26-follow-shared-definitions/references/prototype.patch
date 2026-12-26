@@ -1,6 +1,6 @@
 diff -ruN a/src/document.ts b/src/document.ts
---- a/src/document.ts	2026-12-26 05:57:52.632020905 -0500
-+++ b/src/document.ts	2026-12-26 05:57:52.642337845 -0500
+--- a/src/document.ts
++++ b/src/document.ts
 @@ -17,6 +17,8 @@
  export type Element = {
    // Absent when the publisher gives no wording. Such an element matches none.
@@ -10,7 +10,7 @@ diff -ruN a/src/document.ts b/src/document.ts
    identity?: Identity;
    // Why this element cannot be selected. A reference is not followed, so its content is unknown.
    skipped?: 'reference' | 'unsupported';
-@@ -33,6 +35,68 @@
+@@ -33,11 +35,85 @@
    const node = record(value);
    return node !== undefined && Object.hasOwn(node, '$ref');
  }
@@ -34,6 +34,8 @@ diff -ruN a/src/document.ts b/src/document.ts
 +  try {
 +    for (const written of decodeURIComponent(ref.slice(2)).split('/')) {
 +      const key = written.replace(/~1/g, '/').replace(/~0/g, '~');
++      // JSON Schema does not say what a pointer through a schema with its own `$id` means.
++      if (node !== doc && typeof record(node)?.$id === 'string') return undefined;
 +      if (!node || typeof node !== 'object' || !Object.hasOwn(node, key)) return undefined;
 +      node = (node as Json)[key];
 +    }
@@ -66,9 +68,12 @@ diff -ruN a/src/document.ts b/src/document.ts
 +}
 +// Whether something beside a reference would change which request the element fits.
 +function beside(parts: Json[], keys: string[]) {
-+  return parts.slice(0, -1).some(p =>
-+    keys.some(key => p[key] !== undefined) || text(p.description)?.startsWith(unitPrefix)
-+  );
++  return parts.slice(0, -1).some(p => keys.some(key => p[key] !== undefined));
++}
++// The same for a schema, in a version that says to ignore it.
++function ignoredBeside(doc: unknown, parts: Json[]) {
++  return !readsBeside(doc) && (beside(parts, ['title', 'x-scope', 'x-unit', 'x-identity'])
++    || parts.slice(0, -1).some(p => text(p.description)?.startsWith(unitPrefix)));
 +}
 +const present = (parts: Json[], key: string) => parts.map(p => p[key]).filter(v => v !== undefined);
 +function wording(parts: Json[], key: string) {
@@ -79,7 +84,19 @@ diff -ruN a/src/document.ts b/src/document.ts
  function identity(node: Json) {
    const published = record(node['x-identity']);
    // Without a usable ID of its own, it would share one with every other such element.
-@@ -86,8 +150,10 @@
+   return text(published?.id) ? published as Identity : undefined;
+ }
++// The IDs that describe one place, the nearest first, without repeating one.
++function distinct(parts: Json[]) {
++  const [first, ...others] = parts.map(identity).filter(found => found !== undefined);
++  return first
++    ? [first, ...others.filter(({ id, version }) => id !== first.id || version !== first.version)]
++    : [];
++}
+ 
+ export function documentInfo(stage: FailureStage, doc: OpenApiDocument): OpenApiDocument['info'] {
+   const info = record(record(doc)?.info);
+@@ -86,8 +162,10 @@
      });
    }
    return Object.entries(paths).flatMap(([route, value]): OperationElement[] => {
@@ -92,7 +109,7 @@ diff -ruN a/src/document.ts b/src/document.ts
      // Parameters published for every method on the path. No role can select one.
      const { parameters } = item;
      const shared = parameters !== undefined && !(Array.isArray(parameters) && !parameters.length);
-@@ -126,6 +192,7 @@
+@@ -126,6 +204,7 @@
    format?: unknown;
  };
  export type Operation = {
@@ -100,7 +117,7 @@ diff -ruN a/src/document.ts b/src/document.ts
    route: string;
    operationId: string;
    parameters: ParameterElement[];
-@@ -146,7 +213,11 @@
+@@ -146,31 +225,44 @@
  
  // A fault in a parameter is a fault in the read, unless the parameter is plainly optional and its
  // name, label and ID can still be compared.
@@ -113,12 +130,13 @@ diff -ruN a/src/document.ts b/src/document.ts
    const { route, operationId, body } = element;
    const fault = (reason: string) =>
      new ReadError('invalid_publication', stage, reason, { target: { kind: 'operation' } });
-@@ -154,10 +225,14 @@
+   if (operationId === undefined) throw fault('missing operation ID');
    const listed = body.parameters === undefined ? [] : body.parameters;
    if (!Array.isArray(listed)) throw fault('malformed parameters');
-   const parameters = listed.map((value): ParameterElement => {
+-  const parameters = listed.map((value): ParameterElement => {
 -    const p = record(value);
 -    const schema = record(p?.schema);
++  const parameters = listed.flatMap((value): ParameterElement[] => {
 +    const written = record(value);
 +    const chain = written && follow(doc, written);
      // Whatever is behind a reference may be required, or be what an input names.
@@ -127,35 +145,56 @@ diff -ruN a/src/document.ts b/src/document.ts
 +    const p = chain?.last;
 +    const described = record(p?.schema);
 +    const form = described && follow(doc, described);
-+    const schema = form && !form.broken && form.plain ? form.last : described;
++    const schema = form?.last;
      const name = text(p?.name);
      const place = text(p?.in);
      if (!p || name === undefined || place === undefined) throw fault('malformed parameter');
-@@ -167,10 +242,12 @@
-     return {
+     const optional = optionalPlaces.includes(place)
+       && (p.required === undefined || p.required === false);
+-    if (isReference(schema) && !optional) throw fault('unresolved parameter reference');
+-    return {
++    if (form?.broken && !optional) throw fault('unresolved parameter reference');
++    const [published, ...others] = distinct(chain!.parts);
++    const parameter: ParameterElement = {
        name,
        in: place as Location['in'],
 -      label: text(p.description),
 -      identity: identity(p),
+-      skipped: isReference(schema)
 +      ...wording(chain!.parts, 'description'),
-+      identity: chain!.parts.map(identity).find(found => found),
-       skipped: isReference(schema)
++      identity: published,
++      skipped: form?.broken
          ? 'reference'
++        : form?.plain === false
++        ? 'unsupported'
 +        : beside(chain!.parts, readsBeside(doc) ? ['x-identity'] : ['x-identity', 'description'])
 +        ? 'unsupported'
          : place === 'path' || place === 'query'
          ? undefined
          : 'unsupported',
-@@ -179,7 +256,7 @@
+@@ -178,8 +270,20 @@
+       type: schema?.type,
        format: schema?.format,
      };
++    // An ID that another one replaces is compared, but asks nothing of the request.
++    return [
++      parameter,
++      ...others.map(identity => ({
++        ...parameter,
++        label: undefined,
++        replaced: [],
++        identity,
++        skipped: 'unsupported' as const,
++        required: false,
++      })),
++    ];
    });
 -  return { route, operationId, parameters, ...replySource(body) };
 +  return { doc, route, operationId, parameters, ...replySource(body) };
  }
  
  export type Field = Element & {
-@@ -187,7 +264,7 @@
+@@ -187,7 +291,7 @@
    path: Binding['outputs'][0]['path'];
    // The name of whatever directly holds the field.
    holder?: string;
@@ -164,12 +203,12 @@ diff -ruN a/src/document.ts b/src/document.ts
    // Every unit it states. One that is not text is kept, because it still contradicts another.
    units: Set<unknown>;
    // Set only for a number. A reply may hold null only if the publisher declared it.
-@@ -216,17 +293,20 @@
+@@ -216,17 +320,20 @@
  
  // The number in an `anyOf` that offers only a number or null. A label, scope or ID of its own could
  // contradict the ones beside the `anyOf`, so a schema that has any is not this form.
 -function numberOrNull(anyOf: unknown) {
-+function numberOrNull(anyOf: unknown, resolve: (node: Json) => Chain) {
++function numberOrNull(doc: unknown, anyOf: unknown, resolve: (node: Json) => Chain) {
    if (!Array.isArray(anyOf) || anyOf.length !== 2) return undefined;
 -  const schemas = anyOf.map(record);
 +  const chains = anyOf.map(record).map(node => node && resolve(node));
@@ -186,11 +225,11 @@ diff -ruN a/src/document.ts b/src/document.ts
 +  const named = parts.some(p =>
 +    text(p.title) !== undefined || p['x-scope'] !== undefined || identity(p) !== undefined
 +  );
-+  return named ? undefined : parts;
++  return named || ignoredBeside(doc, parts) ? undefined : parts;
  }
  
  function declaredNumber(type: unknown): Pick<Field, 'type' | 'nullable'> | undefined {
-@@ -255,7 +335,6 @@
+@@ -255,7 +362,6 @@
    return only === undefined && isTexts(listed) ? listed : undefined;
  }
  
@@ -198,7 +237,7 @@ diff -ruN a/src/document.ts b/src/document.ts
  function declaredUnits(schema: Json | undefined) {
    const unit = schema?.['x-unit'];
    const description = text(schema?.description);
-@@ -265,69 +344,133 @@
+@@ -265,69 +371,130 @@
    ];
  }
  
@@ -289,7 +328,7 @@ diff -ruN a/src/document.ts b/src/document.ts
 +    const rebased = outer || parts.some(p => typeof p.$id === 'string');
 +    const { type } = last;
 +    const listsFields = type === 'object' && record(last.properties) !== undefined;
-+    const optional = type === undefined ? numberOrNull(last.anyOf, resolve) : undefined;
++    const optional = type === undefined ? numberOrNull(doc, last.anyOf, resolve) : undefined;
 +    const number = declaredNumber(optional ? [optional[optional.length - 1].type, 'null'] : type);
 +    const units = new Set([...parts, ...optional ?? []].flatMap(declaredUnits));
 +    // A number whose units disagree, or whose `type` an `anyOf` could contradict, is not read. It may
@@ -297,11 +336,8 @@ diff -ruN a/src/document.ts b/src/document.ts
 +    const plain = number
 +      ? units.size < 2 && (optional !== undefined || last.anyOf === undefined)
 +      : scalars.includes(type);
-+    const [published, ...others] = parts.map(identity).filter(found => found !== undefined);
-+    const conflicting = others.filter(({ id, version }) =>
-+      id !== published.id || version !== published.version
-+    );
-+    const unclear = !readsBeside(doc) && beside(parts, ['title', 'x-scope', 'x-unit', 'x-identity']);
++    const [published, ...conflicting] = distinct(parts);
++    const unclear = ignoredBeside(doc, parts);
 +    const own = broken
 +      ? 'reference'
 +      : onlyWords && !conflicting.length && !unclear
@@ -386,7 +422,7 @@ diff -ruN a/src/document.ts b/src/document.ts
      }
      node = record(node?.[key]);
    }
-@@ -336,5 +479,7 @@
+@@ -336,5 +503,7 @@
        target,
      });
    }
@@ -396,8 +432,8 @@ diff -ruN a/src/document.ts b/src/document.ts
 +  return fields;
  }
 diff -ruN a/src/engine.ts b/src/engine.ts
---- a/src/engine.ts	2026-12-26 05:57:52.632048223 -0500
-+++ b/src/engine.ts	2026-12-26 05:57:52.642366499 -0500
+--- a/src/engine.ts
++++ b/src/engine.ts
 @@ -176,7 +176,7 @@
    ) {
      refuse('invalid_publication', 'duplicate operation ID', { kind: 'operation' });
@@ -408,8 +444,8 @@ diff -ruN a/src/engine.ts b/src/engine.ts
    const { identities, record } = recorder(prior);
    record({ kind: 'operation' }, op);
 diff -ruN a/src/evidence.ts b/src/evidence.ts
---- a/src/evidence.ts	2026-12-26 05:57:52.632089271 -0500
-+++ b/src/evidence.ts	2026-12-26 05:57:52.642473195 -0500
+--- a/src/evidence.ts
++++ b/src/evidence.ts
 @@ -75,6 +75,8 @@
      // An element with no wording matches none. Its ID still counts.
      const current = item.label === undefined ? undefined : normalize(item.label);
@@ -480,8 +516,8 @@ diff -ruN a/src/evidence.ts b/src/evidence.ts
  }
  
 diff -ruN a/src/propose.ts b/src/propose.ts
---- a/src/propose.ts	2026-12-26 05:57:52.632128158 -0500
-+++ b/src/propose.ts	2026-12-26 05:57:52.642522189 -0500
+--- a/src/propose.ts
++++ b/src/propose.ts
 @@ -50,6 +50,7 @@
    const operation = openOperation(
      'propose',
@@ -491,8 +527,8 @@ diff -ruN a/src/propose.ts b/src/propose.ts
    const inputs = Object.fromEntries(
      Object.keys(c.inputs).map(role => {
 diff -ruN a/src/reply.ts b/src/reply.ts
---- a/src/reply.ts	2026-12-26 05:57:52.632145428 -0500
-+++ b/src/reply.ts	2026-12-26 05:57:52.642542399 -0500
+--- a/src/reply.ts
++++ b/src/reply.ts
 @@ -36,7 +36,7 @@
      }
      refuse('removed', 'removed operation');

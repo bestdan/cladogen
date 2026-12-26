@@ -4,8 +4,10 @@
 //   node check-random.mjs <main> <prototype> <seed> <seconds> <loops: 0 or 1>
 //
 // The prototype reads the document as written, and main reads a copy with every definition written out.
-// Both must return the same value, or both must refuse. Then the document gets one reference that
-// cannot be followed, and the prototype must refuse it.
+// Both must return the same value, or both must refuse with the same code. The one exception is a tie
+// that also repeats an ID: a read looks for that only in the first match, and the two libraries go through
+// the fields in different orders. Then the document gets one reference that cannot be followed, and the
+// prototype must refuse it as `invalid_publication`.
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
@@ -117,7 +119,7 @@ function outcome(library, doc, body, { contexts, known, ...output }) {
     return { value: read(doc, output, '1', body, contexts) };
   } catch (error) {
     if (!(error instanceof library.ReadError)) throw error;
-    return { refusal: error.message };
+    return { code: error.code, refusal: error.message };
   }
 }
 
@@ -129,7 +131,17 @@ const requests = ['L', 'K'].flatMap(label =>
     )
   )
 );
-const report = { seed, documents: 0, reads: 0, values: 0, refusedForAnotherReason: 0, wrong: [] };
+const isRepeat = ({ refusal }) => refusal?.startsWith('duplicate identity');
+const isTie = ({ code }) => code === 'ambiguous_match';
+const report = {
+  seed,
+  documents: 0,
+  reads: 0,
+  values: 0,
+  tieNotRepeat: 0,
+  repeatNotTie: 0,
+  wrong: [],
+};
 const end = Date.now() + seconds * 1000;
 while (Date.now() < end) {
   const names = ['D0', 'D1', 'D2'];
@@ -157,9 +169,14 @@ while (Date.now() < end) {
     const hidden = outcome(prototype, document('1', hiding, schemas), body, request);
     report.reads++;
     if (wanted.value !== undefined) report.values++;
-    if (found.value !== wanted.value) report.wrong.push({ root, schemas, request, wanted, found });
-    else if (found.refusal !== wanted.refusal) report.refusedForAnotherReason++;
-    if (hidden.value !== undefined) report.wrong.push({ root: hiding, schemas, request, hidden });
+    if (isRepeat(wanted) && isTie(found)) report.tieNotRepeat++;
+    else if (isTie(wanted) && isRepeat(found)) report.repeatNotTie++;
+    else if (found.value !== wanted.value || found.code !== wanted.code) {
+      report.wrong.push({ root, schemas, request, wanted, found });
+    }
+    if (hidden.code !== 'invalid_publication') {
+      report.wrong.push({ root: hiding, schemas, request, hidden });
+    }
   }
 }
 report.wrong = { count: report.wrong.length, first: report.wrong.slice(0, 2) };

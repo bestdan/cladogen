@@ -8,10 +8,11 @@ tracks: https://github.com/bestdan/cladogen/issues/57
 
 A publisher can write a definition once and point to it with `$ref`. Cladogen does not follow one, which goes wrong in two
 ways. Moving the wanted field into a shared definition stops every installed app, and a second field with the same label can
-hide behind a `$ref`, so that a caller gets the wrong value. This design follows every `$ref` that stays inside the document,
-and gives the same answer as if the publisher had written each definition out in place. A definition that can be reached
-twice counts twice, so it is a tie unless the caller says which one it means. A `$ref` that cannot be followed refuses any
-read it could affect. This is [stage 2 of the agreed order](../../decisions/2026-12-25-read-kinds-of-field-in-stages.md).
+hide behind a `$ref`, so that a caller gets the wrong value. This design follows every `$ref` that gives a path inside the
+document, such as `#/components/schemas/Rainfall`, and gives the same answer as if the publisher had written each definition
+out in place. A definition that can be reached twice counts twice, so it is a tie unless the caller says which one it means.
+A `$ref` that cannot be followed refuses any read it could affect. This is
+[stage 2 of the agreed order](../../decisions/2026-12-25-read-kinds-of-field-in-stages.md).
 
 ## What is true today
 
@@ -37,15 +38,16 @@ it. They point to replies, parameters and schemas, but never to a whole path.
 
 ### What is followed
 
-| Where the `$ref` is                                                   | What happens                                                                            |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| The reply, its schema, or any field, list or combined schema in it    | Followed                                                                                |
-| A parameter, or the schema of one                                     | Followed                                                                                |
-| A whole path                                                          | Followed, if only words are beside it                                                   |
-| Under `not`, in another operation's reply, or in an unused definition | Ignored, as now. A read does not compare those parts                                    |
-| To another file or website                                            | [Cannot be followed](#refuse-if-a-reference-that-cannot-be-followed-could-hide-a-match) |
-| To nothing, or round in a circle without reaching a definition        | Cannot be followed                                                                      |
-| `$dynamicRef`, `$recursiveRef`, or a `$ref` below an `$id`            | Cannot be followed. What they point to depends on more than the document's own layout   |
+| Where the `$ref` is                                                                    | What happens                                                                            |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| The reply, its schema, or any field, list or combined schema in it                     | Followed                                                                                |
+| A parameter, or the schema of one                                                      | Followed                                                                                |
+| A whole path                                                                           | Followed, if only words are beside it                                                   |
+| Under `not`, in another operation's reply, or in an unused definition                  | Ignored, as now. A read does not compare those parts                                    |
+| To another file or website                                                             | [Cannot be followed](#refuse-if-a-reference-that-cannot-be-followed-could-hide-a-match) |
+| To nothing, or round in a circle without reaching a definition                         | Cannot be followed                                                                      |
+| To a name that `$anchor` sets, such as `#rainfall`                                     | Cannot be followed                                                                      |
+| In a schema: `$dynamicRef`, `$recursiveRef`, or a `$ref` below an `$id` or through one | Cannot be followed. What they point to depends on more than the document's own layout   |
 
 Cladogen still makes no network calls. A host that uses several files has to combine them first.
 
@@ -67,13 +69,15 @@ each application decides
 | Anything that limits the value, such as `minimum` | Not read, but compared                                                                          | The same                   |
 
 A parameter's label is its `description`. In 3.1 one beside the `$ref` replaces the definition's, as the specification says.
-In 3.0, or if there is an `x-identity` beside it in any version, the parameter is compared but cannot be used.
+In 3.0, or if there is an `x-identity` beside it in any version, the parameter is compared but cannot be used. If two IDs
+differ, both are compared.
 
 An ID must appear once in a scope, so an ID on a definition that is used twice is refused as `invalid_publication` unless
 the caller's scope tells the two apart. A shared definition should carry an ID only if each use has its own scope.
 
 A removal notice for something behind a `$ref` is now recognized as contradicting it. The caller gets `invalid_publication`,
-and no longer `removed` for a field that is still there.
+and no longer `removed` for a field that is still there. If the `$ref` cannot be followed and nothing else fits, the caller
+still gets `removed`, [as already agreed](../../decisions/2026-12-25-report-a-removal-with-its-own-code.md).
 
 ### A definition that holds itself
 
@@ -95,28 +99,32 @@ does not use it to choose one.
 
 ### How the work stays bounded
 
-Writing every definition out can take forever. Instead, one pass goes through the reply and visits each definition at most
-twice for each field name that holds it. Two visits are enough to show a tie, and a definition inside itself ends after the
-second.
+Writing every definition out can take forever. Instead, one pass looks at each `$ref` in the reply, but goes through what is
+inside a definition at most twice for each field name that holds it. It counts places that can be read apart from those that
+cannot, such as a list. Going through twice is enough to show a tie, and a definition inside itself ends after the second.
 
 | Document     | Largest reply, in schemas visited | Time for one pass, median | Longest |
 | ------------ | --------------------------------- | ------------------------- | ------- |
-| GitHub       | 1,571                             | 0.4 ms                    | 48 ms   |
-| DigitalOcean | 1,179                             | 0.3 ms                    | 105 ms  |
-| Twilio       | 50                                | 0.4 ms                    | 14 ms   |
-| Stripe       | 18,406                            | 340 ms                    | 640 ms  |
+| GitHub       | 1,571                             | 0.2 ms                    | 29 ms   |
+| DigitalOcean | 1,179                             | 0.3 ms                    | 70 ms   |
+| Twilio       | 50                                | 0.3 ms                    | 12 ms   |
+| Stripe       | 18,406                            | 340 ms                    | 1.1 s   |
 
 These times are from a busy desktop computer and an unoptimized prototype, so they are high. A pass that only visits the
-schemas, without describing them, took 19 to 35 ms on Stripe's largest reply. A phone was not tested. A new read makes one
-pass to propose and one to validate, however many outputs it asks for. Nothing is kept between reads, because a host can
-change its document in place, and 13 existing tests do.
+schemas, without describing them, took 19 to 35 ms on Stripe's largest reply. A phone was not tested.
+
+Reading a reply that the host already has takes one pass, and so does repeating a read. A new read through `session.read`
+takes more, because it proposes and validates each output alone and then validates them together: 3 passes for one output and
+7 for three. In the prototype, three outputs from a typical Stripe reply would take over two seconds. So the build has to share
+one pass between the outputs of a read. Nothing is kept between reads, because a host can change its document in place, and 13
+existing tests do.
 
 ## What changes for callers
 
 ### Wrong results that are closed
 
 - A second field, operation or repeated ID behind a `$ref` is no longer missed.
-- A field that is still there is no longer reported as `removed` because it moved behind a `$ref`.
+- A field that is still there is no longer reported as `removed` because it moved behind a `$ref` that can be followed.
 
 ### Wrong results that become possible
 
@@ -134,6 +142,7 @@ Each of these is refused today, only because of the `$ref`. Each already happens
 - The visible field has a duplicate behind a `$ref`, even in a list or a combined schema. If the caller
   meant the hidden one, the value it gets today is wrong.
 - The reply holds a `$ref` that cannot be followed, or a `$dynamicRef` or `$recursiveRef`.
+- A required parameter has a `$dynamicRef` or `$recursiveRef` in its schema.
 - A path in the document is a `$ref` that cannot be followed, or leads to a second operation with the same label or ID.
 
 In the four documents, `main` reads 354 fields if each definition gets its own label, and all 354 are still read. If each
@@ -194,8 +203,9 @@ This costs little: none of the four documents, which are all 3.0, has anything b
 ### Refuse if a reference that cannot be followed could hide a match
 
 Such a `$ref` in the compared part of a reply, or as a path anywhere in the document, refuses the read as
-`invalid_publication`. The publisher or the host fixes it by putting the definition in the document. An optional parameter
-that no input names can still have an unreadable schema, because its name, label and ID are visible.
+`invalid_publication`. The one exception is [a matching removal notice](#what-sits-beside-a-ref). The publisher or the host
+fixes it by putting the definition in the document. An optional parameter that no input names can still have an unreadable
+schema, because its name, label and ID are visible.
 
 - **Rejected: skip it, as now.** That is the hidden duplicate again.
 - **Rejected: a new code.** The publisher fixes it in the same way as any other `$ref` that cannot be followed.
@@ -219,18 +229,21 @@ The prototype is [a patch](references/prototype.patch) to `src` at `22fa155`. It
 | ------------------------------------------------------------------------------------------------------------------- | --------------- | ----- |
 | [Public documents](references/check-public.mjs), against `main` on a copy with every definition written out         | 13,508          | 0     |
 | The same documents, against a separate search for every way to reach a field, which also covers the largest replies | 104,326         | 0     |
-| [Random documents](references/check-random.mjs), against `main` on written-out copies                               | 97,984          | 0     |
-| The same random documents with one `$ref` that cannot be followed. All must be refused                              | 97,984          | 0     |
+| [Random documents](references/check-random.mjs), against `main` on written-out copies                               | 651,776         | 0     |
+| The same random documents with one `$ref` that cannot be followed. All must be refused as `invalid_publication`     | 651,776         | 0     |
+| [Examples of requests](references/requests.mjs) with a parameter, path or ID behind a `$ref`                        | 30              | 0     |
 
-- **The random check notices mistakes.** It failed for each of three planted bugs: visiting a definition once, ignoring the
-  name that holds it, and skipping a `$ref` that cannot be followed.
-- **28 random reads were refused for another reason than on `main`,** a tie instead of a repeated ID. The build should look for a
-  repeated ID in every match first, as [the failure table](../../read-failures.md) says.
+- **The random check notices mistakes.** It failed for each of four planted bugs: visiting a definition once, ignoring the
+  name that holds it, skipping a `$ref` that cannot be followed, and refusing it with another code.
+- **109 random reads were refused with another code than on `main`,** a tie instead of a repeated ID or the reverse. A read
+  looks for a repeated ID only in the first match, so the code already depends on the order of the fields, and the prototype goes
+  through them in another order.
 - **614 of the 620 existing tests pass unchanged.** The other 6 have a `$ref` that cannot be followed and expect the old rule.
   Five get another refusal or are now refused. The sixth tries every malformed document, and starts from one that is now
   refused.
-- **Not covered by the public documents:** anything beside a `$ref`, paths behind one, and OpenAPI 3.1. Only the examples, and
-  for titles the random documents, cover those.
+- **Checked only by examples:** parameters, paths behind a `$ref`, OpenAPI 3.0's rule, and anything beside a `$ref` except a
+  title, which the random documents have. The public documents have nothing beside a `$ref`, are all OpenAPI 3.0, and were
+  read as replies the host already has, which ignores parameters.
 
 To repeat it, build both libraries, then run each script as its first lines say:
 
@@ -250,7 +263,7 @@ done
 - **Whether a match inside a list should count as a tie at all.** It would open 63 of the 313 fields, and some others. It
   applies equally to contracts without a `$ref`, so it needs its own decision.
 - **A duplicate split across an `allOf`** ([issue #43](https://github.com/bestdan/cladogen/issues/43)).
-- **Several files, `$dynamicRef` and `$id`.** They can be followed later without breaking a read.
+- **Several files, `$anchor`, `$dynamicRef` and `$id`.** They can be followed later without breaking a read.
 - **Combining a path's parameters with an operation's,** which stays as it is.
 
 ## Order of work
@@ -259,7 +272,8 @@ Each needs the maintainer's approval. Merging this design approves none of them.
 
 1. **Follow references in the reply,** with the tie, title and version rules, and the refusal for one in the reply that cannot
    be followed. It adds shared definitions to the random publications in `tests/reuse.test.ts`, and changes the tests that
-   expect the old rule. It should report the time for Stripe's largest reply, and on a phone.
+   expect the old rule. The outputs of one read share a pass. It should report the time for Stripe's largest reply, and on a
+   phone.
 2. **Follow parameters and paths,** with the refusal for a path that cannot be followed.
 3. **Check it on real documents.** The [public API check](../../research/experiments/public-apis/README.md) reads the documents as
    published. It changes no code in `src`.
