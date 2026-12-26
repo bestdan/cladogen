@@ -154,7 +154,7 @@ the actions in both, and seed the mistakes that operation makes possible.
 
 CI runs `test-integrity` on every pull request. It looks for signs that a change leaves the tests
 protecting less than they did, so that the owner need not read a test change that passes. Run it locally with
-`just test-integrity`. It takes seven to nine minutes on 12 cores. CI usually takes 10 to 12, and stops the job at the
+`just test-integrity`. It takes five to six minutes on 12 cores. CI usually takes four to nine, and stops the job at the
 `timeout-minutes` in [`check.yml`](../.github/workflows/check.yml).
 
 | It fails when                                                                | What to do                                                 |
@@ -170,6 +170,10 @@ ran is not compared, because the owner reviews that pull request.
 
 Each planted bug in [`scripts/planted-bugs.mjs`](../scripts/planted-bugs.mjs) is a plausible mistake,
 listed under the document whose rule it breaks.
+
+Every test file except `tests/reuse.test.ts` checks a planted bug first. That file takes most of the suite's time, so it
+runs only if the others all pass. The log marks a bug that only `tests/reuse.test.ts` notices. For any other bug, the
+number of tests that notice it leaves that file out. A copy with no bug always runs every test.
 
 - **Add one with each new decision record** that a test can confirm. Do the same for a rule in another document if
   breaking it could return a wrong value, use a provider without permission or expose an input value. Plant the mistake a
