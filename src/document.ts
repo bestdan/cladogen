@@ -52,12 +52,13 @@ function notices(node: Json | undefined): Json[] {
   const listed = node?.['x-removed'];
   return Array.isArray(listed) ? listed.map(record).filter(node => node !== undefined) : [];
 }
-function isTexts(value: unknown): value is string[] {
+export function isTexts(value: unknown): value is string[] {
   return Array.isArray(value) && value.every(item => typeof item === 'string');
 }
 function removedOutputs(operation: Json) {
-  return notices(operation).filter(({ labels, unit, scope, parent }) =>
-    isTexts(labels) && text(unit)
+  return notices(operation).filter(({ labels, unit, type, scope, parent }) =>
+    // With neither a unit nor `type`, it may be for a number whose unit was forgotten.
+    isTexts(labels) && (text(unit) || unit === undefined && type === 'string')
     && [scope, parent].every(value => value === undefined || typeof value === 'string')
   ) as OutputNotice[];
 }
@@ -192,6 +193,10 @@ export type Field = Element & {
   // Set only for a number. A reply may hold null only if the publisher declared it.
   type?: Numeric;
   nullable?: boolean;
+  // Whether it says that it can hold text, even if that text cannot be read.
+  textual: boolean;
+  // Every value it can hold. Set only for text that can be read.
+  values?: string[];
 };
 const numbers: unknown[] = ['number', 'integer'] satisfies Numeric[];
 const scalars: unknown[] = [...numbers, 'string', 'boolean', 'null'];
@@ -228,6 +233,26 @@ function declaredNumber(type: unknown): Pick<Field, 'type' | 'nullable'> | undef
   const nullable = Array.isArray(type) && type.length === 2 && type.includes('null');
   const found = nullable ? type.find(name => name !== 'null') : type;
   return numbers.includes(found) ? { type: found as Numeric, nullable } : undefined;
+}
+
+// A list of text says so too, if nothing gives a type.
+function declaresText(schema: Json) {
+  const alternatives = [schema.anyOf, schema.oneOf].flat().map(record);
+  return [schema, ...alternatives].some(node =>
+    node?.type === undefined
+      ? [node?.const, node?.enum].flat().some(value => typeof value === 'string')
+      : [node.type].flat().includes('string')
+  );
+}
+
+// Text with a unit is an amount written as text, and returning it would drop the unit. A schema beside
+// the list could contradict it.
+function listedValues(schema: Json, units: Set<unknown>) {
+  const { type, enum: listed, const: only } = schema;
+  const refined = [...refinementMaps, ...refinements, 'not'].some(key => schema[key] !== undefined);
+  if (type !== 'string' || units.size || refined) return undefined;
+  if (listed === undefined) return typeof only === 'string' ? [only] : undefined;
+  return only === undefined && isTexts(listed) ? listed : undefined;
 }
 
 const unitPrefix = 'Unit: ';
@@ -273,6 +298,8 @@ function walk(
     scope: schema['x-scope'],
     units,
     ...number,
+    textual: declaresText(schema),
+    values: listedValues(schema, units),
   };
   const name = path.at(-1);
   const map = (key: string) => Object.entries(record(schema[key]) ?? {});

@@ -9,7 +9,9 @@ import {
 } from './document';
 import { type FailureCode, type FailureStage, type FailureTarget, ReadError } from './errors';
 import {
-  type Capability,
+  acceptedValues,
+  type MixedCapability,
+  type MixedRequirement,
   namedParameters,
   operations,
   outputRemoved,
@@ -93,6 +95,13 @@ export function recorder(prior: Prior) {
   return { identities, record };
 }
 
+type Value = number | string | null;
+type Decoder<T> = (body: unknown, stage?: FailureStage) => Record<string, T>;
+type Validated = Pick<ReturnType<typeof validateCall>, 'request' | 'identities' | 'usedCatalog'> & {
+  proof: ReturnType<typeof validateCall>['proof'] & { outputs: Record<string, string> };
+  decode: Decoder<Value>;
+};
+
 // Check the supplied locations against the publication. Proposals have no authority
 // over the route, input values, or which roles and results are required.
 export function validate(
@@ -100,8 +109,21 @@ export function validate(
   doc: Publication,
   prior: Prior,
   b: Binding,
+  facts?: Alias[],
+): Omit<Validated, 'decode'> & { decode: Decoder<number | null> };
+export function validate(
+  c: MixedRequirement,
+  doc: Publication,
+  prior: Prior,
+  b: Binding,
+): Validated;
+export function validate(
+  c: MixedRequirement,
+  doc: Publication,
+  prior: Prior,
+  b: Binding,
   facts: Alias[] = [],
-) {
+): Validated {
   const { title, version } = documentInfo('validate', doc);
   if (!c.allowedProviders.includes(title)) refuse('permission_denied', 'unauthorized provider');
   exact(
@@ -138,7 +160,7 @@ export function validate(
 // Check the operation and every input, and build the request. An output can be reported as removed
 // only once this passes.
 export function validateCall(
-  c: Requirement,
+  c: MixedRequirement,
   doc: Publication,
   prior: Prior,
   b: Pick<Binding, 'operationId' | 'inputs'>,
@@ -225,7 +247,7 @@ export function validateCall(
 
 // Check the supplied output paths, whether Cladogen or the host makes the call.
 export function validateOutputs(
-  c: Capability,
+  c: MixedCapability,
   operation: Operation,
   prior: Prior,
   proposed: Binding['outputs'][number][],
@@ -272,13 +294,24 @@ export function validateOutputs(
     }
     measured.add(place);
     record(target, choice, w.scope);
-    const { type, nullable } = choice.item;
-    return { name: w.name, path: choice.item.path, type, nullable, basis: choice.basis };
+    const { type, nullable, values } = choice.item;
+    // Copies, because either list can change before a reply arrives.
+    const accepted = acceptedValues(w)?.slice();
+    return {
+      name: w.name,
+      path: choice.item.path,
+      type,
+      nullable,
+      values: values?.slice(),
+      accepted,
+      basis: choice.basis,
+    };
   });
   return {
     selections,
-    decode(body: unknown, stage: FailureStage = 'decode'): Record<string, number | null> {
-      return Object.fromEntries(selections.map(({ name, path, type, nullable }) => {
+    decode(body: unknown, stage: FailureStage = 'decode'): Record<string, Value> {
+      return Object.fromEntries(selections.map(selection => {
+        const { name, path, type, nullable, values, accepted } = selection;
         let value = body;
         for (const k of path) {
           if (
@@ -289,6 +322,21 @@ export function validateOutputs(
             });
           }
           value = (value as Record<string, unknown>)[k];
+        }
+        if (accepted) {
+          const listed = values?.find(item => item === value);
+          if (listed === undefined) {
+            throw new ReadError('invalid_reply', stage, 'unlisted value', {
+              target: { kind: 'output', name },
+            });
+          }
+          // The publisher and its reply are right. The caller does not know this value.
+          if (!accepted.includes(listed)) {
+            throw new ReadError('incompatible_definition', stage, 'value not accepted', {
+              target: { kind: 'output', name },
+            });
+          }
+          return [name, listed];
         }
         const fits = type === 'integer' ? Number.isInteger(value) : Number.isFinite(value);
         if (!fits && !(value === null && nullable)) {

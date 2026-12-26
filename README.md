@@ -7,7 +7,7 @@ Can a client still find the same observation after a field moves or a provider r
 For example, a weather app should keep showing observed rainfall when its location in the
 response changes, and refuse a forecast even if the field name and units match.
 
-A caller specifies permitted providers, an operation, inputs and scoped numeric outputs.
+A caller specifies permitted providers, an operation, inputs and scoped outputs, which are numbers or listed text.
 A deterministic proposer selects references. The validator checks each reference before
 constructing a GET and decoding the result.
 
@@ -75,7 +75,7 @@ const { amount } = client.read('A', source, requirement);
   [what a publisher must provide](dev_docs/publisher-contract.md).
 - Each selection has its own cache entry, keyed on the full caller context except input values. One
   binding serves every station and interval, and each read validates and sends its own values.
-- Entries grow with each distinct permission list, label, alias, context, scope, unit or output name.
+- Entries grow with each distinct permission list, label, alias, context, scope, unit, list of values or output name.
   There is no persistence or size bound, so do not generate those per read. A session given a custom
   proposer also keys on input values, because the proposer may depend on them. Keep it short-lived.
 - `validate()` reports how each output matched in `proof.outputs`, keyed by the caller’s output name.
@@ -90,15 +90,64 @@ const { amount } = client.read('A', source, requirement);
 - A cooperating publisher may supply a local alias catalog. Pass `symbolic(requirement)` to the
   catalog, then pass its binding and facts to `validate` with the original requirement and
   provider-specific history. Only use trusted facts. See [catalog controls](tests/catalog.test.ts).
-  Session reads never consult the catalog automatically.
+  It cannot find text, and session reads never consult it.
 
 The synchronous API accepts typed plain JSON in a narrow OpenAPI subset. It supports string
-path and query parameters, JSON object paths, and finite numbers, integers or a declared null. The
-rest of a document can stay in place: Cladogen
+path and query parameters, JSON object paths, finite numbers, integers or a declared null, and
+[text that lists its values](#read-text-that-lists-its-values). The rest of a document can stay in place: Cladogen
 [skips it](dev_docs/publisher-contract.md#everything-else-in-the-document).
 Callers supply trusted contracts and adapters. Cladogen does not authenticate publishers or resolve
 references, so a `$ref` in what it reads refuses the read.
 See the [migration inventory](dev_docs/migration.md) for evidence and limits.
+
+## Read text that lists its values
+
+Some values are words, such as whether an amount of rain was corrected for wind. List the ones your app can handle, in
+`values`, where a number has a `unit`:
+
+```ts
+const wanted = {
+  ...requirement,
+  outputs: [
+    {
+      name: 'amount',
+      label: 'Precipitation amount',
+      scope: 'Observed',
+      type: 'number',
+      unit: 'mm',
+    },
+    {
+      name: 'correction',
+      label: 'Precipitation correction',
+      scope: 'Observed',
+      type: 'string',
+      values: ['as_measured'],
+    },
+  ],
+};
+const { amount, correction } = client.read('A', source, wanted); // 13 and 'as_measured'
+```
+
+The publisher must [list the values too](dev_docs/publisher-contract.md#text-that-lists-its-values). Values are compared exactly.
+
+| Situation                                                       | Result                                     |
+| --------------------------------------------------------------- | ------------------------------------------ |
+| The reply holds a value on both lists                           | The value                                  |
+| The publisher lists none of your values, or has no usable list  | `incompatible_definition`, before the call |
+| Two text fields have the label and scope, whatever they list    | `ambiguous_match`, before the call         |
+| The reply holds a value that only the publisher lists           | `incompatible_definition`, after the reply |
+| The reply holds a value the publisher does not list, or no text | `invalid_reply`                            |
+
+- **Each refusal covers the whole read,** so an amount is never shown without the word that qualifies it. If you ask for the
+  amount alone, nothing checks the word.
+- **Nothing links the two outputs.** Cladogen finds each by its own label, and cannot tell that the word describes another
+  amount.
+- **A read that asks for any text returns `number | string | null` for each output,** so check which you have. One that asks
+  only for numbers keeps its type. The type for a request with text is `MixedRequirement`, or `HeldMixedRequirement` if you
+  make the call.
+- **A custom proposer is asked for text too.** Such an output has `values` and no `unit`. The types of `propose` and of a
+  custom proposer name only numbers, so that existing proposers still compile. To call `propose` yourself for text, cast the
+  request to `Requirement`.
 
 ## When the host makes the call
 
@@ -135,6 +184,7 @@ document's `info.title`. The operation can use any method, and its inputs can ta
 - **A refusal never means that you should call again.** You can read one reply any number of times. If a refusal names one
   output, read the same reply without it. That includes an output that [was removed](#when-something-was-removed) while the
   call ran.
+- **[Listed text](#read-text-that-lists-its-values) works the same way.** Add an output with `type: 'string'` and `values`.
 - **You are responsible for the call.** Cladogen does not see the inputs. It cannot tell whether you sent the right ones,
   or called the operation that `operationId` names. It does refuse an operation whose meaning version changed.
 - **Only a `200` JSON reply can be read.** Do not pass the body of any other. An operation that
@@ -148,20 +198,20 @@ change. `stage` says where the read stopped, `target` names the affected operati
 output, `dispatched` says whether Cladogen attempted a request, and `action` describes the remedy. For
 [a call the host made](#when-the-host-makes-the-call), `dispatched` is always false. It does not mean that nothing was called.
 
-| `code`                    | What the host does                                                                                                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `permission_denied`       | Obtain explicit authorization for the provider                                                                      |
-| `invalid_request`         | Correct the caller's requirement                                                                                    |
-| `invalid_publication`     | Report the contract to its publisher                                                                                |
-| `removed`                 | [Do without it, or use a fallback](#when-something-was-removed). `target` names the operation or the output         |
-| `no_match`                | Supply missing evidence, such as an accepted label                                                                  |
-| `ambiguous_match`         | Supply evidence that selects one candidate                                                                          |
-| `incompatible_definition` | Require a definition with a compatible scope, unit, format and meaning version                                      |
-| `invalid_proposal`        | Discard the binding and correct whatever proposed it                                                                |
-| `stale_binding`           | Rebuild the binding, and any catalog facts, against the current contract version                                    |
-| `stale_reply`             | Read again if the value is still wanted. If the host called, read the same reply with the contract version it names |
-| `invalid_reply`           | Show no value and investigate the provider's response                                                               |
-| `provider_failed`         | Apply the host's own retry policy. `cause` holds the provider's error                                               |
+| `code`                    | What the host does                                                                                                                                                                                   |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `permission_denied`       | Obtain explicit authorization for the provider                                                                                                                                                       |
+| `invalid_request`         | Correct the caller's requirement                                                                                                                                                                     |
+| `invalid_publication`     | Report the contract to its publisher                                                                                                                                                                 |
+| `removed`                 | [Do without it, or use a fallback](#when-something-was-removed). `target` names the operation or the output                                                                                          |
+| `no_match`                | Supply missing evidence, such as an accepted label                                                                                                                                                   |
+| `ambiguous_match`         | Supply evidence that selects one candidate                                                                                                                                                           |
+| `incompatible_definition` | Require a definition with a compatible scope, unit, format, list of values and meaning version. At stage `decode` or `reply`, the reply holds a word you did not list: accept it, or read without it |
+| `invalid_proposal`        | Discard the binding and correct whatever proposed it                                                                                                                                                 |
+| `stale_binding`           | Rebuild the binding, and any catalog facts, against the current contract version                                                                                                                     |
+| `stale_reply`             | Read again if the value is still wanted. If the host called, read the same reply with the contract version it names                                                                                  |
+| `invalid_reply`           | Show no value and investigate the provider's response                                                                                                                                                |
+| `provider_failed`         | Apply the host's own retry policy. `cause` holds the provider's error                                                                                                                                |
 
 - A failure at stage `refresh` means a reply drifted and rediscovery then failed. The next read
   discovers again.

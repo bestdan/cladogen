@@ -5,6 +5,7 @@ import { validateCall } from './engine';
 import { type FailureTarget, ReadError } from './errors';
 import {
   type Capability,
+  type MixedCapability,
   operations,
   outputs,
   parameters,
@@ -13,6 +14,8 @@ import {
   requireScope,
 } from './evidence';
 
+// Its type names only requests for numbers, so that whatever was written to match it still does. It
+// takes a request for text too.
 export function propose(c: Requirement, doc: Publication, prior: Prior) {
   if (!c.allowedProviders.includes(documentInfo('propose', doc).title)) {
     throw new ReadError('permission_denied', 'propose', 'unauthorized provider');
@@ -42,7 +45,7 @@ function select<T>(items: T[], target: FailureTarget, facts?: Alias[]) {
   return items[0];
 }
 
-function proposeCall(c: Capability, doc: Publication, prior: Prior, facts?: Alias[]) {
+function proposeCall(c: MixedCapability, doc: Publication, prior: Prior, facts?: Alias[]) {
   const { title, version } = documentInfo('propose', doc);
   const operation = openOperation(
     'propose',
@@ -63,7 +66,7 @@ function proposeCall(c: Capability, doc: Publication, prior: Prior, facts?: Alia
 }
 
 function proposeOutputs(
-  c: Capability,
+  c: MixedCapability,
   operation: Operation,
   prior: Prior,
   facts?: Alias[],

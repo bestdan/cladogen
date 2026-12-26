@@ -1,4 +1,4 @@
-import type { OutputSchema, Parameter, Publication } from '../../../../src/contract';
+import type { OutputSchema, Parameter, Publication, TextSchema } from '../../../../src/contract';
 import { original } from './client/installed';
 import { ordinary, revised } from './publications';
 
@@ -13,12 +13,16 @@ export type Contract = {
   // How every output states its unit and type.
   form: 'plain' | 'prose' | 'integer' | 'optional' | 'either';
   // What the publisher says it removed: the operation, or the output of that kind.
-  notice: 'none' | 'operation' | 'Observed' | 'Forecast' | 'undeclared' | 'inches';
+  notice: 'none' | 'operation' | 'Observed' | 'Forecast' | 'undeclared' | 'inches' | 'correction';
   // Whether the operation is really gone, if the notice names it. If not, whether the main output is.
   dropped: boolean;
   // Whether the inputs become optional, or the operation gains an optional parameter that no input
   // names, or one that shares an input's label.
   inputs: 'required' | 'relaxed' | 'added' | 'rival';
+  // Whether text beside the amount says how it was corrected, and what that text lists: the one
+  // value, a second one too, only the second, or nothing. Or another text has its label, alone or
+  // beside it.
+  correction: 'none' | 'listed' | 'grown' | 'narrowed' | 'open' | 'another' | 'twin';
   release: 1 | 2;
 };
 
@@ -49,6 +53,29 @@ function output(facts: Facts, unit: string, form: Contract['form']): OutputSchem
   }
 }
 
+function corrections({ moved, ids, correction }: Contract): Record<string, TextSchema> {
+  const text = (id: string, values: object) => ({
+    type: 'string',
+    title: 'Precipitation correction',
+    'x-scope': 'Observed',
+    ...(ids !== 'none' && { 'x-identity': { id, version: '1' } }),
+    ...values,
+  } as TextSchema);
+  const lists = {
+    listed: { const: 'as_measured' },
+    grown: { enum: ['as_measured', 'wind_corrected'] },
+    narrowed: { enum: ['wind_corrected'] },
+    open: {},
+    twin: { enum: ['as_measured'] },
+  };
+  const own = correction !== 'none' && correction !== 'another'
+    && { [moved ? 'method' : 'correction']: text('correction', lists[correction]) };
+  // Its own word shows which of the two a value came from.
+  const other = (correction === 'another' || correction === 'twin')
+    && { basis: text('basis', { enum: ['as_reported'] }) };
+  return { ...other, ...own };
+}
+
 export function evolve(name: Name, contract: Contract): Publication {
   const { moved, title, ids, version, extra, form, notice, dropped, inputs } = contract;
   const doc = structuredClone(bases[name][Number(moved)]);
@@ -58,7 +85,7 @@ export function evolve(name: Name, contract: Contract): Publication {
   const { observed } = properties;
   if (observed.type !== 'object') throw Error('fixture');
   const [[field, leaf]] = Object.entries(observed.properties);
-  if (leaf.type === 'object') throw Error('fixture');
+  if (leaf.type === 'object' || leaf.type === 'string') throw Error('fixture');
 
   const facts: Facts = { title, 'x-scope': leaf['x-scope'] };
   if (ids !== 'none') {
@@ -109,6 +136,7 @@ export function evolve(name: Name, contract: Contract): Publication {
     const inches = { ...facts, 'x-identity': { id: 'inches', version: '1' } };
     observed.properties.inches = output(inches, 'in', form);
   }
+  Object.assign(observed.properties, corrections(contract));
   // Parts that Cladogen does not read, in a published shape it does not model. A read that finds its
   // output must not notice. One that finds none is refused because of the reference.
   if (extra === 'clutter') {
@@ -128,7 +156,13 @@ export function evolve(name: Name, contract: Contract): Publication {
     return doc;
   }
   if (dropped) delete observed.properties[field];
-  if (notice !== 'none') {
+  if (notice === 'correction') {
+    get['x-removed'] = [{
+      labels: ['Precipitation correction'],
+      type: 'string',
+      scope: 'Observed',
+    }];
+  } else if (notice !== 'none') {
     const scope = notice === 'undeclared' ? undefined : notice === 'Forecast' ? notice : 'Observed';
     get['x-removed'] = [{
       labels: ['Precipitation amount', 'Gauge catch'],
