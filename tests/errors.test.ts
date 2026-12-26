@@ -99,6 +99,10 @@ const preflight: [string, FailureCode, (f: Fixture) => void][] = [
   ['a path parameter missing from the route', 'invalid_publication', ({ get }) => {
     get.parameters[0].name = 'other';
   }],
+  // Sent anyway, the request would answer for no station in particular.
+  ['a route with no place for its path parameter', 'invalid_publication', ({ doc, get }) => {
+    doc.paths = { '/rain': { get } };
+  }],
   ['an undeclared route parameter', 'invalid_publication', ({ doc, get }) => {
     doc.paths = { '/{region}/{code}': { get } };
   }],
@@ -140,6 +144,17 @@ it.each(preflight)('refuses %s as %s without dispatching', (_, code, change) => 
   expect(error).toEqual(refusal(code));
   expect(error).toMatchObject({ dispatched: false });
   expect(f.source.dispatch).not.toHaveBeenCalled();
+});
+
+// A session checks this before it proposes, so only a direct call reaches it.
+it('refuses a direct proposal for a provider the caller does not permit', () => {
+  const { caller, doc } = fixture();
+  caller.allowedProviders = ['B'];
+  expect(caught(() => propose(caller, doc, new Map()))).toMatchObject({
+    code: 'permission_denied',
+    stage: 'propose',
+    dispatched: false,
+  });
 });
 
 it('attributes a conflict to the caller when only the requested label changed', () => {

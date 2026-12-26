@@ -19,7 +19,7 @@ jobs:
     # compare with, so its lesser result gets another name and cannot stand in for the full check.
     name: ${{ github.event_name == 'pull_request' && 'test-integrity' || 'planted-bugs' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

@@ -764,6 +764,16 @@ it.each(['parent', 'description'])('infers scope from the %s in caller vocabular
   expect(read()).toEqual({ amount: 13 });
 });
 
+it('takes no scope from an object further out than the one that holds the output', () => {
+  const { caller, observed, rain, read, source } = fixture();
+  delete rain['x-scope'];
+  caller.outputs[0].scope = 'Measured';
+  caller.contexts = { Measured: ['observed'] };
+  observed.properties = { model: { type: 'object', properties: { rain } } };
+  expect(read).toThrow(refusal('incompatible_definition', 'scope'));
+  expect(source.executions).toBe(0);
+});
+
 it('refuses a forecast description that contradicts the observed scope', () => {
   const { caller, get, read, source } = fixture();
   caller.contexts = { Forecast: ['Outlook'] };

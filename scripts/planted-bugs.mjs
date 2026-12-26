@@ -21,6 +21,62 @@ const permission = `if (!caller.allowedProviders.includes(name)) {
 
 export const plantedBugs = [
   {
+    rule: 'README.md',
+    bugs: [
+      ['a forecast is accepted as an observation', 'evidence.ts', [
+        'named.filter(({ item }) => context(c, operation, item) === wanted.scope)',
+        'named',
+      ]],
+      ['a path value is not encoded', 'engine.ts', ['encodeURIComponent(value)', 'value']],
+      ['input values leak into a catalog query', 'catalog.ts', [
+        'inputs: Object.fromEntries(',
+        'inputs: c.inputs, ignored: Object.fromEntries(',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/publisher-contract.md',
+    bugs: [
+      ['a wrong unit is accepted', 'evidence.ts', [
+        ' && item.units.has(wanted.unit)',
+        '',
+      ]],
+      ['a unit that only starts like the wanted one is accepted', 'evidence.ts', [
+        'item.units.has(wanted.unit)',
+        '[...item.units].some(unit => String(unit).startsWith(wanted.unit))',
+      ]],
+      ['a wrong output type is accepted', 'evidence.ts', [
+        'item.type !== undefined && ',
+        '',
+      ]],
+      ['contradictory scopes take the first', 'evidence.ts', [' && !others.length', '']],
+      ['an object further out names the scope', 'document.ts', [
+        'walk(node, [...path, field], name,',
+        'walk(node, [...path, field], holder ?? name,',
+      ]],
+      ['a duplicate operation ID is accepted', 'engine.ts', [
+        "operationElements('validate', doc).filter(o => o.operationId === b.operationId).length !== 1",
+        'false',
+      ]],
+      ['facts from another provider are accepted', 'engine.ts', [
+        ' || facts.some(f => f.provider !== title)',
+        '',
+      ]],
+      ['a catalog uses facts from another provider', 'catalog.ts', [
+        'f.provider !== title || ',
+        '',
+      ]],
+      ['a catalog uses facts from another contract version', 'catalog.ts', [
+        ' || f.contractVersion !== version',
+        '',
+      ]],
+      ['a fact with another meaning version is trusted', 'evidence.ts', [
+        ' && f.version === identity.version',
+        '',
+      ]],
+    ],
+  },
+  {
     rule: 'dev_docs/verification.md',
     bugs: [
       ['a refresh restamps entries without revalidating them', 'session.ts', [
@@ -71,6 +127,64 @@ export const plantedBugs = [
            throw new ReadError('invalid_request', 'request', 'missing selection');
          }
          ${permission}`,
+      ]],
+      ['proposal skips the provider permission', 'propose.ts', [
+        "!c.allowedProviders.includes(documentInfo('propose', doc).title)",
+        'false',
+      ]],
+      ['validation skips the provider permission', 'engine.ts', [
+        'if (!c.allowedProviders.includes(title))',
+        'if (false)',
+      ]],
+      ['a repeated output name is accepted', 'engine.ts', [
+        ' || new Set(c.outputs.map(w => w.name)).size !== c.outputs.length',
+        '',
+      ]],
+      ['two inputs may fill one parameter', 'engine.ts', ['if (used.has(p))', 'if (false)']],
+      ['one measurement may answer two outputs', 'engine.ts', [
+        'if (choice.key && measured.has(place))',
+        'if (false)',
+      ]],
+      ['a publication for another provider is accepted', 'session.ts', [
+        'documentInfo(stage, doc).title !== name',
+        '!documentInfo(stage, doc).title',
+      ]],
+      ['a publication without a contract version is accepted', 'document.ts', [
+        ' || !text(info?.version)',
+        '',
+      ]],
+      ['conflicting meaning versions in one read are accepted', 'engine.ts', [
+        'if (previous.version !== identity.version)',
+        'if (false)',
+      ]],
+      ['one query name for two inputs is accepted', 'engine.ts', [
+        'if (query.has(p.name))',
+        'if (false)',
+      ]],
+      ['a parameter with no place in the route is dropped', 'engine.ts', [
+        "if (p.in !== 'path' || !path.includes('{' + p.name + '}'))",
+        'if (false)',
+      ]],
+      ['an undeclared route parameter is sent', 'engine.ts', [
+        'if (/[{}]/.test(path))',
+        'if (false)',
+      ]],
+      ['a wrong input type or format is accepted', 'evidence.ts', [
+        'p.type === input.type && p.format === input.format',
+        'true',
+      ]],
+      ['a binding for another provider is accepted', 'engine.ts', ['b.provider !== title || ', '']],
+      ['a binding for another contract version is accepted', 'engine.ts', [
+        'b.contractVersion !== version || ',
+        '',
+      ]],
+      ['facts from another contract version are accepted', 'engine.ts', [
+        ' || facts.some(f => f.contractVersion !== version)',
+        '',
+      ]],
+      ['a reply value that is not a number is returned', 'engine.ts', [
+        '!fits && !(value === null && nullable)',
+        'value === null && !nullable',
       ]],
     ],
   },

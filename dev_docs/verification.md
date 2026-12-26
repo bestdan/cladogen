@@ -154,7 +154,8 @@ the actions in both, and seed the mistakes that operation makes possible.
 
 CI runs `test-integrity` on every pull request. It looks for signs that a change leaves the tests
 protecting less than they did, so that the owner need not read a test change that passes. Run it locally with
-`just test-integrity`. It takes about a minute on 12 cores, and one to two in CI.
+`just test-integrity`. It takes seven to nine minutes on 12 cores. CI usually takes 10 to 12, and stops the job at the
+`timeout-minutes` in [`check.yml`](../.github/workflows/check.yml).
 
 | It fails when                                                                | What to do                                                 |
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -170,9 +171,10 @@ ran is not compared, because the owner reviews that pull request.
 Each planted bug in [`scripts/planted-bugs.mjs`](../scripts/planted-bugs.mjs) is a plausible mistake,
 listed under the document whose rule it breaks.
 
-- **Add one with each new decision record** that a test can confirm. Plant the mistake a later change
-  would most likely make, not one that breaks every test. Run the check before writing the test: a bug
-  that nothing notices is a missing test.
+- **Add one with each new decision record** that a test can confirm. Do the same for a rule in another document if
+  breaking it could return a wrong value, use a provider without permission or expose an input value. Plant the mistake a
+  later change would most likely make, not one that breaks every test. Run the check before writing the
+  test: a bug that nothing notices is a missing test.
 - **Repair one when a change to `src` stops it applying.** The check says which source text it no longer
   finds. Plant the same mistake in the new code. Remove it only if the rule it breaks is gone.
 - **Do not pass the check by editing the list.** It is reserved for the owner, like the check itself.
