@@ -24,6 +24,8 @@ import { plantedBugs } from './planted-bugs.mjs';
 
 const minChangedCoverage = 90;
 const timeout = 5 * 60_000;
+// Most of the suite's time goes on this file, so it checks a planted bug only if every other file passes.
+const slowTest = 'tests/reuse.test.ts';
 
 const { values: { base } } = parseArgs({ options: { base: { type: 'string' } } });
 const root = resolve('.');
@@ -66,7 +68,9 @@ async function runTests(dir, name, ...flags) {
   } catch {
     throw Error(`${name}: the tests gave no result\n${log}`);
   }
-  const tests = suites.flatMap(suite => suite.assertionResults);
+  const tests = suites.flatMap(suite =>
+    suite.assertionResults.map(test => ({ ...test, file: relative(dir, suite.name) }))
+  );
   // A file that cannot load, or whose afterAll throws, fails with no failing test to show for it.
   const broken = suites.find(s =>
     s.status === 'failed' && !s.assertionResults.some(t => t.status === 'failed')
@@ -214,7 +218,14 @@ function plant(file, edits) {
   return outputText;
 }
 
-async function checkPlantedBugs(expected) {
+async function checkPlantedBugs(suite) {
+  const slow = `dist/${slowTest.replace(/ts$/, 'js')}`;
+  const testFiles = [...new Set(suite.map(t => t.file))];
+  if (!testFiles.includes(slow)) throw Error(`no test ran from ${slowTest}, named in slowTest`);
+  const steps = [
+    { step: 'fast', files: testFiles.filter(f => f !== slow), note: '' },
+    { step: 'slow', files: [slow], note: ` (only ${slowTest})` },
+  ];
   const bugs = plantedBugs.flatMap(({ rule, bugs: list }) =>
     list.map(([bug, file, ...edits]) => ({ rule, bug, file, edits }))
   );
@@ -242,15 +253,27 @@ async function checkPlantedBugs(expected) {
         plant(source, edits ?? []),
       );
     }
-    const tests = await runTests(copy, name);
+    let noticed = 0;
+    let by = '';
+    for (const { step, files: paths, note } of steps) {
+      // Each step needs its own result file, or one that dies would be judged by the step before it.
+      const tests = await runTests(copy, `${name}-${step}`, '--runTestsByPath', ...paths);
+      const expected = suite.filter(t => paths.includes(t.file)).length;
+      if (tests.length !== expected) {
+        throw Error(`the ${step} step ran ${tests.length} of ${expected} tests`);
+      }
+      noticed = tests.filter(t => t.status === 'failed').length;
+      if (noticed) {
+        by = note;
+        break;
+      }
+    }
     rmSync(copy, { recursive: true });
-    if (tests.length !== expected) throw Error(`ran ${tests.length} of ${expected} tests`);
-    const noticed = tests.filter(t => t.status === 'failed').length;
     if (!rule && noticed) throw Error(`${noticed} tests fail in a copy with no bug`);
     if (rule && !noticed) unnoticed.push(`${bug} (${rule})`);
-    if (rule) console.log(`${String(noticed).padStart(4)} | ${bug}`);
+    if (rule) console.log(`${String(noticed).padStart(4)} | ${bug}${by}`);
   }
-  console.log('Tests that notice each planted bug:');
+  console.log(`Tests that notice each planted bug. ${slowTest} runs only if no other test does:`);
   await Promise.all(Array.from({ length: availableParallelism() }, async () => {
     for (let entry = queue.shift(); entry; entry = queue.shift()) {
       try {
@@ -270,7 +293,7 @@ try {
   checkResults(head.tests);
   if (base !== undefined) await compare(head);
   // A failing suite would seem to notice every bug.
-  if (head.tests.every(t => t.status !== 'failed')) await checkPlantedBugs(head.tests.length);
+  if (head.tests.every(t => t.status !== 'failed')) await checkPlantedBugs(head.tests);
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }
