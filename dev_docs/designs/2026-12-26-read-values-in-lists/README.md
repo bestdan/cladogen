@@ -108,13 +108,14 @@ The contract would advise a publisher to:
 ### Memory and time
 
 [The examples](references/weather.mjs) also time a reply of six lists with four columns each. These are the median and the
-longest of 40 runs, in ms, on a busy desktop computer. A phone was not tested.
+longest of 40 runs, in ms, on a busy desktop computer. Other work on it changed the times by a factor of two or more between
+runs. A phone was not tested.
 
 | Rows in each list, and size of the reply | `JSON.parse` | `checkOutputs` | `readReply`, all six | A new `read`, all six |
 | ---------------------------------------- | ------------ | -------------- | -------------------- | --------------------- |
-| 361, 149 KB                              | 0.6 to 1.2   | 4.8 to 7.0     | 5.3 to 8.8           | 8.2 to 9.3            |
-| 721, 302 KB                              | 1.2 to 1.7   | 3.9 to 6.5     | 5.9 to 7.9           | 9.0 to 9.6            |
-| 7,201, 3.1 MB                            | 13 to 17     | 4.1 to 6.7     | 28 to 63             | 31 to 56              |
+| 361, 149 KB                              | 1.2 to 4.7   | 12 to 33       | 11 to 21             | 16 to 21              |
+| 721, 302 KB                              | 1.2 to 1.5   | 4.4 to 7.0     | 12 to 16             | 19 to 25              |
+| 7,201, 3.1 MB                            | 25 to 35     | 10 to 18       | 56 to 74             | 36 to 90              |
 
 Most of the time for the smaller replies goes on checking the contract, which does not depend on the number of rows. The
 result is a copy. For 3.1 MB of JSON it took 2 to 4 MB of memory, and for 302 KB it was too small to measure well. There is
@@ -219,8 +220,12 @@ station's. One that holds a single `parent` station still ties.
 - **Rejected: keep the tie, as now.** It would refuse the regional hub, above. But an app could not read a station's rainfall
   once the publisher adds a list of nearby stations, although the request says which one it wants.
 
-The title of a list of rows no longer counts as a match either. It names a group, like
-[the title of an object](../../publisher-contract.md#everything-else-in-the-document).
+This also covers the title of a list itself, and a list that may be null, however the schema says so:
+
+- **The title of a list of rows** matches nothing. It names a group, like
+  [the title of an object](../../publisher-contract.md#everything-else-in-the-document).
+- **The title of any other list,** such as one of plain numbers, names what is in it. It can tie with a column, but not with a
+  single value.
 
 ### Build lists next, before `$ref`
 
@@ -253,11 +258,11 @@ The prototype is [a patch](references/prototype.patch) to `src` at `2d45562`. It
 | [Public documents](references/check-public.mjs), with a label and unit added to each field: every list of rows | 757 lists, with 16,839 values           | 0     |
 | The same documents: every single value, against `main`                                                         | 2,576 reads                             | 0     |
 | The same documents: which fields can be read, against [the separate count](references/count-lists.mjs)         | 3,312 fields and lists                  | 0     |
-| [Random contracts and replies](references/check-random.mjs), against a second statement of the rules           | 195,696 reads, of which 16,373 returned | 0     |
+| [Random contracts and replies](references/check-random.mjs), against a second statement of the rules           | 441,072 reads, of which 34,510 returned | 0     |
 
 - **Single values:** 2,060 of the 2,576 are the same as on `main`, and 333 are refused by both. The other 183 are ties on `main`
   with a list, if each field is labelled with its own name.
-- **The random check notices mistakes.** It failed for each of nine planted bugs, such as a value from the next row, a repeated
+- **The random check notices mistakes.** It failed for each of ten planted bugs, such as a value from the next row, a repeated
   key, and columns from two lists.
 - **616 of the 620 existing tests pass unchanged.** The other four expect a list to tie with one value.
 - **Left out:** 153 of Stripe's replies, which are too large to write out.

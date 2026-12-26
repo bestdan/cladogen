@@ -47,16 +47,27 @@ function object(depth) {
 function schema(depth) {
   if (depth <= 0 || chance(0.5)) return field();
   if (chance(0.3)) return object(depth);
-  const list = { type: 'array', items: object(depth) };
-  if (chance(0.1)) list.title = pick(...labels);
-  if (chance(0.1)) return { ...list, items: field() };
+  const list = { type: 'array', items: chance(0.1) ? field() : object(depth) };
+  if (chance(0.15)) list.title = pick(...labels);
   if (chance(0.05)) return { ...list, prefixItems: [field()] };
-  if (chance(0.05)) return { anyOf: [list, { type: 'null' }] };
+  if (chance(0.1)) return { ...list, type: ['array', 'null'] };
+  if (chance(0.05)) {
+    const { title, ...untitled } = list;
+    const either = pick(
+      { title, anyOf: [untitled, { type: 'null' }] },
+      { anyOf: [list, { type: 'null' }] },
+    );
+    // A schema has no `title` rather than an undefined one.
+    return JSON.parse(JSON.stringify(either));
+  }
   return list;
 }
 
 // Every labelled place, by the proposed rules: how many lists it is in, which list, and whether it can be read.
 const isObject = node => node.type === 'object' && node.properties !== undefined;
+// A list may also be null, in two spellings. It then counts as a list, but can't be read.
+const isList = node => [node.type].flat().includes('array');
+const listOf = node => [node, ...node.anyOf ?? []].find(isList);
 function places(root) {
   const found = [];
   function visit(node, at) {
@@ -64,14 +75,15 @@ function places(root) {
     const name = path.at(-1) ?? holder;
     const plain = node.type === 'integer' && !node.anyOf
       || node.type === undefined && node.anyOf?.some(({ type }) => type === 'number');
-    const ofRows = node.type === 'array' && isObject(node.items);
+    const inner = listOf(node);
+    const ofRows = inner !== undefined && isObject(inner.items);
     found.push({
       ...at,
       label: isObject(node) || ofRows ? undefined : node.title,
       unit: node['x-unit'],
       scope: node['x-scope'],
       id: node['x-identity']?.id,
-      lists: node.type === 'array' ? lists + 1 : lists,
+      lists: inner ? lists + 1 : lists,
       readable: readable && plain && path.length > 0,
       nullable: node.anyOf !== undefined,
     });
@@ -87,7 +99,8 @@ function places(root) {
     if (node.additionalProperties) visit(node.additionalProperties, blind);
     for (const key of ['prefixItems', 'items']) {
       for (const child of [node[key] ?? []].flat()) {
-        const first = ofRows && lists === 0 && !node.prefixItems && key === 'items';
+        const first = node.type === 'array' && ofRows && lists === 0 && !node.prefixItems
+          && key === 'items';
         visit(child, {
           path: [],
           holder: name,
@@ -98,7 +111,7 @@ function places(root) {
       }
     }
     for (const child of node.anyOf ?? []) {
-      if (child.type === 'array') visit(child, { ...blind, holder });
+      if (isList(child)) visit(child, { ...blind, holder });
     }
   }
   visit(root, { path: [], lists: 0, readable: true });

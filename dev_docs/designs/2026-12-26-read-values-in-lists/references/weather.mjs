@@ -188,6 +188,40 @@ show(
   read(prototype, station, hudson, { name: 'v', key: null, columns: [one('rain', 'Rainfall')] }),
 );
 
+const titled = [
+  ['a list of numbers', { type: 'array', items: { type: 'number' }, title: 'Rainfall' }],
+  ['a list that may be null', { ...list({}), type: ['array', 'null'], title: 'Rainfall' }],
+  ['the same, written as anyOf', { anyOf: [list({}), { type: 'null' }], title: 'Rainfall' }],
+];
+for (const [name, node] of titled) {
+  const titledBeside = object({ rainfall: amount('Rainfall'), values: node });
+  const read1 = library =>
+    read(library, titledBeside, { rainfall: 13, values: [] }, one('v', 'Rainfall'));
+  show(`one value, beside ${name}`, read1(main), read1(prototype));
+}
+
+console.log('\nWhich refusal, and for which column');
+const snow = { month: month(), snow: amount('Snowfall') };
+const [only, extra] = [
+  list({ rain: amount('Rainfall') }),
+  list({ rain: amount('Rainfall'), ...snow }),
+];
+const rainAndSnow = {
+  name: 'v',
+  key: null,
+  columns: [one('rain', 'Rainfall'), one('snow', 'Snowfall')],
+};
+for (const schema of [object({ only, extra }), object({ extra, only })]) {
+  show('one column in two lists', read(prototype, schema, {}, rainAndSnow));
+}
+const unscoped = {
+  name: 'v',
+  key: null,
+  columns: [one('rain', 'Rainfall (median)', 'mm', undefined)],
+};
+delete unscoped.columns[0].scope;
+show('a column with no scope', ask(rows, contract, unscoped));
+
 console.log('\nIDs and notices, in one session');
 const id = { 'x-identity': { id: 'rain', version: '1' } };
 const labelled = (title, more) =>
