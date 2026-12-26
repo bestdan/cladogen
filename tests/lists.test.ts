@@ -39,11 +39,12 @@ function fixture() {
     doc.info.version = 'v2';
     expect(read).toThrow(refusal('stale_reply'));
   };
-  // Puts another field on each side of the wanted one, because a proposal takes the first match.
+  // Puts another field on each side of the wanted one, because a proposal takes the first match. A
+  // session would keep the field it found on the first side, so each read has its own.
   const beside = (other: Loose) =>
-    [{ other, [field]: rain }, { [field]: rain, other }].map(properties => {
+    [{ other, [field]: rain }, { [field]: rain, other }].map(properties => () => {
       observed.properties = properties;
-      return read;
+      return session().read('A', source, caller);
     });
   return { doc, get, observed, rain, caller, execute, read, revise, beside };
 }
