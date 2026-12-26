@@ -357,13 +357,17 @@ export function outputs(
     if (named.some(({ item }) => isReference(item))) throw unresolved(stage, target);
     throw new ReadError('incompatible_definition', stage, 'incompatible scope', { target });
   }
+  // A value in a list is never the single value asked for, so the two do not compete. This comes after
+  // the IDs of the whole reply are compared.
+  const single = scoped.filter(({ item }) => !item.inList);
+  const rivals = single.length ? single : scoped;
   const reason = 'incompatible representation';
   const values = acceptedValues(wanted);
   if (!values) {
     return readable(
       stage,
       target,
-      scoped,
+      rivals,
       removed,
       reason,
       ({ item }) => item.type !== undefined && wanted.unit !== null && item.units.has(wanted.unit),
@@ -374,7 +378,7 @@ export function outputs(
   if (removed && live.length) return live;
   // All text competes, whatever it lists. A list changes more often than a unit, so choosing by it
   // could switch to another field without warning.
-  const found = readable(stage, target, scoped, removed, reason, ({ item }) => item.textual);
+  const found = readable(stage, target, rivals, removed, reason, ({ item }) => item.textual);
   const [{ item: { values: listed } }, ...others] = found;
   if (!others.length && !listed?.some(value => values.includes(value))) {
     throw new ReadError(

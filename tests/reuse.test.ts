@@ -107,6 +107,13 @@ const contract = fc.record({
     'another',
     ...Array<Contract['correction']>(6).fill('twin'),
   ),
+  list: pick<Contract['list'][]>(
+    ...Array<Contract['list']>(5).fill('none'),
+    'amounts',
+    'optional',
+    'rows',
+    'shared',
+  ),
   release: pick<Contract['release'][]>(1, 2),
 }).map(({ removal, ...c }): Contract => ({ ...c, ...removal }));
 const healthy = contract.map((c): Contract => ({
@@ -119,6 +126,7 @@ const healthy = contract.map((c): Contract => ({
   dropped: false,
   inputs: c.inputs === 'rival' ? 'required' : c.inputs,
   correction: c.correction === 'another' ? 'another' : 'grown',
+  list: c.list === 'shared' ? 'none' : c.list,
 }));
 // Few contracts per provider, so that sequences return to them, and a good one to start from.
 const contracts = fc.tuple(healthy, contract, contract);
@@ -242,6 +250,8 @@ type Node = {
   enum?: string[];
   const?: string;
   properties?: Record<string, Node | null>;
+  items?: Node;
+  anyOf?: Node[];
 } | null;
 type Path = [string, ...string[]];
 let serial = 0;
@@ -253,6 +263,8 @@ function reply(doc: Publication, trouble: Trouble | HeldTrouble) {
         Object.entries(node.properties).map(([key, child]) => [key, fill(child, [...path, key])]),
       );
     }
+    const list = [node, ...node?.anyOf ?? []].find(part => part?.items);
+    if (list) return [fill(list.items!, [...path, '0'])];
     const [text] = trouble === 'corrected'
       ? ['wind_corrected']
       : [node?.const ?? node?.enum].flat();
@@ -299,11 +311,13 @@ const published: Record<Contract['ids'], [string | undefined, string]> = {
 };
 type Measure = { id?: string; path: string[]; title?: string };
 function truth(provider: Name, live: Contract, station: string) {
-  const { moved, ids, extra, dropped, correction } = live;
+  const { moved, ids, extra, dropped, correction, list } = live;
   const { request, path } =
     { A: [originalKey, revisedKey], B: [ordinaryKey, movedB] }[provider][Number(moved)];
   const [own, sibling] = published[ids];
-  const observed: Measure[] = dropped ? [] : [{ id: own, path }];
+  // An ID that a list also has is on two things, so it settles nothing.
+  const shared = list === 'shared' && own !== undefined;
+  const observed: Measure[] = dropped || shared ? [] : [{ id: own, path }];
   if (extra === 'twin') observed.push({ id: sibling, path: ['observed', 'twin'] });
   const text = (id: string, field: string): Measure => ({
     id: ids === 'none' ? undefined : id,
@@ -377,6 +391,9 @@ const states = [
   'read an output that declares no scope',
   'read listed text',
   'read text after its list changed',
+  'read one amount beside a list with its label',
+  'read text beside a list with its label',
+  'refused an amount whose ID is also in a list',
   'one known ID settled a tie between texts',
   'refused a listed value that the caller does not accept',
   'refused a held value that the caller does not accept',
@@ -647,6 +664,12 @@ function run(
         const faulty = ['narrowed', 'open', 'twin'].includes(live.correction);
         if (faulty) reach('refused text for its list or its label');
       }
+      const unlisted = evolve(step.name, { ...live, list: 'none' });
+      if (current && 'code' in fresh && 'value' in propound(asked, unlisted, history)) {
+        // Only an ID that the list repeats can make a list refuse a read.
+        expect([live.list, fresh.code]).toEqual(['shared', 'invalid_publication']);
+        reach('refused an amount whose ID is also in a list');
+      }
       if (code === 'removed') {
         expect(noticed(asked, contractOf(basis))).toBe(true);
         if (reads.some(r => r.shape === shape)) {
@@ -758,8 +781,12 @@ function run(
       reach('reused a binding after a parameter became optional, required or was added');
     }
     if (asked.outputs.some(o => o.scope === null)) reach('read an output that declares no scope');
+    if (live.list !== 'none' && asked.outputs.some(o => o.name === 'Observed')) {
+      reach('read one amount beside a list with its label');
+    }
     if (asked.outputs.some(o => o.name === 'correction')) {
       reach('read listed text');
+      if (live.list === 'rows') reach('read text beside a list with its label');
       if (live.correction === 'twin') reach('one known ID settled a tie between texts');
       if (reads.some(r => r.shape === shape && r.correction !== live.correction)) {
         reach('read text after its list changed');
@@ -782,6 +809,7 @@ const plain: Contract = {
   dropped: false,
   inputs: 'required',
   correction: 'none',
+  list: 'none',
   release: 1,
 };
 const reading = (shape: number, station = 'S17'): Step => (

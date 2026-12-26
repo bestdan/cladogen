@@ -381,8 +381,49 @@ export const plantedBugs = [
         'identity: container ? undefined : identity(schema),',
       ]],
       ['the title of an object that lists its fields is a label', 'document.ts', [
-        'container ? undefined : text(schema.title)',
-        'text(schema.title)',
+        'group ? undefined',
+        '(group && !container) ? undefined',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-26-do-not-let-a-list-block-a-single-value.md',
+    bugs: [
+      ['a list ties with a single value', 'evidence.ts', [
+        'single.length ? single : scoped',
+        'scoped',
+      ]],
+      ['a list that may be null ties with a single value', 'document.ts', [
+        "allows(schema, 'list') && !allows(schema, 'other')",
+        "allows(schema, 'list') && !allows(schema, 'other') && !allows(schema, 'null')",
+      ]],
+      ['a value that may be a list is dropped from a tie', 'document.ts', [
+        "allows(schema, 'list') && !allows(schema, 'other')",
+        "allows(schema, 'list')",
+      ]],
+      ['a list beside a reference is dropped from a tie', 'document.ts', [
+        'if (!schema || isReference(schema)) return value !== false;',
+        'if (!schema) return value !== false;',
+      ]],
+      ['a map is taken for a list', 'document.ts', [
+        '...mapContents.flatMap(each).flatMap(node => walk(node, path, name, beyond, inList)),',
+        '...mapContents.flatMap(each).flatMap(node => walk(node, path, name, beyond, true)),',
+      ]],
+      ['the items of a list that gives no type tie with a single value', 'document.ts', [
+        'walk(node, path, name, beyond, true)',
+        'walk(node, path, name, beyond, inList)',
+      ]],
+      ['the title of a list of rows is a label', 'document.ts', [
+        'group ? undefined',
+        'container ? undefined',
+      ]],
+      ['an ID in a list is not compared', 'document.ts', [
+        'identity: identity(schema),',
+        'identity: within ? undefined : identity(schema),',
+      ]],
+      ['a notice is not compared with text in a list', 'evidence.ts', [
+        'item.textual && !isReference(item)',
+        'item.textual && !item.inList && !isReference(item)',
       ]],
     ],
   },

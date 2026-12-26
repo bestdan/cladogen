@@ -154,14 +154,17 @@ const refused: [string, FailureCode, (f: Fixture) => void][] = [
     f.observed.properties.depth = { type: 'number', title: 'Depth', allOf };
   }],
   // The caller's own wording gives these their scope, through the name of what holds them.
-  ['the wanted label on the items of a list', 'ambiguous_match', f => {
+  ['the wanted ID on the items of a list', 'invalid_publication', f => {
     f.caller.contexts = { Observed: ['hours'] };
-    f.observed.properties.hours = { type: 'array', items: { type: 'number', title: f.rain.title } };
+    const items = { type: 'number', 'x-identity': f.rain['x-identity'] };
+    f.observed.properties.hours = { type: 'array', items };
   }],
-  ['the wanted label inside the items of a list', 'ambiguous_match', f => {
+  ['the wanted label only inside the items of a list', 'incompatible_definition', f => {
     f.caller.contexts = { Observed: ['hours'] };
     const properties = { depth: { type: 'number', title: f.rain.title } };
-    f.observed.properties.hours = { type: 'array', items: { type: 'object', properties } };
+    f.observed.properties = {
+      hours: { type: 'array', items: { type: 'object', properties } },
+    };
   }],
 
   // The fault is in what the caller asked for.

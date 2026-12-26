@@ -9,6 +9,9 @@ convention: ../publisher-contract.md
 > [!NOTE]
 > 2026-12-25: A parameter that the read does not fill now refuses it only if the parameter is required, or if an input may
 > name it. See [leaving out optional parameters](2026-12-25-leave-out-optional-parameters.md). The rest is unchanged.
+>
+> 2026-12-26: A list, or anything in one, no longer ties with a single value that has its label. Its IDs are still compared. See
+> [lists and single values](2026-12-26-do-not-let-a-list-block-a-single-value.md).
 
 ## Context
 

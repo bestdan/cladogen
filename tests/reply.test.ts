@@ -155,8 +155,9 @@ const refused: [string, FailureCode, boolean, (f: Fixture) => void][] = [
   ['two fields with the label', 'ambiguous_match', false, ({ observed, rain }) => {
     observed.properties.twin = { ...rain, 'x-identity': undefined };
   }],
-  ['a list with the label', 'ambiguous_match', false, ({ observed, rain }) => {
-    observed.properties.hours = { type: 'array', title: rain.title, 'x-scope': 'Observed' };
+  ['the label only on a list', 'incompatible_definition', false, ({ observed, rain }) => {
+    const hours = { type: 'array', title: rain.title, 'x-scope': 'Observed' };
+    observed.properties = { hours };
   }],
   ['one ID on two fields', 'invalid_publication', false, ({ observed, rain }) => {
     observed.properties.twin = { ...rain, title: 'Another' };

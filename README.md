@@ -95,7 +95,8 @@ const { amount } = client.read('A', source, requirement);
 The synchronous API accepts typed plain JSON in a narrow OpenAPI subset. It supports string
 path and query parameters, JSON object paths, finite numbers, integers or a declared null, and
 [text that lists its values](#read-text-that-lists-its-values). The rest of a document can stay in place: Cladogen
-[skips it](dev_docs/publisher-contract.md#everything-else-in-the-document).
+[skips it](dev_docs/publisher-contract.md#everything-else-in-the-document). A value in a list can't be read, but a list
+[doesn't block](dev_docs/publisher-contract.md#a-list-with-the-label-of-a-single-value) a single value that has its label.
 Callers supply trusted contracts and adapters. Cladogen does not authenticate publishers or resolve
 references, so a `$ref` in what it reads refuses the read.
 See the [migration inventory](dev_docs/migration.md) for evidence and limits.

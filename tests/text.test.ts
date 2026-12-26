@@ -225,10 +225,17 @@ it('tells text from a number, a boolean or an amount in another scope with its l
   expect(f.check).toThrow(refusal('incompatible_definition', 'representation: correction'));
 });
 
-it('refuses listed text beside a list with its label', () => {
+it('reads listed text beside a list with its label, but not from the list', () => {
+  const days = { ...text, type: 'array', items: { ...text, ...both } };
   const f = fixture();
-  f.observed.properties.days = { ...text, type: 'array', items: { type: 'string', ...both } };
-  refusesBefore(f, 'ambiguous_match');
+  f.observed.properties = { days, ...f.observed.properties };
+  returns(f, { amount: 13, correction: 'as_measured' });
+  const alone = fixture(null);
+  alone.observed.properties.days = days;
+  refusesBefore(alone, 'incompatible_definition', 'representation: correction');
+  // A notice says that the text is gone, and the list still has it.
+  alone.get['x-removed'] = [notice];
+  refusesBefore(alone, 'invalid_publication', 'removal notice for a live output: correction');
 });
 
 it('refuses text whose list has none of the caller’s values', () => {

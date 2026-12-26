@@ -24,7 +24,8 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 - **Labels:** an operation's `summary`, an input's `description` and an output's `title`. Each is compared as a
   whole, ignoring case and spacing. On a first read the accepted wording must match only one operation in the document,
   one input of that type and format in the operation, and one output in that scope and unit. For text, it must match only
-  one text output in that scope, whatever each one lists. Otherwise the read is refused as ambiguous.
+  one text output in that scope, whatever each one lists. Otherwise the read is refused as ambiguous. What is in a list
+  [doesn't count](#a-list-with-the-label-of-a-single-value).
 - **Scope:** `x-scope`, compared exactly, or wording that the caller lists in `contexts`. That wording must be the
   whole operation description or the name of the object that directly holds the output. If they disagree, or `x-scope`
   is not text, the output matches no request.
@@ -116,7 +117,8 @@ operation's own parameters and the schema of its JSON reply.
 | Part                                                                                                                                 | What Cladogen does                                                                                        |
 | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
 | An operation on a path that lists parameters, or under another method, including `query` and `additionalOperations` from OpenAPI 3.2 | Never selects it. Refuses the read if it shares the wanted label, ID or `operationId`                     |
-| A list, a map, any other `anyOf`, any other field that is not a plain value, or a schema nested inside a plain value                 | Never selects it. Refuses the read if it, or a schema inside it, shares the label or ID in the same scope |
+| A list, and anything in one                                                                                                          | Never selects it. Refuses the read if it shares the ID in the same scope, but not if it shares the label  |
+| A map, any other `anyOf`, any other field that is not a plain value, or a schema nested inside a plain value                         | Never selects it. Refuses the read if it, or a schema inside it, shares the label or ID in the same scope |
 | A number whose units disagree, or that has both a `type` and an `anyOf`                                                              | Never selects it. Refuses the read if it shares the label or ID in the same scope, whatever the units     |
 | Text with no usable list                                                                                                             | Never selects it. Refuses a read of text if it shares the label or ID in the same scope                   |
 | An object that lists its fields                                                                                                      | Never selects it. Refuses the read if it shares the ID in the same scope. Its own `title` labels no value |
@@ -128,6 +130,19 @@ operation's own parameters and the schema of its JSON reply.
 
 If nothing matches and one of the parts compared was a `$ref`, the refusal is `invalid_publication`, because the wanted
 part may be behind it. A publisher or host that resolves references first avoids both limits.
+
+### A list with the label of a single value
+
+A station has `rainfall: 13`, and `nearby: [{ "rainfall": 99 }]` has the same label. An app that asks for "Rainfall" gets 13. A
+value that is only in a list can't be read, and is refused as `incompatible_definition`.
+
+- **State `type: array`.** A list may also be null, as `["array", "null"]` or as an `anyOf` of a list and `{"type": "null"}`. If the
+  field could hold anything else, or a `$ref` hides what it is, it still ties.
+- **Never move the value into a list and leave another one in its place.** Suppose the reply starts to describe a regional hub, and
+  puts the station under `nearby`. The app gets the hub's rainfall. **Cladogen cannot detect this.** Give the hub's rainfall a new
+  label.
+- **IDs and [removal notices](#removing-something-on-purpose) still cover lists.** If a definition with an ID lists itself, its ID
+  is repeated, and the read is refused.
 
 ## Required if the publisher supplies IDs
 
@@ -236,8 +251,8 @@ the two lists stands on its own.
   [refused](decisions/2026-12-25-refuse-a-notice-for-something-live.md) as `invalid_publication`.
 - **Never reuse a label that a notice lists,** even an early one, for another meaning. Nor an `operationId`.
 - **Tell apart what shares a label.** A notice for one of two operations with the same label blocks the other. So does one for an
-  output that declares no scope, if another such output has its label and unit, or if both are text. Give the one that remains
-  its own label.
+  output that declares no scope, if another such output has its label and unit, or if both are text. And so does one for a value in
+  a list, if a single value has its label. Give the one that remains its own label.
 - **Keep the operation's description if it supplies a scope.** If it changes, a caller that knows only the old wording no longer
   matches the notice.
 - **Check it in CI.** Compare the new contract with the last one. An operation, or an output's label, scope and unit or type, that is no
