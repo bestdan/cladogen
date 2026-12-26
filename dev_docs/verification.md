@@ -154,7 +154,7 @@ the actions in both, and seed the mistakes that operation makes possible.
 
 CI runs `test-integrity` on every pull request. It looks for signs that a change leaves the tests
 protecting less than they did, so that the owner need not read a test change that passes. Run it locally with
-`just test-integrity`. It takes three to four minutes on 12 cores. CI usually takes 10 to 12, and stops the job at the
+`just test-integrity`. It takes five to six minutes on 12 cores. CI usually takes four to nine, and stops the job at the
 `timeout-minutes` in [`check.yml`](../.github/workflows/check.yml).
 
 | It fails when                                                                | What to do                                                 |
