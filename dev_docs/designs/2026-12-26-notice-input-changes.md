@@ -30,19 +30,20 @@ but `checkOutputs` doesn't warn it first.
 ### How often it happens
 
 A [script](../research/experiments/input-changes/count.mjs) compares the documents of GitHub, Stripe and Twilio from December 2024
-with their current ones. 848 GET operations are in both.
+with the newer ones [pinned here](../research/experiments/public-apis/documents.json). 848 GET operations are in both. The counts follow
+references unless they say otherwise.
 
-| Change to an optional input  | Inputs | What it did                                                                                      |
-| ---------------------------- | ------ | ------------------------------------------------------------------------------------------------ |
-| Added                        | 86     | Reading each description, none says that a request without it now returns something else         |
-| `default` changed            | 1      | A page of GitHub's events holds 15 instead of 30                                                 |
-| Only the description changed | 64     | One changed the result: Twilio's list of conferences now holds only those in progress by default |
+| Change to an optional input  | Inputs | What it did                                                                                                          |
+| ---------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------- |
+| Added                        | 86     | Reading each description, none says that a request without it now returns something else                             |
+| `default` changed            | 1      | GitHub now says that a page of events holds 15, not 30                                                               |
+| Only the description changed | 64     | One describes a changed result: Twilio now says that its list of conferences holds only those in progress by default |
 
 - **New inputs are common and look harmless.** Refusing them would have stopped reads for nothing.
 - **The change that mattered most was only in prose.** The new description of Twilio's `Status` says "Starting from September
   30th, 2026, the default is `in-progress`". It has no `default`, and `info.version` is `1.0.0` in both documents.
 - **Most defaults aren't stated where a program can read them.** GitHub gives a `default` for 681 of its 1,096 optional GET
-  inputs. Stripe and Twilio give none for their 1,384.
+  inputs, and 576 of those are on a parameter that is a `$ref`. Stripe and Twilio give none for their 1,384.
 
 These are three large public APIs, and one reader judged the descriptions. They show what can happen, not how often a small
 publisher does it.
@@ -52,8 +53,9 @@ publisher does it.
 None of this needs a build.
 
 - **Send every value you rely on.** An input fills an optional parameter, so an app that sends `round=1` isn't affected when the
-  default changes. This works today for an integer too, given as text, though the README promises only string parameters. It has two limits: the read is refused as `no_match` if
-  the publisher removes `round`, and an app can't name an input that didn't exist when it was built.
+  default changes. This works today for an integer too, given as text, though the README promises only string parameters.
+  It has two limits: the read is refused as `no_match` if the publisher removes `round`, and an app can't name an input that
+  didn't exist when it was built.
 - **Check at release.** The publisher compares the new contract with the last one. For each optional input that is new, or has another
   default or description, a person confirms that a request without it still means the same. This is the only
   check here that can stop a wrong value before anyone sees it, and it protects every installed app at once.
@@ -75,11 +77,11 @@ const { inputs, unseen } = client.newInputs('A', contract, wanted, known);
 ```
 
 - **`wanted`** is what the host passes to `read` or to `readReply`.
-- **`known`** is a list that this method returned earlier. Without one, every input is new. The app's build calls the method once
-  and ships the result as a JSON file.
+- **`known`** is the `inputs` list from an earlier call. Without one, every input is new. The app's build calls the method once
+  without `known`, and ships that `inputs` list as a JSON file.
 - **`inputs`** holds each input that isn't in `known` exactly as it is now. For a `read`, it leaves out those that the request fills.
 - **`unseen`** holds each part Cladogen can't look into. It is returned every time, even if it is in `known`, so an empty
-  `inputs` never looks like a full check.
+  `inputs` never looks like a full check. An entry can be in both lists.
 
 It sends nothing, teaches the session nothing and never changes what a read does. For the new `basis`, `inputs` is:
 
@@ -106,7 +108,9 @@ A small app can do three useful things:
 1. **Show it.** Beside the rainfall: "The weather service added a setting. Basis: forecast". The app doesn't
    understand those words, but the person reading them may.
 2. **Offer the choice.** The person picks `observed` from `values`. The app saves that and adds an input labelled `Basis` to its
-   request. Today's `read` then sends `basis=observed`, with no app update.
+   request. Today's `read` then sends `basis=observed`, with no app update. If the publisher later removes or relabels `basis`, the
+   read is refused as `no_match` and names that input. The app should then tell the person and ask again, because dropping the
+   choice silently could bring the forecast back.
 3. **Repair a refused read.** If `basis` became required, the read is refused and names no input. The method names it, and the
    same choice makes the read work again.
 
@@ -140,14 +144,15 @@ This doesn't depend on #24. If Cladogen later sends a body, it will know what it
 
 ### Contracts that say less
 
-| The contract                              | What the method returns                                                                       |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Gives an input no label                   | The entry with its name only                                                                  |
-| States no default                         | The entry with no `default`, so the app can say that there is a new setting but not its value |
-| States the default in the description     | The entry, whenever the description changes, because a parameter's description is its label   |
-| Has a `$ref` as an input's schema or body | The entry in `unseen`                                                                         |
-| Has a `$ref` in place of a parameter      | For a `read`, the refusal it gets today. For the host's own call, an entry in `unseen`        |
-| Has a list, a map or an `anyOf` in a body | The entry in `unseen`                                                                         |
+| The contract                                                      | What the method returns                                                                                                                    |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Gives an input no label                                           | The entry with no `label`. The app can show its name from `path`, but can't offer the choice, because a `read` finds an input by its label |
+| States no default                                                 | The entry with no `default`, so the app can say that there is a new setting but not its value                                              |
+| States the default in a parameter's description                   | The entry, whenever the description changes, because a parameter's description is its label                                                |
+| Has a `$ref` as an input's schema                                 | The entry in `unseen` every time, and in `inputs` if it is new or its name, label or `required` changed. It has no `default` or `values`   |
+| Has a `$ref` as its body, or a body that isn't `application/json` | The body in `unseen`                                                                                                                       |
+| Has a `$ref` in place of a parameter                              | For a `read`, the refusal it gets today. For the host's own call, an entry in `unseen`                                                     |
+| Has a list, a map or an `anyOf` in a body                         | The entry in `unseen`                                                                                                                      |
 
 Whatever [#57](https://github.com/bestdan/cladogen/issues/57) decides to follow moves from `unseen` to `inputs`. 47 of GitHub's 382
 request bodies are a `$ref`, and 315 are written in place, so bodies are worth covering first.
@@ -156,20 +161,24 @@ request bodies are a `$ref`, and 315 are written in place, so bodies are worth c
 
 It catches no wrong value by itself. It shows the person a change that may have caused one.
 
-| Change                                                                     | Noticed                                |
-| -------------------------------------------------------------------------- | -------------------------------------- |
-| An input that is new, renamed or newly required                            | Yes                                    |
-| A changed `default`                                                        | Yes                                    |
-| A changed default that only an input's description states, as at Twilio    | Yes, as new wording                    |
-| Any of these with the same contract version                                | Yes, if the host passes a new document |
-| A `default` such as `best_estimate` that keeps its name and changes method | **No**                                 |
-| A change behind a `$ref`, or in a list, a map or an `anyOf`                | **No**, but `unseen` says where        |
-| A default stated only in the operation's description or a changelog        | **No**                                 |
-| An optional input that was removed, with its default                       | **No**                                 |
-| A service that changes what it does and not its contract                   | **No**                                 |
+Offering the choice can also cause one. If the person picks `forecast`, Cladogen still returns the reply under the scope that the
+contract states, `Observed`. So the app should show the choice beside the value.
 
-It will also show harmless changes. On the three APIs, 76 of the 848 operations would have given at least one notice in about two
-years.
+| Change                                                                                             | Noticed                                |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| An input that is new, renamed or newly required                                                    | Yes                                    |
+| A changed `default`                                                                                | Yes                                    |
+| A changed default that only a parameter's description states, as at Twilio                         | Yes, as new wording                    |
+| Any of these with the same contract version                                                        | Yes, if the host passes a new document |
+| A `default` such as `best_estimate` that keeps its name and changes method                         | **No**                                 |
+| A change behind a `$ref`, or in a list, a map or an `anyOf`                                        | **No**, but `unseen` says where        |
+| A default stated only in a body property's description, the operation's description or a changelog | **No**                                 |
+| An optional input that was removed, with its default                                               | **No**                                 |
+| A service that changes what it does and not its contract                                           | **No**                                 |
+
+It will also show harmless changes. On the three APIs, 51 of the 848 operations would have given at least one notice in about two
+years. Twilio's change is one of them. The one changed `default`, at GitHub, isn't, because its parameter is a `$ref`. If #57 lets
+Cladogen follow references, that one is noticed too, and 51 becomes 76.
 
 ## Decisions
 
@@ -195,18 +204,18 @@ The rule itself stays: Cladogen still leaves the parameter out and returns the v
 
 ### Tell the host, and never refuse
 
-A refusal would have hidden a value for each of the 86 added inputs, and probably every one was still right. A host that must be strict can call
-the method first and withhold the value itself.
+A refusal would have hidden a value for each of the 86 added inputs, and probably every one was still right. A host that must be
+strict can call the method first and withhold the value itself.
 
 - **Rejected: an option that refuses.** It saves the host one `if`, and invites a choice that is nearly always wrong.
 
 ### Compare with a list that comes with the app
 
 - **Rejected: remember the last contract in the session.** A restarted app would have nothing to compare with.
-- **Rejected: save the list on the first run.** An app installed after the change would accept it without a word. An app can still do this
-  if it has no build step.
-- **It isn't a mapping file that someone maintains.** No one writes it. The build makes it again for each release, and its diff shows the developer
-  what changed. A stale list only causes extra notices.
+- **Rejected: save the list on the first run.** An app installed after the change would accept it without a word. An app
+  can still do this if it has no build step.
+- **It isn't a mapping file that someone maintains.** No one writes it. The build makes it again for each release, and its
+  diff shows the developer what changed. A stale list only causes extra notices.
 
 This doesn't depend on saving a session. No open issue covers that: [#15](https://github.com/bestdan/cladogen/issues/15) and
 [#29](https://github.com/bestdan/cladogen/issues/29) are about published IDs.
@@ -221,7 +230,7 @@ would be a natural time.
 
 ### Count new wording as a change
 
-Without this, the Twilio change goes unnoticed. It raises the operations with a notice from 54 to 76 of the 848.
+Without this, the Twilio change goes unnoticed. It raises the operations with a notice from 30 to 51 of the 848.
 
 - **Rejected: look for the word "default".** "Lists those in progress if you leave it out" says the same without it.
 
