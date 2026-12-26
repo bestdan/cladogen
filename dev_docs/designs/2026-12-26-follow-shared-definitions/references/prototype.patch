@@ -70,9 +70,9 @@ diff -ruN a/src/document.ts b/src/document.ts
 +function beside(parts: Json[], keys: string[]) {
 +  return parts.slice(0, -1).some(p => keys.some(key => p[key] !== undefined));
 +}
-+// The same for a schema, in a version that says to ignore it.
-+function ignoredBeside(doc: unknown, parts: Json[]) {
-+  return !readsBeside(doc) && (beside(parts, ['title', 'x-scope', 'x-unit', 'x-identity'])
++// The same for a schema, in a version that says to ignore it. An object's own title labels no value.
++function ignoredBeside(doc: unknown, parts: Json[], titled = true) {
++  return !readsBeside(doc) && (beside(parts, [...titled ? ['title'] : [], 'x-scope', 'x-unit', 'x-identity'])
 +    || parts.slice(0, -1).some(p => text(p.description)?.startsWith(unitPrefix)));
 +}
 +const present = (parts: Json[], key: string) => parts.map(p => p[key]).filter(v => v !== undefined);
@@ -337,7 +337,7 @@ diff -ruN a/src/document.ts b/src/document.ts
 +      ? units.size < 2 && (optional !== undefined || last.anyOf === undefined)
 +      : scalars.includes(type);
 +    const [published, ...conflicting] = distinct(parts);
-+    const unclear = ignoredBeside(doc, parts);
++    const unclear = ignoredBeside(doc, parts, !listsFields);
 +    const own = broken
 +      ? 'reference'
 +      : onlyWords && !conflicting.length && !unclear
@@ -393,8 +393,8 @@ diff -ruN a/src/document.ts b/src/document.ts
 +  return fields;
  }
  
-+// One walk for all the outputs of a read. Nothing is kept for the next read, because a host may change
-+// its document in place.
++// One walk for each opened operation, shared by the outputs read from it. A new read opens several.
++// Nothing is kept for the next read, because a host may change its document in place.
 +const walked = new WeakMap<Operation, Field[]>();
  export function replyFields(
    stage: FailureStage,

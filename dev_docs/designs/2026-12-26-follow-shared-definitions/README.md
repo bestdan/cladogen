@@ -38,16 +38,15 @@ it. They point to replies, parameters and schemas, but never to a whole path.
 
 ### What is followed
 
-| Where the `$ref` is                                                                    | What happens                                                                            |
-| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| The reply, its schema, or any field, list or combined schema in it                     | Followed                                                                                |
-| A parameter, or the schema of one                                                      | Followed                                                                                |
-| A whole path                                                                           | Followed, if only words are beside it                                                   |
-| Under `not`, in another operation's reply, or in an unused definition                  | Ignored, as now. A read does not compare those parts                                    |
-| To another file or website                                                             | [Cannot be followed](#refuse-if-a-reference-that-cannot-be-followed-could-hide-a-match) |
-| To nothing, or round in a circle without reaching a definition                         | Cannot be followed                                                                      |
-| To a name that `$anchor` sets, such as `#rainfall`                                     | Cannot be followed                                                                      |
-| In a schema: `$dynamicRef`, `$recursiveRef`, or a `$ref` below an `$id` or through one | Cannot be followed. What they point to depends on more than the document's own layout   |
+| Where the `$ref` is                                                                    | What happens                                                                                                                   |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| The schema of a reply or a parameter, or any field, list or combined schema in one     | Followed                                                                                                                       |
+| A whole reply, parameter or path                                                       | Followed, if only words or `x-` keys are beside it. With anything else, such as `required` or `headers`, it cannot be followed |
+| Under `not`, in another operation's reply, or in an unused definition                  | Ignored, as now. A read does not compare those parts                                                                           |
+| To another file or website                                                             | [Cannot be followed](#refuse-if-a-reference-that-cannot-be-followed-could-hide-a-match)                                        |
+| To nothing, or round in a circle without reaching a definition                         | Cannot be followed                                                                                                             |
+| To a name that `$anchor` sets, such as `#rainfall`                                     | Cannot be followed                                                                                                             |
+| In a schema: `$dynamicRef`, `$recursiveRef`, or a `$ref` below an `$id` or through one | Cannot be followed. What they point to depends on more than the document's own layout                                          |
 
 Cladogen still makes no network calls. A host that uses several files has to combine them first.
 
@@ -60,13 +59,13 @@ In 3.1 that rule [no longer covers schemas](https://spec.openapis.org/oas/v3.1.1
 each application decides
 [which of two titles to use](https://json-schema.org/draft/2020-12/json-schema-core#section-7.7.1.1).
 
-| Beside a schema's `$ref`                          | OpenAPI 3.1 and later                                                                           | OpenAPI 3.0, or no version |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------- |
-| Nothing, or words that Cladogen does not use      | Read by the definition alone                                                                    | The same                   |
-| `title`                                           | [Replaces the definition's title](#read-by-the-nearest-title-and-compare-both)                  | Not read, but compared     |
-| `x-scope` or a unit                               | Added to the definition's. If they differ, the field cannot be read                             | Not read, but compared     |
-| `x-identity`                                      | Used if the definition has none. If they differ, both are compared and the field cannot be read | Not read, but compared     |
-| Anything that limits the value, such as `minimum` | Not read, but compared                                                                          | The same                   |
+| Beside a schema's `$ref`                          | OpenAPI 3.1 and later                                                                           | OpenAPI 3.0, or no version                                                     |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Nothing, or words that Cladogen does not use      | Read by the definition alone                                                                    | The same                                                                       |
+| `title`                                           | [Replaces the definition's title](#read-by-the-nearest-title-and-compare-both)                  | Not read, but compared. Beside an object that lists its fields it does nothing |
+| `x-scope` or a unit                               | Added to the definition's. If they differ, the field cannot be read                             | Not read, but compared                                                         |
+| `x-identity`                                      | Used if the definition has none. If they differ, both are compared and the field cannot be read | Not read, but compared                                                         |
+| Anything that limits the value, such as `minimum` | Not read, but compared                                                                          | The same                                                                       |
 
 A parameter's label is its `description`. In 3.1 one beside the `$ref` replaces the definition's, as the specification says.
 In 3.0, or if there is an `x-identity` beside it in any version, the parameter is compared but cannot be used. If two IDs
@@ -200,6 +199,10 @@ meant something. So the field is not read. It is compared both with and without 
 
 This costs little: none of the four documents, which are all 3.0, has anything beside a `$ref`.
 
+A `title` beside a `$ref` to an object that lists its fields is different. `today: { $ref: Day, title: Today }` says nothing
+about the rainfall inside, because an object's own title labels no value in any version. So the rainfall is read as if that
+title were not there.
+
 ### Refuse if a reference that cannot be followed could hide a match
 
 Such a `$ref` in the compared part of a reply, or as a path anywhere in the document, refuses the read as
@@ -229,13 +232,13 @@ The prototype is [a patch](references/prototype.patch) to `src` at `22fa155`. It
 | ------------------------------------------------------------------------------------------------------------------- | --------------- | ----- |
 | [Public documents](references/check-public.mjs), against `main` on a copy with every definition written out         | 13,508          | 0     |
 | The same documents, against a separate search for every way to reach a field, which also covers the largest replies | 104,326         | 0     |
-| [Random documents](references/check-random.mjs), against `main` on written-out copies                               | 651,776         | 0     |
-| The same random documents with one `$ref` that cannot be followed. All must be refused as `invalid_publication`     | 651,776         | 0     |
-| [Examples of requests](references/requests.mjs) with a parameter, path or ID behind a `$ref`                        | 30              | 0     |
+| [Random documents](references/check-random.mjs), against `main` on written-out copies                               | 480,256         | 0     |
+| The same random documents with one `$ref` that cannot be followed. All must be refused as `invalid_publication`     | 480,256         | 0     |
+| [Examples of requests](references/requests.mjs) with a parameter, path or ID behind a `$ref`                        | 33              | 0     |
 
 - **The random check notices mistakes.** It failed for each of four planted bugs: visiting a definition once, ignoring the
   name that holds it, skipping a `$ref` that cannot be followed, and refusing it with another code.
-- **109 random reads were refused with another code than on `main`,** a tie instead of a repeated ID or the reverse. A read
+- **99 random reads were refused with another code than on `main`,** a tie instead of a repeated ID or the reverse. A read
   looks for a repeated ID only in the first match, so the code already depends on the order of the fields, and the prototype goes
   through them in another order.
 - **614 of the 620 existing tests pass unchanged.** The other 6 have a `$ref` that cannot be followed and expect the old rule.

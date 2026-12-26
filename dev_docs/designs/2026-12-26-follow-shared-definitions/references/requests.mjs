@@ -117,6 +117,19 @@ const examples = [
     },
   ],
   [
+    '  `headers` beside it',
+    'invalid_publication',
+    ({ get }) => {
+      get.responses[200] = to('responses', 'Rain', { headers: {} });
+    },
+  ],
+  ['Title beside an object, OpenAPI 3.0', 13, old(reply(to('schemas', 'Day', { title: 'Today' })))],
+  [
+    '  a scope beside it',
+    'incompatible_definition',
+    old(reply(to('schemas', 'Day', { 'x-scope': 'Today' }))),
+  ],
+  [
     'ID on a definition used twice',
     'invalid_publication',
     reply(object({ rain: to('schemas', 'Identified'), snow: to('schemas', 'Identified') })),
@@ -202,6 +215,7 @@ for (const [name, expected, change] of examples) {
       Rainfall: { ...Rainfall, $anchor: 'rain' },
       Text: { type: 'string' },
       Bare: { type: 'number' },
+      Day: object({ rain: Rainfall }),
       Identified: { ...Rainfall, ...id('i') },
       Based: { $id: 'https://example.com/', ...object({ rain: to('schemas', 'Rainfall') }) },
     },
