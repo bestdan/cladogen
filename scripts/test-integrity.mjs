@@ -298,7 +298,7 @@ async function checkPlantedBugs(suite) {
     rmSync(copy, { recursive: true });
     if (!rule && failed.length) {
       const names = failed.map(t => t.fullName).join(', ');
-      throw Error(`tests fail in a copy, which lacks the files in \`unread\`: ${names}`);
+      throw Error(`tests fail in a copy, which lacks .git and the files in \`unread\`: ${names}`);
     }
     if (rule && !failed.length) unnoticed.push(`${bug} (${rule})`);
     if (rule) console.log(`${String(failed.length).padStart(4)} | ${bug}${by}`);
