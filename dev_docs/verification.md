@@ -158,10 +158,11 @@ protecting less than they did, so that the owner need not read a test change tha
 `timeout-minutes` in [`check.yml`](../.github/workflows/check.yml).
 
 In CI, a pull request into `main` passes within a minute if it changes only files that the tests never read, such as this
-page. `unread` in [`scripts/test-integrity.mjs`](../scripts/test-integrity.mjs) lists them, and the log says which it did
-and why. Any other path gets the full check, including everything in `dev_docs/research/experiments`. The full
-check leaves the listed files out when it plants bugs, so it fails if a test starts to need one. Take that path off the
-list, or stop the test from reading it.
+page. `unread` in [`scripts/test-integrity.mjs`](../scripts/test-integrity.mjs) says which files those are. Any other
+change gets the full check, including any in `dev_docs/research/experiments`. The log says which happened and why.
+
+The full check leaves those files out when it plants bugs, so it fails if a test starts to need one. When that happens,
+change `unread` so that it no longer matches the file, or stop the test from reading it.
 
 | It fails when                                                                | What to do                                                 |
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------- |
