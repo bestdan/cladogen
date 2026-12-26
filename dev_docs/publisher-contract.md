@@ -261,8 +261,8 @@ input here is a parameter or, if the host makes the call, also a property of the
   inputs, and the call may fail at the service.
 - **State each default in `default`,** and not only in the description, so that a tool can find a change.
 - **An existing tool can list the changes.** [oasdiff](https://github.com/oasdiff/oasdiff) 1.46.0 finds all of them with
-  `oasdiff diff`. `oasdiff changelog` misses a default that only a description states. It needs `--fail-on INFO` to stop a
-  release, and then stops at every change it lists, not only at inputs.
+  `oasdiff diff`. `oasdiff changelog` misses a default that only a description states. To stop a release, `diff`
+  needs `--fail-on-diff` and `changelog` needs `--fail-on INFO`. Each then stops at every change it lists, not only at inputs.
 - **A comparison can't show everything.** If a `default` such as `best_estimate` keeps its name and changes its
   method, the contract looks the same.
 

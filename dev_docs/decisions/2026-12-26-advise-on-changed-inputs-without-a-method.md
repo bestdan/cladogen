@@ -14,9 +14,10 @@ as observed rainfall, and nothing tells it. A method could compare the contract 
 and return those that are new or changed.
 
 A [script](../research/experiments/input-changes/count.mjs) compared documents of GitHub, Stripe and Twilio from December 2024
-with newer ones. Of the 848 GET operations in both, the method would have reported a new or changed input on 51. The
-description of one of those says that the result changes. It would have missed the only changed `default`, because that
-parameter is a `$ref`, which Cladogen doesn't follow. These are three large APIs, and one reader judged the descriptions.
+with newer ones. Of the 848 GET operations in both, the method would have reported 51: 30 with a new input, and 21 where only a
+description changed. One of those descriptions says that the result changes. The method would have missed the only changed
+`default`, because that parameter is a `$ref`, which Cladogen doesn't follow. These are three large APIs, and one reader judged
+the descriptions.
 
 ## Decision
 
