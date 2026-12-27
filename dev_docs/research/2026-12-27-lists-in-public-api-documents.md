@@ -15,25 +15,27 @@ returns ever hold a wrong value?
 
 **No read gave a wrong row or crashed. Cladogen can read 547 of the 1,477 lists that plain objects lead to, with every column that
 is a number or listed text.** Another 61 can be read without the columns that tie. This takes for granted that each field has a label,
-each number has a unit, and the host has filled in every `$ref`. As published, none can be read.
+each number has a unit, and the host has filled in every `$ref`. As published, none can be read: no number has a unit, and
+each listed text in a row that has a title is in a reply with a `$ref`, which refuses the whole list.
 
 ## Method
 
 On December 27, 2026, the [public API check](experiments/public-apis/README.md) read the pinned documents of GitHub, Stripe,
 Twilio and DigitalOcean with `src` from `ae33f04`. Its page says how it knows the right rows. A list counts once for each reply that
-holds it. The figures below give each definition its own label, and come from `expected.json` in the check's folder.
+holds it. The figures below give each definition its own label, and come from `expected.json` in the check's folder. That none can be read
+as published comes from a separate search of the documents for units and titles, because the check adds its own.
 
 ## What stops a list
 
-| Lists that plain objects lead to                                      |  GitHub |  Stripe | Twilio | DigitalOcean |       All |
-| --------------------------------------------------------------------- | ------: | ------: | -----: | -----------: | --------: |
-| **Every column is read**                                              |     346 |      54 |     37 |          110 |   **547** |
-| Two columns, or two lists, share a label                              |      88 |      30 |      0 |           25 |       143 |
-| The reply has a schema that holds itself, so a `$ref` always stays    |       0 |      21 |      0 |           19 |        40 |
-| Plain values, such as a list of names                                 |     212 |      46 |      2 |          147 |       407 |
-| Rows with only other kinds of field, such as free text                |      60 |       1 |     24 |          201 |       286 |
-| Anything else: items in a combined schema, maps, lists, not described |      26 |       1 |      0 |           27 |        54 |
-| **All**                                                               | **732** | **153** | **63** |      **529** | **1,477** |
+| Lists that plain objects lead to                                                               |  GitHub |  Stripe | Twilio | DigitalOcean |       All |
+| ---------------------------------------------------------------------------------------------- | ------: | ------: | -----: | -----------: | --------: |
+| **Every column is read**                                                                       |     346 |      54 |     37 |          110 |   **547** |
+| Two columns, or two lists, share a label                                                       |      88 |      30 |      0 |           25 |       143 |
+| The reply has a schema that holds itself, so a `$ref` always stays                             |       0 |      21 |      0 |           19 |        40 |
+| Plain values, such as a list of names                                                          |     212 |      46 |      2 |          147 |       407 |
+| Rows with only other kinds of field, such as free text                                         |      60 |       1 |     24 |          201 |       286 |
+| Anything else: items in a combined schema, maps, lists, not described, or that hold themselves |      26 |       1 |      0 |           27 |        54 |
+| **All**                                                                                        | **732** | **153** | **63** |      **529** | **1,477** |
 
 - **`$ref` comes before all of these.** A series was asked for in each of the 1,566 GET operations as published. In 1,486 of them
   (95%) a `$ref` refused it.
@@ -45,7 +47,8 @@ holds it. The figures below give each definition its own label, and come from `e
 ## Which mistakes the check notices
 
 The bugs that [`planted-bugs.mjs`](../../scripts/planted-bugs.mjs) lists under the eight decisions about lists were planted one at a
-time, with four more. Large replies were left out to save time.
+time. So were four more: the last row is left out, the rows are reversed, the first of several matches is taken, and rows in a
+combined schema are read. Large replies were left out to save time.
 
 - **11 of the 42 gave a wrong result.** Among them are a value from another row, columns from two lists, a key from another list, a
   tie that is ignored, a missing last row and reversed rows.

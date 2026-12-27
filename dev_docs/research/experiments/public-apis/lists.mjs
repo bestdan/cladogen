@@ -72,7 +72,7 @@ function survey(schema) {
 }
 
 // Fills in three rows of each list, also of a list in a row. Words can repeat, so each list starts at
-// another one.
+// another one. The numbers do not rise from row to row, so that rows sorted by their key are wrong.
 let [lastNumber, lastList] = [1000, 0];
 function replyFor(schema, turn = 0) {
   if (!isObject(schema)) return undefined;
@@ -80,7 +80,9 @@ function replyFor(schema, turn = 0) {
   if (isListedText(schema)) return schema.enum[turn % schema.enum.length];
   if (schema.items) {
     const first = ++lastList;
-    return [0, 1, 2].map(row => replyFor(schema.items, first + row) ?? null);
+    const rows = [];
+    for (const row of [1, 0, 2]) rows[row] = replyFor(schema.items, first + row) ?? null;
+    return rows;
   }
   return isObject(schema.properties)
     ? Object.fromEntries(

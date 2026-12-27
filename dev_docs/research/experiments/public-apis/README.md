@@ -13,17 +13,18 @@ It never calls a live API.
 
 ## How it knows the right answer
 
-The documents have almost no labels and no units that Cladogen reads, so the check adds both to a copy, in two passes:
+The documents have almost no labels and no units that Cladogen reads, so the check adds both to a copy, in two passes. For lists,
+text that lists its values is labelled too, because it can be a column.
 
-- **definition:** every definition of a number gets its own label. A tie then means that one definition is used in several places.
-- **name:** each number is labelled with its published `title`, or else its field name. Fields called `id` or `limit` then compete.
+- **definition:** every definition of a field gets its own label. A tie then means that one definition is used in several places.
+- **name:** each field is labelled with its published `title`, or else its field name. Fields called `id` or `limit` then compete.
 
 It finds where each label sits without using the library, and puts a different number in each place. A refusal is always safe, so it
 is only counted.
 
 - **A single value** is right only if the label sits in one place outside lists, and the value is the one put there. A list never
   changes the answer.
-- **A list** gets three rows, and is asked for with all its columns. Text that lists its values is labelled too, and can be a column.
+- **A list** gets three rows, and is asked for with all its columns.
   The rows are right only if each column's label sits in one place among the lists of the reply, all in one list, and every cell is
   the one put there. The key's label may also be in other lists. After a tie, the list is asked for again, once with the parent's
   name as the scope and once without the tied columns. Columns of two lists are asked for together, and must be refused.
