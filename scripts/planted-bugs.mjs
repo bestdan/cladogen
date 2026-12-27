@@ -182,7 +182,7 @@ export const plantedBugs = [
         ' || facts.some(f => f.contractVersion !== version)',
         '',
       ]],
-      ['a reply value that is not a number is returned', 'engine.ts', [
+      ['a reply value that is not a number is returned', 'decode.ts', [
         '!fits && !(value === null && nullable)',
         'value === null && !nullable',
       ]],
@@ -454,7 +454,7 @@ export const plantedBugs = [
         "const readsRows = type === 'array' && ",
         "const readsRows = [type].flat().includes('array') && ",
       ]],
-      ['a session read accepts a series', 'evidence.ts', [
+      ['a column may be a series', 'evidence.ts', [
         'if (isSeries(wanted)) {',
         'if (false) {',
       ]],
@@ -531,6 +531,39 @@ export const plantedBugs = [
     ],
   },
   {
+    rule: 'dev_docs/decisions/2026-12-27-compare-a-proposed-series-with-the-only-match.md',
+    bugs: [
+      ['a proposal for another list is accepted', 'engine.ts', [
+        'requirePath(proposed.list, list, at);',
+        '',
+      ]],
+      ['a proposal with another path for a column is accepted', 'engine.ts', [
+        'requirePath(column.path, path, target);',
+        '',
+      ]],
+      ['a proposal with another scope for a column is accepted', 'engine.ts', [
+        'if (column.scope !== scope)',
+        'if (false)',
+      ]],
+      ['a proposal with a column that nobody asked for is accepted', 'engine.ts', [
+        'requireList(proposed.columns, columns.length, at);',
+        '',
+      ]],
+      ['a proposal repeats the path of the list in each column', 'series.ts', [
+        'path: found[i].selection.path',
+        'path: [...list, ...found[i].selection.path]',
+      ]],
+      ['a read reports a tie between lists as a missing key', 'propose.ts', [
+        'const choose = chooser(c, operation, recorder(prior).record);',
+        'const choose = (w, [{ item: { list } }], path) => ({ selection: { name: w.name, path }, list });',
+      ]],
+      ['the proof hides that a column matched by its ID', 'engine.ts', [
+        '[selection.name, selection.basis]',
+        "[selection.name, 'label']",
+      ]],
+    ],
+  },
+  {
     rule: 'dev_docs/decisions/2026-12-24-read-ordinary-units-and-types.md',
     bugs: [
       ['x-unit is compared without its case', 'document.ts', [
@@ -566,11 +599,11 @@ export const plantedBugs = [
         'named || isReference(number)',
         'isReference(number)',
       ]],
-      ['a null that was not declared is returned', 'engine.ts', [
+      ['a null that was not declared is returned', 'decode.ts', [
         'value === null && nullable',
         'value === null',
       ]],
-      ['a fraction is returned for an integer', 'engine.ts', [
+      ['a fraction is returned for an integer', 'decode.ts', [
         "type === 'integer' ? Number.isInteger(value) : Number.isFinite(value)",
         'Number.isFinite(value)',
       ]],
@@ -778,7 +811,7 @@ export const plantedBugs = [
   {
     rule: 'dev_docs/decisions/2026-12-25-refuse-only-replies-with-a-new-value.md',
     bugs: [
-      ['a value the caller does not accept is returned', 'engine.ts', [
+      ['a value the caller does not accept is returned', 'decode.ts', [
         '!accepted.includes(listed)',
         'false',
       ]],
@@ -796,7 +829,7 @@ export const plantedBugs = [
         'evidence.ts',
         ['!listed?.some(value => values.includes(value))', 'false'],
       ],
-      ['a value the publisher does not list is not told apart', 'engine.ts', [
+      ['a value the publisher does not list is not told apart', 'decode.ts', [
         'values?.find(item => item === value)',
         'value',
       ]],
@@ -823,7 +856,7 @@ export const plantedBugs = [
   {
     rule: 'dev_docs/decisions/2026-12-25-reuse-a-code-for-a-value-not-accepted.md',
     bugs: [
-      ['a value the caller does not accept is blamed on the reply', 'engine.ts', [
+      ['a value the caller does not accept is blamed on the reply', 'decode.ts', [
         "'incompatible_definition', stage, 'value not accepted'",
         "'invalid_reply', stage, 'value not accepted'",
       ]],

@@ -31,6 +31,7 @@ export type FailureTarget =
   | { kind: 'operation' }
   | { kind: 'input'; name: string }
   | { kind: 'output'; name: string; column?: string };
+export type OutputTarget = Extract<FailureTarget, { kind: 'output' }>;
 
 function namesOf(target?: FailureTarget) {
   if (!target || target.kind === 'operation') return [];

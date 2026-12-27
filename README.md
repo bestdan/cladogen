@@ -7,7 +7,8 @@ Can a client still find the same observation after a field moves or a provider r
 For example, a weather app should keep showing observed rainfall when its location in the
 response changes, and refuse a forecast even if the field name and units match.
 
-A caller specifies permitted providers, an operation, inputs and scoped outputs, which are numbers or listed text.
+A caller specifies permitted providers, an operation, inputs and scoped outputs, which are numbers, listed text or whole lists
+of them.
 A deterministic proposer selects references. The validator checks each reference before
 constructing a GET and decoding the result.
 
@@ -90,13 +91,13 @@ const { amount } = client.read('A', source, requirement);
 - A cooperating publisher may supply a local alias catalog. Pass `symbolic(requirement)` to the
   catalog, then pass its binding and facts to `validate` with the original requirement and
   provider-specific history. Only use trusted facts. See [catalog controls](tests/catalog.test.ts).
-  It cannot find text, and session reads never consult it.
+  It cannot find text or a series, and session reads never consult it.
 
 The synchronous API accepts typed plain JSON in a narrow OpenAPI subset. It supports string
 path and query parameters, JSON object paths, finite numbers, integers or a declared null, and
 [text that lists its values](#read-text-that-lists-its-values). The rest of a document can stay in place: Cladogen
-[skips it](dev_docs/publisher-contract.md#everything-else-in-the-document). A list can be read only
-[from a reply that you already have](#read-a-whole-list), but it
+[skips it](dev_docs/publisher-contract.md#everything-else-in-the-document). A list is read
+[as a whole](#read-a-whole-list), and it
 [doesn't block](dev_docs/publisher-contract.md#a-list-with-the-label-of-a-single-value) a single value that has its label.
 Callers supply trusted contracts and adapters. Cladogen does not authenticate publishers or resolve
 references, so a `$ref` in what it reads refuses the read.
@@ -172,6 +173,70 @@ The publisher must [list the values too](dev_docs/publisher-contract.md#text-tha
   custom proposer name only numbers, so that existing proposers still compile. To call `propose` yourself for text, cast the
   request to `Requirement`.
 
+## Read a whole list
+
+A chart needs every row of a list, such as the rain in each month:
+
+```json
+{ "median": [{ "month": 1, "amount": 13 }, { "month": 2, "amount": 20 }] }
+```
+
+Ask for a series. Name the columns that you want, and in `key` the one that tells the rows apart:
+
+```ts
+const wanted = {
+  ...requirement,
+  operation: 'Rainfall by month',
+  outputs: [{
+    name: 'median',
+    key: 'month',
+    columns: [
+      { name: 'month', label: 'Month', scope: null, type: 'number', unit: 'months' },
+      { name: 'rain', label: 'Rainfall (median)', scope: null, type: 'number', unit: 'mm' },
+    ],
+  }],
+};
+const { median } = client.read('A', source, wanted);
+// [{ month: 1, rain: 13 }, { month: 2, rain: 20 }]
+```
+
+If you [make the call yourself](#when-the-host-makes-the-call), pass the same `outputs` to `checkOutputs` and `readReply`. They
+give the same rows, or the same refusal. If several outputs are at fault, the refusal can name another one of them.
+
+A column is asked for like any other output, as a number or as listed text. The values in a row always come from one row of
+the reply.
+
+| The reply holds                                                                                | Result                                           |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Rows in any order, or with a month missing                                                     | The rows, as they are                            |
+| An empty list                                                                                  | `[]`                                             |
+| Two rows with one key, or a row whose key is null                                              | `invalid_reply`                                  |
+| A row with a column missing or of the wrong type, or something that is not a list in its place | `invalid_reply`                                  |
+| A word that the publisher lists and you do not                                                 | `incompatible_definition`, as for a single value |
+
+- **One bad row refuses the read,** because a chart with a row missing looks complete. Ask again without that series, or, if you
+  made the call, read the same reply again without it. `target` names the series, and `target.column` the column if there is one
+  to blame.
+- **Join two series by the key, never by position.** Row 5 of one list can be another month than row 5 of the other. If the order
+  matters, sort by the key.
+- **Look for gaps yourself.** Cladogen doesn't know which months to expect.
+- **`key: null` accepts rows that nothing tells apart,** such as amounts that you only add up. Leaving `key` out is
+  `invalid_request`.
+- **Each column except the key must match in one list only.** The key is looked for in that list, so every list can call its key
+  "Month". If two lists have the same labels, tell them apart by name, with `contexts: { Typical: ['median'] }` and the scope
+  `Typical` on each column.
+- **Ask for each list once,** with all the columns that you want. To read another list too, add another output.
+- **A `$ref` in what Cladogen compares of the reply's schema, or in place of a path or an operation, refuses a series**
+  as `invalid_publication`, because it could hide a second match. Fill each one in first.
+- **A request for a series has its own type:** `SeriesRequirement`, or `HeldSeriesRequirement` if you make the call. Each output
+  of its result can then be `Row[]`, so check which you have. The types of other requests stay as they are.
+- **`validate()` reports how each column matched,** such as `{ median: { month: 'label', rain: 'id' } }` in `proof.outputs`.
+- **A custom proposer is asked for a series too.** It answers with the path of the list, and the path of each column from the row:
+  `{ name: 'median', list: ['median'], columns: [{ name: 'rain', scope: null, path: ['amount'] }, …] }`. Each column that was
+  asked for must be there once, and nothing else. Any other answer is `invalid_proposal`. The type is `SeriesBinding`.
+
+[What a publisher must do](dev_docs/publisher-contract.md#a-list-that-can-be-read) is listed separately.
+
 ## When the host makes the call
 
 Some hosts have to make the call themselves, for example because it is a POST. They can still use Cladogen to find the
@@ -208,66 +273,12 @@ document's `info.title`. The operation can use any method, and its inputs can ta
   output, read the same reply without it. That includes an output that [was removed](#when-something-was-removed) while the
   call ran.
 - **[Listed text](#read-text-that-lists-its-values) works the same way.** Add an output with `type: 'string'` and `values`.
+- **So does [a whole list](#read-a-whole-list).**
 - **You are responsible for the call.** Cladogen does not see the inputs. It cannot tell whether you sent the right ones,
   or called the operation that `operationId` names. It does refuse an operation whose meaning version changed.
 - **Only a `200` JSON reply can be read.** Do not pass the body of any other. An operation that
   declares its outputs only under another status, such as `201`, is refused.
 - A custom proposer given to `session` is not used here.
-
-### Read a whole list
-
-A chart needs every row of a list, such as the rain in each month:
-
-```json
-{ "median": [{ "month": 1, "amount": 13 }, { "month": 2, "amount": 20 }] }
-```
-
-Ask for a series. Name the columns that you want, and in `key` the one that tells the rows apart:
-
-```ts
-const wanted = {
-  operationId: 'rainByMonth',
-  outputs: [{
-    name: 'median',
-    key: 'month',
-    columns: [
-      { name: 'month', label: 'Month', scope: null, type: 'number', unit: 'months' },
-      { name: 'rain', label: 'Rainfall (median)', scope: null, type: 'number', unit: 'mm' },
-    ],
-  }],
-};
-const { median } = client.readReply('A', contract, wanted, reply);
-// [{ month: 1, rain: 13 }, { month: 2, rain: 20 }]
-```
-
-A column is asked for like any other output, as a number or as listed text. The values in a row always come from one row of
-the reply.
-
-| The reply holds                                                                                | Result                                           |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Rows in any order, or with a month missing                                                     | The rows, as they are                            |
-| An empty list                                                                                  | `[]`                                             |
-| Two rows with one key, or a row whose key is null                                              | `invalid_reply`                                  |
-| A row with a column missing or of the wrong type, or something that is not a list in its place | `invalid_reply`                                  |
-| A word that the publisher lists and you do not                                                 | `incompatible_definition`, as for a single value |
-
-- **One bad row refuses the read,** because a chart with a row missing looks complete. You can read the same reply again without
-  that series. `target` names the series, and `target.column` the column if there is one to blame.
-- **Join two series by the key, never by position.** Row 5 of one list can be another month than row 5 of the other. If the order
-  matters, sort by the key.
-- **Look for gaps yourself.** Cladogen doesn't know which months to expect.
-- **`key: null` accepts rows that nothing tells apart,** such as amounts that you only add up. Leaving `key` out is
-  `invalid_request`.
-- **Each column except the key must match in one list only.** The key is looked for in that list, so every list can call its key
-  "Month". If two lists have the same labels, tell them apart by name, with `contexts: { Typical: ['median'] }` and the scope
-  `Typical` on each column.
-- **Ask for each list once,** with all the columns that you want. To read another list too, add another output.
-- **A `$ref` in what Cladogen compares of the reply's schema, or in place of a path or an operation, refuses a series**
-  as `invalid_publication`, because it could hide a second match. Fill each one in first.
-- **`read` can't ask for a series yet,** and refuses one as `invalid_request`. The type for a request with a series is
-  `HeldSeriesRequirement`.
-
-[What a publisher must do](dev_docs/publisher-contract.md#a-list-that-can-be-read) is listed separately.
 
 ## When a read fails
 

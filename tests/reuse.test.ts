@@ -7,13 +7,14 @@ import {
   type Name,
 } from '../dev_docs/research/experiments/weather/evolving';
 import {
-  type MixedRequirement,
   type Prior,
   propose,
   type Publication,
   ReadError,
   type Request,
   type Requirement,
+  type SeriesOutput,
+  type SeriesRequirement,
   session,
   validate,
 } from '../src';
@@ -24,7 +25,7 @@ import { ordinaryKey, originalKey, revisedKey } from './keys';
 // behind earlier decoded reads. It never inspects the cache, so any cache must pass it.
 // dev_docs/verification.md explains how to search further and replay a failure.
 
-type Kind = 'Observed' | 'Forecast' | 'undeclared' | 'inches' | 'correction';
+type Kind = 'Observed' | 'Forecast' | 'undeclared' | 'inches' | 'correction' | 'hours';
 type Trouble =
   | 'none'
   | 'denied'
@@ -181,7 +182,10 @@ const series = fc.record({
   repeated: pick(false, false, false, true),
 });
 const publish = fc.record({ act: fc.constant('publish' as const), name, contract: fc.nat(2) });
-const worlds: fc.Arbitrary<World> = fc.record({
+const reading = (shape: number, station = 'S17'): Step => (
+  { act: 'read', name: 'A', shape, station, trouble: 'none' }
+);
+const worlds: fc.Arbitrary<World> = fc.record<World>({
   contracts: fc.record({ A: contracts, B: contracts }),
   shapes: fc.tuple(
     fc.record({ outputs: fc.constant<Kind[]>(['Observed']), alias }),
@@ -198,6 +202,12 @@ const worlds: fc.Arbitrary<World> = fc.record({
         ['correction'],
         ['Observed', 'correction'],
         ['Observed', 'correction'],
+        ['Observed', 'correction'],
+        ['hours'],
+        ['hours'],
+        ['hours'],
+        ['Observed', 'hours'],
+        ['Observed', 'hours'],
       ),
       alias,
     }),
@@ -212,15 +222,52 @@ const worlds: fc.Arbitrary<World> = fc.record({
     ),
     { minLength: 1, maxLength: 35, size: 'max' },
   ),
+}).map(world => {
+  if (!world.shapes[1].outputs.includes('hours')) return world;
+  // Without this, too few worlds that ask for a series read it again after it changes.
+  const publishing = (c: Contract): Contract => ({
+    ...c,
+    list: c.list === 'none' ? 'series' : c.list,
+    extra: c.extra === 'clutter' ? 'none' : c.extra,
+    inputs: c.inputs === 'rival' ? 'required' : c.inputs,
+    ...(c.notice === 'operation' || c.notice === 'Observed') && { notice: 'none', dropped: false },
+  });
+  const { A, B } = world.contracts;
+  const steps = [0, 1, 2].flatMap(contract => [
+    { act: 'publish' as const, name: 'A' as const, contract },
+    // One read finds out that the contract changed, and the next one follows it.
+    reading(1),
+    reading(1),
+  ]);
+  return {
+    ...world,
+    contracts: { A: A.map(publishing), B: B.map(publishing) },
+    steps: [...world.steps, ...steps],
+  };
 });
 
-function ask({ outputs, alias }: World['shapes'][0], station: string): MixedRequirement {
-  const [wanted] = requirement.outputs;
+const [amounts] = requirement.outputs;
+const hourly: SeriesOutput = {
+  name: 'hours',
+  key: 'hour',
+  columns: [
+    { name: 'hour', label: 'Hour', scope: null, type: 'number', unit: 'h' },
+    { ...amounts, name: 'depth' },
+  ],
+};
+type Output = SeriesRequirement['outputs'][0];
+const isSeries = (output: Output): output is SeriesOutput => output.name === 'hours';
+const singles = ({ outputs }: SeriesRequirement) =>
+  outputs.filter((o): o is Exclude<Output, SeriesOutput> => !isSeries(o));
+
+function ask({ outputs, alias }: World['shapes'][0], station: string): SeriesRequirement {
   return {
     ...requirement,
     inputs: { ...requirement.inputs, station: { ...requirement.inputs.station, value: station } },
     outputs: outputs.map(kind =>
-      kind === 'correction'
+      kind === 'hours'
+        ? hourly
+        : kind === 'correction'
         ? {
           name: kind,
           label: 'Precipitation correction',
@@ -229,7 +276,7 @@ function ask({ outputs, alias }: World['shapes'][0], station: string): MixedRequ
           values: ['as_measured', 'as_reported'],
         }
         : {
-          ...wanted,
+          ...amounts,
           ...(alias && { aliases: ['Gauge catch'] }),
           name: kind,
           scope: kind === 'undeclared' ? null : kind === 'Forecast' ? kind : 'Observed',
@@ -248,7 +295,7 @@ function attempt<T>(run: () => T): Outcome<T> {
   }
 }
 // What a proposal made now leads to. A session's own bookkeeping plays no part in it.
-function propound(c: MixedRequirement, doc: Publication, history: Prior) {
+function propound(c: SeriesRequirement, doc: Publication, history: Prior) {
   return attempt(() => validate(c, doc, history, propose(c as Requirement, doc, history)));
 }
 
@@ -289,12 +336,16 @@ function reply(doc: Publication, trouble: Trouble | HeldTrouble) {
 }
 
 // The refusal of a value that the contract does not declare, or that the caller does not accept.
-function fault({ outputs }: MixedRequirement, trouble: Trouble | HeldTrouble, live: Contract) {
+function fault({ outputs }: SeriesRequirement, trouble: Trouble | HeldTrouble, live: Contract) {
   const { form, correction } = live;
   const number = trouble === 'empty'
     ? form !== 'optional' && form !== 'either'
     : trouble === 'fractional' && form === 'integer';
   const faults = outputs.flatMap(({ name }) => {
+    // The hour is a whole number that is never null, whatever the form of the amounts.
+    if (name === 'hours') {
+      return trouble === 'empty' || trouble === 'fractional' ? ['invalid_reply'] : [];
+    }
     if (name !== 'correction') return number ? ['invalid_reply'] : [];
     if (trouble === 'empty') return ['invalid_reply'];
     if (trouble !== 'corrected') return [];
@@ -360,7 +411,8 @@ function truth(provider: Name, live: Contract, station: string) {
 // The measures each output may return. An ID settles a tie only if an earlier read taught it under a
 // label this caller accepts.
 type Taught = { id: string; title: string }[];
-function known({ outputs }: MixedRequirement, measures: Record<string, Measure[]>, taught: Taught) {
+function known(c: SeriesRequirement, measures: Record<string, Measure[]>, taught: Taught) {
+  const outputs = singles(c);
   const accepted = outputs.flatMap(o => [o.label, ...o.aliases ?? []]);
   const right = outputs.map(o => {
     const fitting = measures[o.name];
@@ -380,9 +432,23 @@ function holdsSeries({ list, extra, notice, ids, title, version }: Contract, tau
   return known ? version === taught : title === 'Precipitation amount';
 }
 
-// Whether a notice covers something the caller asks for. Its labels are always accepted.
-function noticed({ outputs }: MixedRequirement, { notice }: Contract) {
-  return notice === 'operation' || outputs.some(o => o.name === notice);
+// The field that every value of a series has to come from, whichever contract holds it.
+function seriesPaths({ moved }: Contract) {
+  const list = moved ? 'hourly' : 'hours';
+  return ['0', '1'].map(row => ['hour', 'depth'].map(field => ['observed', list, row, field]));
+}
+function returnedPaths(rows: unknown, fields: Map<unknown, Path>) {
+  return (rows as Record<string, unknown>[])
+    .map(row => [fields.get(row.hour), fields.get(row.depth)]);
+}
+// What reads of single values teach, apart from what series teach.
+const isSingle = ([key]: [string, unknown]) => !/^\["(column|key)"/.test(key);
+
+// Whether a notice covers something the caller asks for. Its labels are always accepted, and the
+// amounts of a series share one with the main output.
+function noticed({ outputs }: SeriesRequirement, { notice }: Contract) {
+  return notice === 'operation'
+    || outputs.some(o => (isSeries(o) ? 'Observed' : o.name) === notice);
 }
 
 // The contract as if its operation took no inputs, because Cladogen is not told what the host sent.
@@ -425,6 +491,12 @@ const states = [
   'read a series',
   'refused a series',
   'refused a series that repeats an hour',
+  'read a series that Cladogen asked for',
+  'read a series beside one amount',
+  'read a series that moved',
+  'reused a binding for a series',
+  'refused a series that Cladogen would have asked for',
+  'refused a series that changed its meaning',
   'read one amount after a series taught another with its label',
   'refused a tie between known measures',
   'drift withheld a reply',
@@ -474,10 +546,14 @@ function run(
     live: Contract;
     held?: Publication;
     history: Prior;
+    // The same for what series teach. It is kept apart, so that each read of a single value below
+    // checks that no series changed what it returns.
+    rows: Prior;
     // The evaluator's own record of the IDs that decoded reads returned, and their labels.
     taught: Taught;
     // The meaning version of the amounts in a series, once one has been read.
     series?: string;
+    seriesMoved?: boolean;
     // The keys of the evidence that an ordinary read has confirmed.
     own: Set<string>;
     reads: (Pick<Contract, 'form' | 'inputs' | 'correction'> & {
@@ -489,6 +565,7 @@ function run(
   const start = (live: Contract): Provider => ({
     live,
     history: new Map(),
+    rows: new Map(),
     taught: [],
     own: new Set(),
     reads: [],
@@ -510,6 +587,15 @@ function run(
   // A default proposer cannot be watched. Its count only decides which states were reached.
   const proposed = () => proposer === 'default' ? client.counts.proposals : proposals;
 
+  // Everything that a read of these outputs may rely on.
+  const evidence = ({ history, rows }: Provider, { outputs }: SeriesRequirement): Prior =>
+    outputs.some(isSeries) ? new Map([...history, ...rows]) : history;
+  const learnSeries = (provider: Provider, identities: Prior) => {
+    const { live, rows } = provider;
+    provider.rows = new Map([...rows, ...[...identities].filter(entry => !isSingle(entry))]);
+    if (live.ids !== 'none') provider.series = live.version;
+  };
+
   for (const step of steps) {
     const provider = providers[step.name];
     if (step.act === 'publish') {
@@ -517,10 +603,12 @@ function run(
       continue;
     }
     if (step.act === 'held') {
-      const { history, taught, live } = provider;
+      const { taught, live } = provider;
       const doc = evolve(step.name, live);
       const { contractVersion, body, fields } = reply(doc, step.trouble);
       const asked = { ...ask(shapes[step.shape], 'S17'), inputs: {} };
+      const history = evidence(provider, asked);
+      const single = singles(asked);
       // The host still calls the operation it was written for, which may be gone.
       const intended = evolve(step.name, { ...live, notice: 'none' });
       const [{ get: { operationId } }] = Object.values(intended.paths);
@@ -568,14 +656,19 @@ function run(
         expect(right.map(found => found.length)).toEqual(asked.outputs.map(() => 1));
       } else {
         expect(right.map(found => found.map(m => m.path)))
-          .toEqual(asked.outputs.map(o => [fields.get(outcome.value[o.name])]));
+          .toEqual(single.map(o => [fields.get(outcome.value[o.name])]));
+      }
+      if (single.length < asked.outputs.length) {
+        expect(holdsSeries(live, provider.series)).toBe(true);
+        expect(returnedPaths(outcome.value.hours, fields)).toEqual(seriesPaths(live));
+        learnSeries(provider, fresh.value.identities);
       }
       for (const [{ id, title = live.title }] of right) {
         if (id && accepted.includes(title)) taught.push({ id, title });
       }
       // It teaches what the outputs mean, and nothing about the operation that ordinary reads use.
       provider.history = new Map([
-        ...history,
+        ...provider.history,
         ...[...fresh.value.identities].filter(([key]) => key.startsWith('["output"')),
       ]);
       reach('read a held reply');
@@ -588,14 +681,13 @@ function run(
       const { live } = provider;
       const doc = evolve(step.name, live);
       const { contractVersion, body, fields } = reply(doc, 'none');
-      const rows: Record<string, unknown>[] = (body as any).observed.hours;
+      const rows: Record<string, unknown>[] =
+        (body as any).observed[live.moved ? 'hourly' : 'hours'];
       if (step.repeated && live.list === 'series') rows[1].hour = rows[0].hour;
       const intended = evolve(step.name, { ...live, notice: 'none' });
       const [{ get: { operationId } }] = Object.values(intended.paths);
-      const [wanted] = requirement.outputs;
-      const hour = { name: 'hour', label: 'Hour', scope: null, type: 'number', unit: 'h' };
-      const columns = [hour, { ...wanted, name: 'depth' }];
-      const outputs = [{ name: 'hours', key: 'hour', columns }];
+      const asked = { ...ask({ outputs: ['hours'], alias: false }, 'S17'), inputs: {} };
+      const { outputs } = asked;
       const outcome = attempt(() =>
         client.readReply(step.name, doc, { operationId, outputs }, { contractVersion, body })
       );
@@ -611,14 +703,11 @@ function run(
         continue;
       }
       if (!('value' in outcome)) throw Error('refused a good series as ' + outcome.code);
-      const read = outcome.value.hours as Record<string, unknown>[];
-      expect(read.map(row => [fields.get(row.hour), fields.get(row.depth)])).toEqual(
-        ['0', '1'].map(row => ['hour', 'depth'].map(field => ['observed', 'hours', row, field])),
-      );
+      expect(returnedPaths(outcome.value.hours, fields)).toEqual(seriesPaths(live));
       reach('read a series');
-      // The history of the other reads stays as it is, so each one below checks that a series cannot
-      // change what it returns.
-      if (live.ids !== 'none') provider.series = live.version;
+      const fresh = propound(asked, withoutInputs(doc), evidence(provider, asked));
+      if (!('value' in fresh)) throw Error('a fresh proposal refused a good series');
+      learnSeries(provider, fresh.value.identities);
       continue;
     }
     const { trouble, station, shape } = step;
@@ -685,7 +774,10 @@ function run(
       continue;
     }
 
-    const { history, taught } = provider;
+    const { taught } = provider;
+    const history = evidence(provider, asked);
+    const single = singles(asked);
+    const wantsSeries = single.length < asked.outputs.length;
     const { request, measures } = truth(step.name, live, station);
     const { right, accepted } = known(asked, measures, taught);
     const fresh = propound(asked, basis, history);
@@ -718,6 +810,14 @@ function run(
         reach('refused a tie between known measures');
       }
       reach('refused as ' + code);
+      if (wantsSeries && current && !interrupted) {
+        reach('refused a series that Cladogen would have asked for');
+        const { series } = provider;
+        if (code === 'incompatible_definition' && series && series !== live.version) {
+          expect(holdsSeries(live, series)).toBe(false);
+          reach('refused a series that changed its meaning');
+        }
+      }
       if (current && code === 'ambiguous_match' && live.inputs === 'rival' && !reads.length) {
         reach('refused a parameter that may be an input');
       }
@@ -796,13 +896,26 @@ function run(
       expect(right.map(known => known.length)).toEqual(asked.outputs.map(() => 1));
       reach('returned a declared null');
     } else {
-      const returned = asked.outputs.map(o => fields.get(outcome.value[o.name]));
+      const returned = single.map(o => fields.get(outcome.value[o.name]));
       expect(right.map(known => known.map(m => m.path))).toEqual(returned.map(path => [path]));
+    }
+    if (wantsSeries) {
+      expect(holdsSeries(live, provider.series)).toBe(true);
+      expect(returnedPaths(outcome.value.hours, fields)).toEqual(seriesPaths(live));
+      learnSeries(provider, checked.identities);
+      reach('read a series that Cladogen asked for');
+      if (single.length) reach('read a series beside one amount');
+      if (reused) reach('reused a binding for a series');
+      if (provider.seriesMoved === !live.moved) reach('read a series that moved');
+      provider.seriesMoved = live.moved;
     }
     for (const [{ id, title = live.title }] of right) {
       if (id && accepted.includes(title)) taught.push({ id, title });
     }
-    provider.history = new Map([...history, ...checked.identities]);
+    provider.history = new Map([
+      ...provider.history,
+      ...[...checked.identities].filter(isSingle),
+    ]);
 
     const last = reads.at(-1);
     if (reused) {
@@ -842,7 +955,7 @@ function run(
     if (reused && last && last.inputs !== live.inputs) {
       reach('reused a binding after a parameter became optional, required or was added');
     }
-    if (asked.outputs.some(o => o.scope === null)) reach('read an output that declares no scope');
+    if (single.some(o => o.scope === null)) reach('read an output that declares no scope');
     if (live.list !== 'none' && asked.outputs.some(o => o.name === 'Observed')) {
       reach('read one amount beside a list with its label');
       if (live.list === 'series' && provider.series) {
@@ -877,9 +990,6 @@ const plain: Contract = {
   list: 'none',
   release: 1,
 };
-const reading = (shape: number, station = 'S17'): Step => (
-  { act: 'read', name: 'A', shape, station, trouble: 'none' }
-);
 function world(first: Contract, second: Contract, kinds: Kind[], steps: Step[]): [World] {
   return [{
     contracts: { A: [first, second], B: [plain] },

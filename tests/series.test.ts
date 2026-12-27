@@ -1,23 +1,23 @@
 import { expect, it } from '@jest/globals';
-import { original } from '../dev_docs/research/experiments/weather/client/installed';
-import { requirement } from '../dev_docs/research/experiments/weather/client/requirement';
 import {
-  type Binding,
   type FailureCode,
   type HeldMixedRequirement,
   type HeldSeriesRequirement,
+  type MixedRequirement,
   offline,
   propose,
   ReadError,
   type Requirement,
+  type SeriesBinding,
   type SeriesOutput,
+  type SeriesRequirement,
   session,
   validate,
 } from '../src';
 import { refusal } from './failure';
 
-// An app draws a chart of the rain in each month. The host has the reply, which holds one list for a
-// median year and one for a wet year.
+// An app draws a chart of the rain in each month. The reply holds one list for a median year and one
+// for a wet year. Either the host has the reply, or Cladogen asks for it.
 
 // The documents are written as a publisher would, so they go around the types.
 type Loose = any;
@@ -76,7 +76,26 @@ function fixture() {
   const client = session();
   const check = () => client.checkOutputs('A', doc, wanted);
   const read = () => client.readReply('A', doc, wanted, reply);
-  return { doc, post, media, lists, rows, series, wanted, body, reply, client, check, read };
+  // The same contract and reply, but Cladogen makes the call.
+  const published = () => {
+    const { '/months': { post }, ...others } = doc.paths;
+    const get = { ...post, summary: 'Rain by month', parameters: [] };
+    return { ...doc, paths: { '/months': { get }, ...others } };
+  };
+  const source = offline(published, () => reply.body);
+  const caller = (): SeriesRequirement => ({
+    allowedProviders: ['A'],
+    operation: 'Rain by month',
+    inputs: {},
+    mediaType: 'application/json',
+    contexts: wanted.contexts,
+    outputs: wanted.outputs,
+  });
+  const ask = () => client.read('A', source, caller());
+  return {
+    ...{ doc, post, media, lists, rows, series, wanted, body, reply, client },
+    ...{ check, read, published, source, caller, ask },
+  };
 }
 type Fixture = ReturnType<typeof fixture>;
 
@@ -115,23 +134,25 @@ const replies: [string, Loose[], Loose[]][] = [
   ],
 ];
 it.each(replies)('reads the rows %s', (_, sent, expected) => {
-  const { rows, body, check, read } = fixture();
+  const { rows, body, check, read, ask } = fixture();
   rows.amount.type = ['number', 'null'];
   body.median = sent;
   expect(check()).toBeUndefined();
-  expect(read()).toEqual({ median: expected });
+  for (const run of [read, ask]) expect(run()).toEqual({ median: expected });
 });
 
 it('reads several series beside a single value with the label of a column', () => {
-  const { lists, wanted, body, read } = fixture();
+  const { lists, wanted, body, read, ask } = fixture();
   lists.total = amount(median);
   body.total = 40;
   wanted.outputs.unshift(monthly('wet', wettest), number('total', median));
-  expect(read()).toEqual({
-    wet: [{ month: 1, rain: 90 }, { month: 2, rain: 91 }, { month: 3, rain: 92 }],
-    total: 40,
-    median: year,
-  });
+  for (const run of [read, ask]) {
+    expect(run()).toEqual({
+      wet: [{ month: 1, rain: 90 }, { month: 2, rain: 91 }, { month: 3, rain: 92 }],
+      total: 40,
+      median: year,
+    });
+  }
 });
 
 const amounts = [{ month: 1, amount: 13 }, { month: 2, amount: 20 }, { month: 3, amount: 7 }];
@@ -165,16 +186,16 @@ const places: [string, (f: Fixture) => void][] = [
 it.each(places)('finds a list %s', (_, change) => {
   const f = fixture();
   change(f);
-  expect(f.read()).toEqual({ median: year });
+  for (const run of [f.read, f.ask]) expect(run()).toEqual({ median: year });
 });
 
 it('tells two lists with one label apart by their names', () => {
-  const { lists, series, wanted, read } = fixture();
+  const { lists, series, wanted, read, ask } = fixture();
   lists.wettest = list({ month, amount: amount(median) });
-  expect(read).toThrow(refusal('ambiguous_match'));
+  for (const run of [read, ask]) expect(run).toThrow(refusal('ambiguous_match'));
   wanted.contexts = { Typical: ['median'] };
   for (const column of series.columns) column.scope = 'Typical';
-  expect(read()).toEqual({ median: year });
+  for (const run of [read, ask]) expect(run()).toEqual({ median: year });
 });
 
 it('reads rows that nothing tells apart only if the caller says so', () => {
@@ -233,18 +254,26 @@ const badReplies: [string, FailureCode, string | undefined, (body: Loose) => voi
   }],
 ];
 it.each(badReplies)('refuses the whole series for %s', (_, code, column, change) => {
-  const { rows, series, body, check, read } = fixture();
+  const { rows, series, body, check, read, ask } = fixture();
   rows.month = { ...month, type: ['integer', 'null'] };
   rows.condition = { title: 'Condition', type: 'string', enum: ['dry', 'wet', 'frozen'] };
   series.columns.push(condition);
   for (const row of body.median) row.condition = 'dry';
-  expect(read()).toEqual({ median: year.map(row => ({ ...row, condition: 'dry' })) });
+  const good = { median: year.map(row => ({ ...row, condition: 'dry' })) };
+  for (const run of [read, ask]) expect(run()).toEqual(good);
   change(body);
   expect(check()).toBeUndefined();
-  const error = caught(read);
-  expect(error).toEqual(refusal(code));
-  expect(error).toMatchObject({ stage: 'reply', dispatched: false });
-  expect(error.target).toEqual({ kind: 'output', name: 'median', ...(column && { column }) });
+  for (
+    const [run, at] of [
+      [read, { stage: 'reply', dispatched: false }],
+      [ask, { stage: 'decode', dispatched: true }],
+    ] as const
+  ) {
+    const error = caught(run);
+    expect(error).toEqual(refusal(code));
+    expect(error).toMatchObject(at);
+    expect(error.target).toEqual({ kind: 'output', name: 'median', ...(column && { column }) });
+  }
 });
 
 const badRequests: [string, string | undefined, (series: Loose) => void][] = [
@@ -280,9 +309,9 @@ const badRequests: [string, string | undefined, (series: Loose) => void][] = [
   }],
 ];
 it.each(badRequests)('refuses a request with %s', (_, column, change) => {
-  const { series, check, read } = fixture();
+  const { series, check, read, ask } = fixture();
   change(series);
-  for (const run of [check, read]) {
+  for (const run of [check, read, ask]) {
     const error = caught(run);
     expect(error).toEqual(refusal('invalid_request'));
     expect(error.target).toEqual({ kind: 'output', name: 'median', ...(column && { column }) });
@@ -293,6 +322,10 @@ const rain = amount(median);
 const badContracts: [string, FailureCode, string | undefined, (f: Fixture) => void][] = [
   ['two lists with the label', 'ambiguous_match', 'rain', ({ lists }) => {
     lists.driest = list({ month, amount: rain });
+  }],
+  // The first list has no key, so taking it would report that instead of the tie.
+  ['the label in a list without the key too', 'ambiguous_match', 'rain', ({ lists }) => {
+    lists.wettest = list({ amount: rain });
   }],
   ['a list of numbers with the label', 'ambiguous_match', 'rain', ({ lists }) => {
     lists.driest = { title: median, type: 'array', items: { type: 'number' } };
@@ -379,7 +412,7 @@ const badContracts: [string, FailureCode, string | undefined, (f: Fixture) => vo
 it.each(badContracts)('refuses %s as %s, before the call and after', (_, code, column, change) => {
   const f = fixture();
   change(f);
-  for (const run of [f.check, f.read]) {
+  for (const run of [f.check, f.read, f.ask]) {
     const error = caught(run);
     expect(error).toEqual(refusal(code));
     expect(error).toMatchObject({ stage: 'validate', dispatched: false });
@@ -467,7 +500,7 @@ const removals: [string, FailureCode, (f: Fixture) => void][] = [
 ];
 it.each(removals)('reports a notice for %s as %s', (_, code, change) => {
   const f = fixture();
-  const { post, rows, series, check, read } = f;
+  const { post, rows, series, check, read, ask } = f;
   delete rows.amount;
   post['x-removed'] = [
     { labels: [median], unit: 'mm', parent: 'median' },
@@ -477,7 +510,7 @@ it.each(removals)('reports a notice for %s as %s', (_, code, change) => {
   // A number and text get the same answer.
   for (const column of [number('rain', median), condition]) {
     series.columns = [series.columns[0], column];
-    for (const run of [check, read]) {
+    for (const run of [check, read, ask]) {
       const error = caught(run);
       expect(error).toEqual(refusal(code));
       expect(error.target).toMatchObject({ name: 'median', column: column.name });
@@ -485,25 +518,195 @@ it.each(removals)('reports a notice for %s as %s', (_, code, change) => {
   }
 });
 
-it('refuses a series that Cladogen would have to ask for', () => {
-  // The types do not allow it, so this caller goes around them.
-  const outputs: Loose[] = [{ ...requirement.outputs[0], ...monthly('median', median) }];
-  const caller = { ...requirement, outputs } as Requirement;
-  const source = offline(() => original, () => ({ observed: { rain: 13 } }));
-  const binding = propose(requirement, original, new Map()) as Binding;
-  binding.outputs[0].name = 'median';
-  const run = [
-    () => session().read('A', source, caller),
-    () => session(() => binding).read('A', source, caller),
-    () => propose(caller, original, new Map()),
-    () => validate(caller, original, new Map(), binding),
-  ];
-  for (const read of run) expect(read).toThrow(refusal('invalid_request', 'series'));
+// What a proposal for the fixture has to say, written by hand.
+const proposal = (): SeriesBinding => ({
+  provider: 'A',
+  contractVersion: 'v1',
+  operationId: 'rainByMonth',
+  inputs: {},
+  outputs: [{
+    name: 'median',
+    list: ['median'],
+    columns: [
+      { name: 'month', scope: null, path: ['month'] },
+      { name: 'rain', scope: null, path: ['amount'] },
+    ],
+  }],
+});
+
+it('proposes the path of the list once, and each column from the row', () => {
+  const { caller, published } = fixture();
+  expect(propose(caller() as Requirement, published(), new Map())).toEqual(proposal());
+});
+
+it('reads the rows that a custom proposer points to, whatever order its columns have', () => {
+  const { source, caller } = fixture();
+  const binding = proposal();
+  (binding.outputs[0] as Loose).columns.reverse();
+  expect(session(() => binding).read('A', source, caller())).toEqual({ median: year });
+});
+
+const forgeries: [string, (series: Loose, columns: Loose[]) => void][] = [
+  ['another list', series => {
+    series.list = ['wettest'];
+  }],
+  ['a list that is not there', series => {
+    series.list = ['normal'];
+  }],
+  ['no list', series => {
+    delete series.list;
+  }],
+  ['a list that is text', series => {
+    series.list = 'median';
+  }],
+  ['the list as part of each column', (series, columns) => {
+    series.list = [];
+    for (const column of columns) column.path.unshift('median');
+  }],
+  ['a column from the reply', (_, columns) => {
+    columns[1].path = ['median', 'amount'];
+  }],
+  ['the path of another column', (_, columns) => {
+    columns[1].path = ['month'];
+  }],
+  ['a path that is text', (_, columns) => {
+    columns[1].path = 'amount';
+  }],
+  ['a path with a name of its own', (_, columns) => {
+    columns[1].path = Object.assign(['amount'], { note: 'extra' });
+  }],
+  ['a column missing', (_, columns) => {
+    columns.pop();
+  }],
+  ['a column that nobody asked for', (_, columns) => {
+    columns.push({ name: 'wet', scope: null, path: ['amount'] });
+  }],
+  ['one column twice', (_, columns) => {
+    columns.push({ ...columns[1] });
+  }],
+  ['one column twice and another missing', (_, columns) => {
+    columns[0] = { ...columns[1] };
+  }],
+  ['a column under another name', (_, columns) => {
+    columns[1].name = 'amount';
+  }],
+  ['another scope', (_, columns) => {
+    columns[1].scope = 'Observed';
+  }],
+  ['no scope', (_, columns) => {
+    delete columns[1].scope;
+  }],
+  ['a unit', (_, columns) => {
+    columns[1].unit = 'mm';
+  }],
+  ['a column that is null', (_, columns) => {
+    columns[1] = null;
+  }],
+  ['no columns', series => {
+    delete series.columns;
+  }],
+  ['its own key', series => {
+    series.key = 'month';
+  }],
+  ['a single value instead', series => {
+    delete series.list;
+    delete series.columns;
+    Object.assign(series, { scope: null, path: ['median', 'amount'] });
+  }],
+];
+it.each(forgeries)('refuses a proposal with %s before the call', (_, forge) => {
+  const { source, caller } = fixture();
+  const binding = proposal();
+  const [series] = binding.outputs as Loose[];
+  forge(series, series.columns);
+  const error = caught(() => session(() => binding).read('A', source, caller()));
+  expect(error).toEqual(refusal('invalid_proposal'));
+  expect(error.target).toMatchObject({ kind: 'output', name: 'median' });
   expect(source.executions).toBe(0);
 });
 
+it('refuses a tie or a bad request even if a custom proposer picks a list', () => {
+  const { lists, series, source, caller } = fixture();
+  const client = session(proposal);
+  const ask = () => client.read('A', source, caller());
+  lists.driest = list({ month, amount: rain });
+  expect(ask).toThrow(refusal('ambiguous_match'));
+  delete (series as Loose).key;
+  expect(ask).toThrow(refusal('invalid_request'));
+  expect(source.executions).toBe(0);
+});
+
+it('shows how each column matched in the proof', () => {
+  const { lists, rows, wanted, caller, published } = fixture();
+  Object.assign(rows.amount, identified('rain'));
+  lists.total = amount(median);
+  wanted.outputs.push(number('total', median));
+  const check = (prior: Parameters<typeof propose>[2]) => {
+    const binding = propose(caller() as Requirement, published(), prior);
+    return validate(caller(), published(), prior, binding);
+  };
+  const first = check(new Map());
+  expect(first.proof.outputs).toEqual({
+    median: { month: 'label', rain: 'label' },
+    total: 'label',
+  });
+  // Now the ID is known, so the label no longer has to match.
+  rows.amount.title = 'Reworded';
+  expect(check(first.identities).proof.outputs).toEqual({
+    median: { month: 'label', rain: 'id' },
+    total: 'label',
+  });
+});
+
+it('reads a list that was remembered without a new proposal, but not without a new reply', () => {
+  const { client, body, ask } = fixture();
+  ask();
+  body.median = [{ month: 4, amount: 5 }];
+  expect(ask()).toEqual({ median: [{ month: 4, rain: 5 }] });
+  expect(client.counts).toMatchObject({ proposals: 1, hits: 1, dispatches: 2 });
+});
+
+it('follows a remembered list that moved, and never reads the list that took its place', () => {
+  const { doc, lists, reply, body, ask } = fixture();
+  ask();
+  lists.normal = lists.median;
+  // The same fields at the same path, for another measure.
+  lists.median = list({ month, amount: amount('Snowfall (median)') });
+  Object.assign(body, { normal: body.median, median: body.wettest });
+  doc.info.version = reply.contractVersion = 'v2';
+  expect(ask).toThrow(refusal('stale_reply'));
+  expect(ask()).toEqual({ median: year });
+});
+
+it('refuses a remembered list whose column changed its meaning version', () => {
+  const { doc, rows, source, ask } = fixture();
+  Object.assign(rows.amount, identified('rain'));
+  ask();
+  Object.assign(rows.amount, identified('rain', '2'));
+  doc.info.version = 'v2';
+  expect(ask).toThrow(refusal('stale_reply'));
+  const { executions } = source;
+  expect(ask).toThrow(refusal('incompatible_definition', 'meaning version'));
+  expect(source.executions).toBe(executions);
+});
+
+it('leaves a remembered list once a reply that the host has teaches the ID of another', () => {
+  const { doc, lists, body, wanted, client, reply, ask } = fixture();
+  const old = structuredClone(doc);
+  const { median: renamed } =
+    old.paths['/months'].post.responses['200'].content['application/json'].schema.properties;
+  Object.assign(renamed.items.properties.amount, identified('rain'));
+  // Now another list has the label, and the one with the ID has new wording.
+  const rows = { month, amount: amount('Reworded', identified('rain')) };
+  Object.assign(lists, { normal: list(rows) });
+  body.normal = [{ month: 1, amount: 50 }];
+  expect(ask()).toEqual({ median: year });
+  client.readReply('A', old, wanted, reply);
+  expect(ask()).toEqual({ median: [{ month: 1, rain: 50 }] });
+});
+
 it('keeps the types of requests that ask for no series', () => {
-  const { doc, reply, lists, body, client } = fixture();
+  const { doc, reply, lists, body, client, source, caller } = fixture();
   lists.total = rain;
   body.total = 40;
   const wanted = { operationId: 'rainByMonth', outputs: [number('total', median)] };
@@ -513,8 +716,12 @@ it('keeps the types of requests that ask for no series', () => {
   const values: Record<string, number | string | null> = client.readReply('A', doc, mixed, reply);
   const inferred: typeof values = numbers as ReturnType<typeof client.readReply>;
   expect([numbers, values, inferred]).toEqual([{ total: 40 }, { total: 40 }, { total: 40 }]);
+  const mixedCaller: MixedRequirement = { ...caller(), outputs: [number('total', median)] };
+  const read: typeof values = client.read('A', source, mixedCaller);
+  const same: typeof values = read as ReturnType<typeof client.read>;
+  expect(same).toEqual({ total: 40 });
   type Asked = Parameters<ReturnType<typeof session>['read']>[2]['outputs'][0];
-  // @ts-expect-error A series cannot be asked for in `read` yet.
+  // @ts-expect-error A host that took this type from `read` before series has no use for one.
   const asked: Asked = monthly('median', median);
   expect(asked.name).toBe('median');
 });

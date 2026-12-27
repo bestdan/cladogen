@@ -6,6 +6,9 @@ convention: ../publisher-contract.md
 
 # Read a whole list by the columns the caller names
 
+> [!NOTE]
+> 2026-12-27: `read` can now ask for a series too. It returns the same rows as `readReply`.
+
 ## Context
 
 Many APIs reply with a list, such as the rainfall for each month, and an app that draws a chart needs every row. The rows don't
