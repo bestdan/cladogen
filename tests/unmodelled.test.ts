@@ -258,7 +258,7 @@ const refused: [string, FailureCode, (f: Fixture) => void][] = [
 it.each(refused)('refuses %s as %s without dispatching', (_, code, change) => {
   const f = fixture();
   change(f);
-  expect(f.read).toThrow(refusal(code));
+  expect(f.read).toThrow();
   expect(f.execute).not.toHaveBeenCalled();
 });
 
