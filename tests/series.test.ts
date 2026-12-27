@@ -266,6 +266,9 @@ const badRequests: [string, string | undefined, (series: Loose) => void][] = [
   ['a column that is null', undefined, series => {
     series.columns.push(null);
   }],
+  ['a column that is text', undefined, series => {
+    series.columns.push('rain');
+  }],
   ['a column with no scope', 'rain', series => {
     delete series.columns[1].scope;
   }],
@@ -365,6 +368,9 @@ const badContracts: [string, FailureCode, string | undefined, (f: Fixture) => vo
   }],
   ['a recursive reference', 'invalid_publication', undefined, ({ lists }) => {
     lists.driest.items = { $recursiveRef: '#' };
+  }],
+  ['an operation that is a reference', 'invalid_publication', undefined, ({ doc }) => {
+    doc.paths['/other'] = { get: reference };
   }],
   ['a path that is a reference', 'invalid_publication', undefined, ({ doc }) => {
     doc.paths['/other'] = reference;

@@ -304,8 +304,9 @@ function context(c: MixedCapability, operation: Operation, field: Declaration) {
 export function isSamePath(path: string[], other: string[]) {
   return path.length === other.length && path.every((name, i) => name === other[i]);
 }
+// A caller without type checking can pass text, which `in` would not accept.
 export function isSeries(wanted: Wanted | SeriesOutput): wanted is SeriesOutput {
-  return 'columns' in wanted;
+  return Object.hasOwn(wanted, 'columns');
 }
 
 // What a caller without type checking can get wrong. A missing scope would match an output whose

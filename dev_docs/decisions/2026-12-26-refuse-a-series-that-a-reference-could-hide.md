@@ -15,7 +15,7 @@ A single value has the same gap.
 ## Decision
 
 A series is refused as `invalid_publication` if a `$ref`, `$dynamicRef` or `$recursiveRef` is anywhere in the compared part of the
-reply's schema, or if a path is a `$ref`. The host can fill them in first. Reads of a single value stay as they are.
+reply's schema, or if a path or an operation is a `$ref`. The host can fill them in first. Reads of a single value stay as they are.
 
 ## Consequences
 
