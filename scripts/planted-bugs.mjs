@@ -599,6 +599,10 @@ export const plantedBugs = [
         'value === null && nullable',
         'value === null',
       ]],
+      ['any value is returned for a number that may be null', 'decode.ts', [
+        'value === null && nullable',
+        'nullable',
+      ]],
       ['a fraction is returned for an integer', 'decode.ts', [
         "type === 'integer' ? Number.isInteger(value) : Number.isFinite(value)",
         'Number.isFinite(value)',
@@ -828,6 +832,10 @@ export const plantedBugs = [
       ['a value the publisher does not list is not told apart', 'decode.ts', [
         'values?.find(item => item === value)',
         'value',
+      ]],
+      ['a later change to the publisher’s list changes what a reply may hold', 'engine.ts', [
+        'values: values?.slice(),',
+        'values,',
       ]],
       ['text that states a unit is read without it', 'document.ts', ['units.size || ', '']],
       ['a schema beside the list is ignored', 'document.ts', [

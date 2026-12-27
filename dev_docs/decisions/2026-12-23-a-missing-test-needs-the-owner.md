@@ -6,6 +6,10 @@ convention: ../verification.md
 
 # A pull request that loses a test waits for the owner
 
+> [!NOTE]
+> 2026-12-27: For now every test change waits for the owner, not only one that loses a test. The note in
+> [planted bugs](2026-12-23-judge-test-changes-by-planted-bugs.md) says why.
+
 ## Context
 
 [Planted bugs](2026-12-23-judge-test-changes-by-planted-bugs.md) protect only the behaviour someone listed.

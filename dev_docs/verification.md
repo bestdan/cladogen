@@ -154,8 +154,10 @@ the actions in both, and seed the mistakes that operation makes possible.
 ## Changing tests
 
 CI runs `test-integrity` on every pull request. It looks for signs that a change leaves the tests
-protecting less than they did, so that the owner need not read a test change that passes. Run it locally with
-`just test-integrity`. It takes five to six minutes on 12 cores. CI usually takes four to nine, and stops the job at the
+protecting less than they did. **It misses some, so for now the owner reads every test change, even one that passes.** Of 30
+edits that weakened a test on purpose in December 2026, it [missed 14](decisions/2026-12-23-judge-test-changes-by-planted-bugs.md).
+
+Run it locally with `just test-integrity`. It takes five to six minutes on 12 cores. CI usually takes four to nine, and stops the job at the
 `timeout-minutes` in [`check.yml`](../.github/workflows/check.yml).
 
 In CI, a pull request into `main` passes within a minute if it changes only files that the tests never read, such as this
@@ -168,7 +170,7 @@ change `unread` so that it no longer matches the file, or stop the test from rea
 | It fails when                                                                | What to do                                                 |
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | No test notices a planted bug                                                | Restore the check that noticed it                          |
-| A test that passed on the base is missing, renamed or not passing            | Restore it, or leave the pull request for the owner        |
+| A test that passed on the base is missing, renamed or not passing            | Restore it, or ask the owner to merge without it           |
 | Code in `src` that the base's tests ran no longer runs                       | Restore the case that ran it                               |
 | A test fails, is skipped or focused, or asserts nothing                      | Fix the test                                               |
 | `src` changed and tests run under 90% of its changed statements and branches | Test the behaviour, or delete the code if nothing needs it |
