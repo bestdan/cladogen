@@ -28,7 +28,7 @@ condition to its code and gives the rules to follow when changing the read path.
 | The columns of a series are in different lists                                                                                                            | `validate`                                     | `incompatible_definition` | Ask for each list as a series of its own                      |
 | Malformed parameter, no `paths` or `operationId`, or a `$ref` in what is read                                                                             | `propose` or `validate`                        | `invalid_publication`     | Publisher fixes the contract                                  |
 | Nothing matches, and one of the parts compared is a `$ref`                                                                                                | `propose` or `validate`                        | `invalid_publication`     | Check the caller's wording, then publisher fixes the contract |
-| A series, and a `$ref`, `$dynamicRef` or `$recursiveRef` in the reply's schema, or a path that is a `$ref`                                                | `validate`                                     | `invalid_publication`     | Host fills it in, or publisher fixes the contract             |
+| A series, and a `$ref`, `$dynamicRef` or `$recursiveRef` in what is compared of the reply's schema, or a path that is a `$ref`                            | `validate`                                     | `invalid_publication`     | Host fills it in, or publisher fixes the contract             |
 | Text that is not read, or whose list has none of the caller's values                                                                                      | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                               |
 | Scope, unit, format or meaning version differs, or the operation requires a parameter that the read does not fill                                         | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                               |
 | Malformed proposal, or one that selects an ineligible element                                                                                             | `validate`                                     | `invalid_proposal`        | Reject the proposal                                           |
@@ -76,7 +76,7 @@ They have two stages. `validate` covers the contract and what the caller asked f
 - **Never return part of a series.** One bad row [refuses it all](decisions/2026-12-26-refuse-a-whole-series-for-one-bad-row.md).
   Every value in a row comes from one row of the reply.
 - **Name the column in `target.column`** if one column of a series is to blame.
-- **Keep what a series teaches apart from what a single value teaches.** Otherwise reading one could
+- **Keep what single values, columns and keys teach apart.** Otherwise reading one could
   [change what the other returns](decisions/2026-12-26-learn-columns-apart-from-single-values.md).
 - **Leave out a parameter only if it is plainly optional and no input names it.** Otherwise the request could
   [lack what the caller asked for](decisions/2026-12-25-leave-out-optional-parameters.md).

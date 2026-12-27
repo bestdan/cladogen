@@ -262,8 +262,8 @@ the reply.
   "Month". If two lists have the same labels, tell them apart by name, with `contexts: { Typical: ['median'] }` and the scope
   `Typical` on each column.
 - **Ask for each list once,** with all the columns that you want. To read another list too, add another output.
-- **A `$ref` in the reply's schema, or in place of a path, refuses a series** as `invalid_publication`, because it could hide a
-  second match. Fill each one in first.
+- **A `$ref` in what Cladogen compares of the reply's schema, or in place of a path, refuses a series** as
+  `invalid_publication`, because it could hide a second match. Fill each one in first.
 - **`read` can't ask for a series yet,** and refuses one as `invalid_request`. The type for a request with a series is
   `HeldSeriesRequirement`.
 

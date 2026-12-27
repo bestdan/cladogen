@@ -260,6 +260,9 @@ const badRequests: [string, string | undefined, (series: Loose) => void][] = [
   ['two columns with one name', undefined, series => {
     series.columns.push({ ...series.columns[1] });
   }],
+  ['a column that is null', undefined, series => {
+    series.columns.push(null);
+  }],
   ['a column with no scope', 'rain', series => {
     delete series.columns[1].scope;
   }],
@@ -423,6 +426,25 @@ it('keeps what a series and a single value teach apart', () => {
     const values = client.readReply('A', doc, { ...wanted, outputs }, reply);
     expect(values).toEqual(outputs[0] === series ? { median: year } : { total: 40 });
   }
+});
+
+it('never lets a key choose the list of another column', () => {
+  const { lists, rows, series, body, read } = fixture();
+  rows.month = { ...month, ...identified('month') };
+  lists.wettest = list({ month: { ...month, ...identified('other') }, amount: amount(wettest) });
+  const months = { name: 'median', key: null, columns: [series.columns[0]] };
+  const { key, columns } = { ...series };
+  Object.assign(series, months);
+  expect(read).toThrow(refusal('ambiguous_match'));
+  Object.assign(series, { key, columns });
+  expect(read()).toEqual({ median: year });
+  Object.assign(series, months);
+  expect(read).toThrow(refusal('ambiguous_match'));
+  // The key itself is still followed by its ID.
+  Object.assign(series, { key, columns });
+  rows.month.title = 'Calendar month';
+  expect(read()).toEqual({ median: year });
+  expect(body.median).toHaveLength(year.length);
 });
 
 const text = { title: 'Condition', type: 'string', enum: ['dry', 'wet'] };

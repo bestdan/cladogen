@@ -160,7 +160,8 @@ that is only for Cladogen:
 - **An ID must be unique in the whole reply,** even on a key. Six lists with a "Month" need six IDs, or none.
 - **A [removal notice](#removing-something-on-purpose) for a key covers every list with that key.** If you remove one list, leave
   its key out of the notices.
-- **Any `$ref`, `$dynamicRef` or `$recursiveRef` in the reply's schema refuses the read,** and so does a path that is a `$ref`.
+- **A `$ref`, `$dynamicRef` or `$recursiveRef` in the reply's schema refuses the read,** and so does a path that is a `$ref`. Only
+  one in a part that Cladogen [compares nothing in](#everything-else-in-the-document), such as under `not`, does not.
 
 ### A list with the label of a single value
 
@@ -327,6 +328,8 @@ again from labels.
   for the same element is refused as `invalid_publication`, although a new session would accept it. The runtime cannot
   tell a caller's new wording from a reused ID. If the meaning is the same, keep the main label and add the new wording
   as an alias.
+- **Single values, the keys of lists and their other columns are remembered apart.** A value that moves from a list to a single
+  field must keep its label, because its ID is not recognized there.
 
 ## Limits
 

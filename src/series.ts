@@ -25,7 +25,9 @@ const stage: FailureStage = 'validate';
 
 // Leaving the key out would drop the check for repeated rows by mistake, so only null does.
 function requireColumns({ key, columns }: SeriesOutput, target: OutputTarget) {
-  const names = Array.isArray(columns) ? columns.map(({ name }) => name) : [];
+  const names = Array.isArray(columns) && columns.every(Boolean)
+    ? columns.map(({ name }) => name)
+    : [];
   const keyed = key === null || (typeof key === 'string' && names.includes(key));
   if (!keyed || names.every(name => name === key) || new Set(names).size !== names.length) {
     throw new ReadError('invalid_request', stage, 'missing or repeated columns, or no key', {

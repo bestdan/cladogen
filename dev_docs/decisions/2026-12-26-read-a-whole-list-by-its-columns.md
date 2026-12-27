@@ -17,7 +17,8 @@ An app asks for a series: one output with the columns that it wants. Cladogen re
 in a row come from the same row of the reply.
 
 - **A column is matched like a single value,** by its label or trusted ID, scope, type, and unit or words. Exactly one field
-  among all the lists of the reply must match.
+  among all the lists of the reply must match. The key is
+  [looked for only beside the other columns](2026-12-26-look-for-the-key-beside-the-other-columns.md).
 - **The columns must all be in one list.** If they aren't, the read is refused as `incompatible_definition`.
 - **Only a list of objects can be read.** A list in a list, a list of plain values, one that may be null, or one with rows of
   different shapes is refused.

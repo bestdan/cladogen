@@ -521,8 +521,12 @@ export const plantedBugs = [
     rule: 'dev_docs/decisions/2026-12-26-learn-columns-apart-from-single-values.md',
     bugs: [
       ['a series changes what a single value returns', 'evidence.ts', [
-        "kind === 'output' && target.column !== undefined ? 'column' : kind",
-        'kind',
+        "!rows ? 'output' : list ? 'key' : 'column'",
+        "'output'",
+      ]],
+      ['a key settles a tie between lists', 'evidence.ts', [
+        "list ? 'key' : 'column'",
+        "'column'",
       ]],
     ],
   },

@@ -75,10 +75,10 @@ function candidates<T extends Element>(
   facts: Alias[] = [],
   operationId: (item: T) => string | undefined = () => undefined,
   scope?: string | null,
+  // What this teaches is used only for elements of the same kind.
+  learned: string = target.kind,
 ) {
   const { kind } = target;
-  // A series learns apart from single values, so that neither can change what the other returns.
-  const learned = kind === 'output' && target.column !== undefined ? 'column' : kind;
   const labels = [wanted.label, ...wanted.aliases ?? []].map(normalize);
   const matches = items.flatMap(item => {
     const { identity } = item;
@@ -380,6 +380,9 @@ export function outputs(
     facts,
     () => operation.operationId,
     wanted.scope,
+    // Single values, columns and keys learn apart, so that none can change what another returns. A key
+    // matches in one list, which must not settle a tie between that list and another.
+    !rows ? 'output' : list ? 'key' : 'column',
   );
   const scoped = named.filter(({ item }) => context(c, operation, item) === wanted.scope);
   if (!scoped.length) {
