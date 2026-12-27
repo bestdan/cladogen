@@ -29,6 +29,8 @@ Cladogen follows the `$ref` of a parameter and of its schema, and answers
   can be seen without the schema. So an input that matches nothing is refused as `no_match`, and not as `invalid_publication`.
 - **A schema with a limit beside its `$ref`,** such as `minLength`, belongs to a parameter that can't be filled.
 
+These rules are for a call that Cladogen makes. If the host makes it, nothing in the operation's parameters can refuse the read.
+
 ## Consequences
 
 - Good, because a publisher can move a parameter without stopping the apps that fill it.
