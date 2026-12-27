@@ -302,22 +302,27 @@ async function checkPlantedBugs(suite) {
       [job('dist'), ...asked.map(({ dir }) => ({ ...job(dir), bail: true }))],
       (_, first, second) => ({ unknown: `it stopped at "${first}" and then at "${second}"` }),
     );
+    const { results } = noBug;
+    if (!results) {
+      const why = noBug.unknown ?? `it stopped at "${noBug.stopped}"`;
+      broken.push(`no bug, in the runner of lost-checks: ${why}`);
+      return [];
+    }
     const passed = tests => tests.filter(t => t.status === 'passed');
     const differs = files.find(({ file }, i) => {
-      const names = passed(noBug.results?.[i].tests ?? []).map(t => t.name).sort();
+      const names = passed(results[i].tests).map(t => t.name).sort();
       const expected = passed(testFiles.get(file)).map(t => t.fullName).sort();
-      return noBug.results?.[i].error !== undefined || !isDeepStrictEqual(names, expected);
+      return results[i].error !== undefined || !isDeepStrictEqual(names, expected);
     });
     if (differs) {
-      const { error, tests = [] } = noBug.results?.find(r => r.file === differs.file) ?? {};
-      const why = error ?? tests.find(t => t.status === 'failed')?.reason ?? noBug.stopped
-        ?? noBug.unknown ?? 'other tests ran';
+      const { error, tests } = results.find(r => r.file === differs.file);
+      const why = error ?? tests.find(t => t.status === 'failed')?.reason ?? 'other tests ran';
       broken.push(
         `no bug, in the runner of lost-checks: ${differs.file} does not do as in Jest: ${why}`,
       );
       return [];
     }
-    const tests = new Map(noBug.results.map(result => [result.file, result.tests]));
+    const tests = new Map(results.map(result => [result.file, result.tests]));
     return asked.filter(({ bug }, i) => {
       const { by, problem } = judge(outcomes[i], tests);
       if (problem) broken.push(`${bug}: ${problem}`);

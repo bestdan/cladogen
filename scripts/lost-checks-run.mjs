@@ -122,9 +122,10 @@ export function startRunner({ temp, patience, log }) {
         : second[n];
     });
     if (again.length) {
+      const ends = again.map(i => outcomes[i].stopped ?? outcomes[i].unknown ?? 'ended');
       log(
         `${again.length} runs stopped early, and ran again by themselves: ${
-          again.map(i => outcomes[i].stopped ?? 'ended').slice(0, 5).join(', ')
+          ends.slice(0, 5).join(', ')
         }`,
       );
     }
