@@ -19,7 +19,7 @@ A field can be read only by the title nearest to where it is used. A title that 
 asking for that one is refused.
 
 An `x-scope`, unit or ID beside the `$ref` is added to the definition's. If the two differ, the field can't be read, and both IDs
-are compared. Neither can a field with anything beside its `$ref` that could limit the value, such as `minimum`.
+are compared. A field also can't be read if anything beside its `$ref` could limit the value, such as `minimum`.
 
 ## Consequences
 

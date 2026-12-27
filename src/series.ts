@@ -51,7 +51,8 @@ export function selectSeries(
   requireColumns(wanted, target);
   const { fields } = replyOf(stage, target, operation);
   // Another list, or another operation with this ID, could be behind it. As for a single value, a notice
-  // for a column comes before a reference in the reply.
+  // for a column comes before a reference in the reply. A series with one is never returned, because
+  // `choose` refuses that column if it is still there.
   const hidden = (fields.some(({ skipped }) => skipped === 'reference')
     && !columns.some(column => outputRemoved(c, operation, column)))
     || operationElements(stage, doc).some(({ skipped }) => skipped === 'reference');

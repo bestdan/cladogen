@@ -35,7 +35,8 @@ Parameters and paths are not followed yet.
 
 ## Revisit when
 
-- One pass takes too long on a phone. The pull request that added this gives the times that were measured.
+- One pass takes too long on a phone. [The pull request that added this](https://github.com/bestdan/cladogen/pull/84) gives the
+  times that were measured, and says on what.
 
 ## Confirmation
 

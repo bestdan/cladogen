@@ -90,6 +90,7 @@ function writtenOut(node: Loose, schemas: Loose, inside: string[] = []): Loose {
     );
   }
   if (inside.filter(outer => outer === name).length > 2) return {};
+  if (typeof schemas[name] === 'boolean') return schemas[name];
   return { ...writtenOut(schemas[name], schemas, [...inside, name]), ...beside };
 }
 
@@ -269,6 +270,20 @@ const moved: [string, Loose, Loose, Loose, unknown, Asked?][] = [
     'a value that may be a list beside one amount',
     object({ hours: { title: 'Rainfall', anyOf: [to('Hours'), to('Amount')] }, rain }),
     { Hours: list(amount), Amount: amount },
+    { hours: 99, rain: 13 },
+    'ambiguous_match',
+  ],
+  [
+    'a list or nothing beside one amount',
+    object({ hours: { title: 'Rainfall', anyOf: [list(amount), to('Nothing')] }, rain }),
+    { Nothing: false },
+    { hours: [99], rain: 13 },
+    13,
+  ],
+  [
+    'a list or anything beside one amount',
+    object({ hours: { title: 'Rainfall', anyOf: [list(amount), to('Anything')] }, rain }),
+    { Anything: true },
     { hours: 99, rain: 13 },
     'ambiguous_match',
   ],
@@ -546,17 +561,35 @@ it('names the output that a reference could hide, or the whole series', () => {
 });
 
 const notice = { labels: ['Rainfall'], unit: 'mm' };
-const removals: [string, FailureCode, Loose, Loose, Asked?][] = [
+const hourGone = { labels: ['Hour'], unit: 'h' };
+const [{ columns: [hourColumn, rainColumn] }] = rows.outputs;
+const threeColumns = {
+  outputs: [{
+    name: 'v',
+    key: 'hour',
+    columns: [hourColumn, column('snow', 'Snowfall', 'mm'), rainColumn],
+  }],
+};
+const removals: [string, FailureCode, Loose, Loose, Asked?, Loose?][] = [
   ['nothing else has the label', 'removed', { gone }, {}],
   ['the field is behind a reference', 'invalid_publication', { rain: to('Rain') }, { Rain: rain }],
   ['another field has the label', 'invalid_publication', { rain, gone }, {}],
   ['a column is behind a reference', 'invalid_publication', { hours: to('Rows') }, { Rows }, rows],
   ['a column is gone', 'removed', { hours: list(At), gone }, {}, rows],
+  ['the key is gone', 'removed', { hours: list(object({ rain })), gone }, {}, rows, hourGone],
+  [
+    'a column is gone and the one before it is not',
+    'removed',
+    { hours: list(object({ at: hour, snow: { ...amount, title: 'Snowfall' } })), gone },
+    {},
+    threeColumns,
+  ],
+  ['the key is still there', 'invalid_publication', { hours: Rows, gone }, {}, rows, hourGone],
 ];
 it.each(removals)('answers a removal notice when %s as %s', (
-  ...[, code, properties, schemas, asked]
+  ...[, code, properties, schemas, asked, removed = notice]
 ) => {
-  const get = { 'x-removed': [notice] };
+  const get = { 'x-removed': [removed] };
   expect(answer(publication(object(properties), { schemas, get }), { rain: 13 }, asked)).toBe(code);
 });
 

@@ -62,8 +62,9 @@ function find(doc: unknown, ref: unknown): Json | undefined {
   } catch {
     return undefined;
   }
-  // A schema can be `true` or `false`, which describes no field.
-  return typeof node === 'boolean' ? {} : record(node);
+  // A schema can also be `true`, which allows every value, or `false`, which allows none.
+  if (typeof node === 'boolean') return node ? {} : { enum: [] };
+  return record(node);
 }
 
 // Following gives the same answer wherever a schema is used, so it is done once for each.

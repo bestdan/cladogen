@@ -821,7 +821,9 @@ function run(
       if (wantsSeries && current && !interrupted) {
         reach('refused a series that Cladogen would have asked for');
         const { series } = provider;
-        if (code === 'incompatible_definition' && series && series !== live.version) {
+        // Beside a single value, the refusal may be about that value.
+        const alone = asked.outputs.length === 1;
+        if (alone && code === 'incompatible_definition' && series && series !== live.version) {
           expect(holdsSeries(live, series)).toBe(false);
           reach('refused a series that changed its meaning');
         }

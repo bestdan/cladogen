@@ -900,6 +900,14 @@ export const plantedBugs = [
         'Number(shape.rebased) * 2',
         '0',
       ]],
+      ['a definition that allows nothing allows everything', 'references.ts', [
+        'return node ? {} : { enum: [] };',
+        'return {};',
+      ]],
+      ['a definition that allows everything allows nothing', 'references.ts', [
+        'return node ? {} : { enum: [] };',
+        'return { enum: [] };',
+      ]],
       ['a key is missed if its definition is also in other lists', 'document.ts', [
         'gather(root, shapeOf, list).filter(',
         'gather(root, shapeOf).filter(',
@@ -993,7 +1001,7 @@ export const plantedBugs = [
     rule: 'dev_docs/decisions/2026-12-27-refuse-if-a-reference-could-hide-a-match.md',
     bugs: [
       ['a reference that cannot be followed is skipped', 'evidence.ts', [
-        'if (!removed && fields.some(isReference)) throw unresolved(stage, target);',
+        'if (!removed && !rows && fields.some(isReference)) throw unresolved(stage, target);',
         '',
       ]],
       ['one that cannot be followed is skipped for a series', 'series.ts', [
@@ -1001,8 +1009,12 @@ export const plantedBugs = [
         '(false',
       ]],
       ['a removal is hidden by a reference that cannot be followed', 'evidence.ts', [
+        'if (!removed && !rows && fields.some(isReference))',
+        'if (!rows && fields.some(isReference))',
+      ]],
+      ['a reference hides a removed column that is looked for later', 'evidence.ts', [
+        'if (!removed && !rows && fields.some(isReference))',
         'if (!removed && fields.some(isReference))',
-        'if (fields.some(isReference))',
       ]],
       ['a removed column is hidden by a reference that cannot be followed', 'series.ts', [
         '\n    && !columns.some(column => outputRemoved(c, operation, column))',
