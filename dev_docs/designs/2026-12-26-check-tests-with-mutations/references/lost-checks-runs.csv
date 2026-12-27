@@ -1,0 +1,33 @@
+run,kind,src changed,mutants,old tests,old tests that cannot be compared,mutants lost,new tests,new tests that no mutant breaks,seconds without setup
+149d96e,past commit,yes,1390,0,0,0,41,0,88
+1f9dfab,past commit,no,989,0,0,0,70,45,55
+2056a9e,past commit,yes,961,91,16,0,40,0,25
+4c38ddb,past commit,yes,1250,51,2,0,64,0,67
+5b614a2,past commit,yes,1904,225,4,0,68,0,407
+5e717e2,past commit,yes,997,107,0,0,8,0,63
+6b252bb,past commit,no,989,70,0,0,1,0,35
+75b1330,past commit,yes,1271,0,0,0,17,0,113
+8d62df7,past commit,yes,989,96,3,0,16,0,29
+99d1ee4,past commit,yes,1483,306,9,0,50,0,306
+9a2e5d5,past commit,no,961,131,0,0,0,0,27
+9e69f78,past commit,yes,1581,41,0,0,56,0,96
+a8ff2c8,past commit,no,961,0,0,0,27,2,40
+ab35f5b,past commit,yes,956,62,0,0,7,0,38
+ae33f04,past commit,yes,2159,149,1,0,30,0,270
+d921a2a,past commit,yes,1633,155,1,0,19,0,285
+dbd15e6,past commit,yes,1770,0,0,0,106,0,140
+dbdd175,past commit,yes,1581,262,102,0,11,2,195
+ded4a33,past commit,no,961,0,0,0,0,0,29
+f6bbf31,past commit,no,1770,126,0,0,3,0,185
+fe9b954,past commit,yes,2109,41,0,0,76,0,181
+catalog,"one file, unchanged",no,2159,11,0,0,0,0,177
+errors,"one file, unchanged",no,2159,44,0,0,0,0,235
+fixtures,"one file, unchanged",no,2159,6,0,0,0,0,194
+series,"one file, unchanged",no,2159,104,0,0,0,0,226
+session,"one file, unchanged",no,2159,85,0,0,0,0,299
+text,"one file, unchanged",no,2159,106,0,0,0,0,180
+unmodelled,"one file, unchanged",no,2159,78,0,0,0,0,581
+"unmodelled, part 1 of 4","one file, unchanged",no,540,78,0,0,0,0,167
+"unmodelled, part 2 of 4","one file, unchanged",no,540,78,0,0,0,0,144
+"unmodelled, part 3 of 4","one file, unchanged",no,540,78,0,0,0,0,98
+"unmodelled, part 4 of 4","one file, unchanged",no,539,78,0,0,0,0,83
