@@ -1,9 +1,10 @@
 // Checks that the tests still protect the library, so a change to a test file need not be read to be
 // trusted. dev_docs/verification.md describes the rules.
 //
-//   node scripts/test-integrity.mjs [--base <revision>]
+//   node scripts/test-integrity.mjs [--base <revision> [--allow-skip]]
 //
-// Run from the repository root. Without a base it skips the two comparisons. It rebuilds dist, and never
+// Run from the repository root. Without a base it skips the two comparisons. With --allow-skip it
+// passes at once if nothing but the files in `unread` differs from the base. It rebuilds dist, and never
 // edits src or tests. Anything that stops a rule from being checked is a failure.
 import { execFileSync, spawn } from 'node:child_process';
 import {
@@ -26,8 +27,14 @@ const minChangedCoverage = 90;
 const timeout = 5 * 60_000;
 // Most of the suite's time goes on this file, so it checks a planted bug only if every other file passes.
 const slowTest = 'tests/reuse.test.ts';
+// Files that neither the tests nor this script reads. A change to any other path gets the full check.
+// The copies for planted bugs leave these files out, so that check fails once a test needs one.
+const unread =
+  /^(README\.md|dev_docs\/(?!research\/experiments\/).+\.md|dev_docs\/(decisions|designs)\/.+\.(mjs|patch|py))$/;
 
-const { values: { base } } = parseArgs({ options: { base: { type: 'string' } } });
+const { values: { base, 'allow-skip': allowSkip } } = parseArgs({
+  options: { base: { type: 'string' }, 'allow-skip': { type: 'boolean' } },
+});
 const root = resolve('.');
 const temp = mkdtempSync(join(tmpdir(), 'test-integrity-'));
 const problems = [];
@@ -41,6 +48,23 @@ function git(...args) {
 }
 function fail(rule, lines) {
   if (lines.length) problems.push(rule + ':\n' + lines.map(line => '  - ' + line).join('\n'));
+}
+
+// Lists the changed files if none can affect the result. Otherwise it logs why and returns nothing.
+function onlyUnread() {
+  const list = output => output.split('\0').filter(Boolean);
+  const changed = [
+    // Without renames, a moved file counts at both its old and its new path.
+    ...list(git('diff', '-z', '--name-only', '--no-renames', '--no-ext-diff', base, '--')),
+    ...list(git('ls-files', '-z', '--others', '--exclude-standard')),
+  ];
+  const read = changed.filter(path => !unread.test(path));
+  if (changed.length && !read.length) return changed;
+  console.log(
+    read.length
+      ? `Running in full, because these files may affect the result:\n  - ${read.join('\n  - ')}`
+      : 'Running in full, because nothing differs from the base.',
+  );
 }
 
 function build(dir) {
@@ -234,15 +258,18 @@ async function checkPlantedBugs(suite) {
   // from the bug.
   const queue = [{ bug: 'no bug' }, ...bugs].map((entry, i) => ({ ...entry, name: 'copy-' + i }));
   const total = queue.length;
+  const docs = join(temp, 'dev_docs');
+  cpSync('dev_docs', docs, { recursive: true, filter: path => !unread.test(path) });
   const unnoticed = [];
   const broken = [];
   async function check({ rule, bug, file, edits, name }) {
     const copy = join(temp, name);
     mkdirSync(copy);
-    // Some tests read files from the repository. Only dist differs between copies.
+    // Some tests read files from the repository. Only dist differs between copies. They get no .git,
+    // because it holds the files in `unread` too.
     for (const entry of readdirSync(root)) {
-      if (entry !== 'dist' && entry !== 'package.json') {
-        symlinkSync(join(root, entry), join(copy, entry));
+      if (!['.git', 'dist', 'package.json'].includes(entry) && !unread.test(entry)) {
+        symlinkSync(entry === 'dev_docs' ? docs : join(root, entry), join(copy, entry));
       }
     }
     cpSync(join(root, 'package.json'), join(copy, 'package.json'));
@@ -253,7 +280,7 @@ async function checkPlantedBugs(suite) {
         plant(source, edits ?? []),
       );
     }
-    let noticed = 0;
+    let failed = [];
     let by = '';
     for (const { step, files: paths, note } of steps) {
       // Each step needs its own result file, or one that dies would be judged by the step before it.
@@ -262,16 +289,19 @@ async function checkPlantedBugs(suite) {
       if (tests.length !== expected) {
         throw Error(`the ${step} step ran ${tests.length} of ${expected} tests`);
       }
-      noticed = tests.filter(t => t.status === 'failed').length;
-      if (noticed) {
+      failed = tests.filter(t => t.status === 'failed');
+      if (failed.length) {
         by = note;
         break;
       }
     }
     rmSync(copy, { recursive: true });
-    if (!rule && noticed) throw Error(`${noticed} tests fail in a copy with no bug`);
-    if (rule && !noticed) unnoticed.push(`${bug} (${rule})`);
-    if (rule) console.log(`${String(noticed).padStart(4)} | ${bug}${by}`);
+    if (!rule && failed.length) {
+      const names = failed.map(t => t.fullName).join(', ');
+      throw Error(`tests fail in a copy, which lacks .git and the files in \`unread\`: ${names}`);
+    }
+    if (rule && !failed.length) unnoticed.push(`${bug} (${rule})`);
+    if (rule) console.log(`${String(failed.length).padStart(4)} | ${bug}${by}`);
   }
   console.log(`Tests that notice each planted bug. ${slowTest} runs only if no other test does:`);
   await Promise.all(Array.from({ length: availableParallelism() }, async () => {
@@ -289,11 +319,18 @@ async function checkPlantedBugs(suite) {
 }
 
 try {
-  const head = await measure(root, 'head');
-  checkResults(head.tests);
-  if (base !== undefined) await compare(head);
-  // A failing suite would seem to notice every bug.
-  if (head.tests.every(t => t.status !== 'failed')) await checkPlantedBugs(head.tests);
+  const skipped = allowSkip && base !== undefined && onlyUnread();
+  if (skipped) {
+    console.log(
+      `Nothing to check. The tests read none of the changed files:\n  - ${skipped.join('\n  - ')}`,
+    );
+  } else {
+    const head = await measure(root, 'head');
+    checkResults(head.tests);
+    if (base !== undefined) await compare(head);
+    // A failing suite would seem to notice every bug.
+    if (head.tests.every(t => t.status !== 'failed')) await checkPlantedBugs(head.tests);
+  }
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }
