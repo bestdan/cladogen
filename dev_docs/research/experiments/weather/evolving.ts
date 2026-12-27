@@ -23,6 +23,9 @@ export type Contract = {
   // value, a second one too, only the second, or nothing. Or another text has its label, alone or
   // beside it.
   correction: 'none' | 'listed' | 'grown' | 'narrowed' | 'open' | 'another' | 'twin';
+  // Whether a list beside the amount has its label: a list of amounts, one that may be null, a list
+  // of rows that also have the text, or a list whose amounts share its ID.
+  list: 'none' | 'amounts' | 'optional' | 'rows' | 'shared';
   release: 1 | 2;
 };
 
@@ -74,6 +77,23 @@ function corrections({ moved, ids, correction }: Contract): Record<string, TextS
   const other = (correction === 'another' || correction === 'twin')
     && { basis: text('basis', { enum: ['as_reported'] }) };
   return { ...other, ...own };
+}
+
+function hours({ list }: Contract, amount: OutputSchema, text: TextSchema) {
+  const { 'x-identity': _, ...unidentified } = amount;
+  const { 'x-identity': __, ...correction } = text;
+  const amounts = { type: 'array', items: unidentified };
+  const { title, 'x-scope': scope } = amount;
+  const lists = {
+    amounts,
+    optional: { title, 'x-scope': scope, anyOf: [amounts, { type: 'null' }] },
+    rows: {
+      type: 'array',
+      items: { type: 'object', properties: { depth: unidentified, correction } },
+    },
+    shared: { type: 'array', items: amount },
+  };
+  return list === 'none' ? {} : { hours: lists[list] };
 }
 
 export function evolve(name: Name, contract: Contract): Publication {
@@ -137,6 +157,9 @@ export function evolve(name: Name, contract: Contract): Publication {
     observed.properties.inches = output(inches, 'in', form);
   }
   Object.assign(observed.properties, corrections(contract));
+  const { basis } = corrections({ ...contract, correction: 'another' });
+  // First, so that a proposal that takes it from the list is noticed.
+  observed.properties = { ...hours(contract, own, basis) as object, ...observed.properties };
   // Parts that Cladogen does not read, in a published shape it does not model. A read that finds its
   // output must not notice. One that finds none is refused because of the reference.
   if (extra === 'clutter') {

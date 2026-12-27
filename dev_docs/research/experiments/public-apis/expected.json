@@ -21,12 +21,13 @@
       "no application/json reply": 2
     },
     "tie with the parent as scope": {
-      "ambiguous_match, ambiguous output": 155,
-      "value": 168
+      "value": 170,
+      "ambiguous_match, ambiguous output": 153
     },
     "name in several places": {
       "incompatible_definition, incompatible representation": 846,
-      "ambiguous_match, ambiguous output": 199
+      "ambiguous_match, ambiguous output": 171,
+      "value": 28
     },
     "name in one place": {
       "incompatible_definition, incompatible representation": 1561,
@@ -57,7 +58,8 @@
     },
     "name in several places": {
       "incompatible_definition, incompatible representation": 170,
-      "ambiguous_match, ambiguous output": 33
+      "ambiguous_match, ambiguous output": 29,
+      "value": 4
     }
   },
   "Twilio": {
@@ -93,9 +95,9 @@
       "map": 6
     },
     "definition": {
-      "value": 284,
+      "value": 336,
       "incompatible_definition, incompatible representation": 69,
-      "ambiguous_match, ambiguous output": 87
+      "ambiguous_match, ambiguous output": 35
     },
     "definition, refused though in one plain object": {
       "an object around it has no type": 65
@@ -105,8 +107,8 @@
       "no 200 reply": 3
     },
     "tie with the parent as scope": {
-      "ambiguous_match, ambiguous output": 33,
-      "value": 54
+      "ambiguous_match, ambiguous output": 24,
+      "value": 11
     },
     "name in one place": {
       "value": 262,
@@ -114,7 +116,8 @@
     },
     "name in several places": {
       "incompatible_definition, incompatible representation": 361,
-      "ambiguous_match, ambiguous output": 82
+      "ambiguous_match, ambiguous output": 23,
+      "value": 59
     },
     "name in one place, refused though in one plain object": {
       "an object around it has no type": 57

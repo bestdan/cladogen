@@ -197,20 +197,16 @@ export type Field = Element & {
   textual: boolean;
   // Every value it can hold. Set only for text that can be read.
   values?: string[];
+  // Whether it is a list or sits in one, so that it can never be a single value.
+  inList: boolean;
 };
 const numbers: unknown[] = ['number', 'integer'] satisfies Numeric[];
 const scalars: unknown[] = [...numbers, 'string', 'boolean', 'null'];
-// Where a schema can describe more of the reply. The first two lists describe what the value
-// contains, and the last two describe the value itself.
+// Where a schema can describe more of the reply. The first three describe what the value contains,
+// and the last two describe the value itself.
 const contentMaps = ['properties', 'patternProperties'];
-const contents = [
-  'additionalProperties',
-  'unevaluatedProperties',
-  'items',
-  'prefixItems',
-  'unevaluatedItems',
-  'contains',
-];
+const mapContents = ['additionalProperties', 'unevaluatedProperties'];
+const listContents = ['items', 'prefixItems', 'unevaluatedItems', 'contains'];
 const refinementMaps = ['dependentSchemas'];
 const refinements = ['allOf', 'anyOf', 'oneOf', 'if', 'then', 'else'];
 
@@ -255,6 +251,50 @@ function listedValues(schema: Json, units: Set<unknown>) {
   return only === undefined && isTexts(listed) ? listed : undefined;
 }
 
+type Kind = 'list' | 'null' | 'other';
+function kindOf(value: unknown): Kind {
+  return Array.isArray(value) ? 'list' : value === null ? 'null' : 'other';
+}
+// Whether a schema leaves room for a kind of value. It says yes if it cannot tell, such as for a
+// reference, because calling a single value a list would hide a tie.
+function allows(value: unknown, kind: Kind): boolean {
+  const schema = record(value);
+  if (!schema || isReference(schema)) return value !== false;
+  const { type, enum: listed, const: only } = schema;
+  const names = { list: 'array', null: 'null' };
+  const typed = [type].flat().some(name =>
+    kind === 'other' ? name !== names.list && name !== names.null : name === names[kind]
+  );
+  const some = (nodes: unknown) => !Array.isArray(nodes) || nodes.some(node => allows(node, kind));
+  return (type === undefined || typed)
+    && (!Array.isArray(listed) || listed.some(item => kindOf(item) === kind))
+    && (only === undefined || kindOf(only) === kind)
+    && some(schema.anyOf) && some(schema.oneOf)
+    && [schema.allOf].flat().every(node => allows(node, kind))
+    && (schema.if === undefined || allows(schema.else, kind)
+      || (allows(schema.if, kind) && allows(schema.then, kind)));
+}
+// Whether the value is always a list, or null in its place.
+function isList(schema: Json) {
+  return allows(schema, 'list') && !allows(schema, 'other');
+}
+
+function hasFields(schema: Json) {
+  return schema.type === 'object' && record(schema.properties) !== undefined;
+}
+// What the items of a list are, in whichever part of its schema says so.
+function itemSchemas(schema: Json): Json[] {
+  const parts = refinements.flatMap(key => [schema[key]].flat()).map(record);
+  return [
+    ...listContents.flatMap(key => [schema[key]].flat()).map(record),
+    ...parts.flatMap(part => part ? itemSchemas(part) : []),
+  ].filter(item => item !== undefined);
+}
+function holdsRows(schema: Json) {
+  const items = itemSchemas(schema);
+  return items.length > 0 && items.every(item => hasFields(item) && !isReference(item));
+}
+
 const unitPrefix = 'Unit: ';
 function declaredUnits(schema: Json | undefined) {
   const unit = schema?.['x-unit'];
@@ -270,11 +310,12 @@ function walk(
   path: string[],
   holder?: string,
   inherited?: Element['skipped'],
+  within = false,
 ): Field[] {
   const schema = record(value);
   if (!schema) return [];
   const { type } = schema;
-  const listsFields = type === 'object' && record(schema.properties) !== undefined;
+  const listsFields = hasFields(schema);
   const optional = type === undefined ? numberOrNull(schema.anyOf) : undefined;
   const number = declaredNumber(optional ? [optional.type, 'null'] : type);
   const units = new Set([...declaredUnits(schema), ...declaredUnits(optional)]);
@@ -286,13 +327,16 @@ function walk(
   const context = isReference(schema) ? 'reference' : inherited;
   const skipped = context ?? (listsFields || (plain && path.length) ? undefined : 'unsupported');
   // An object that lists its fields is only their container, so its own title labels no value.
-  // It can still publish an ID, which must not also belong to a field.
+  // It can still publish an ID, which must not also belong to a field. So can a list of such objects.
   const container = listsFields && !isReference(schema);
+  const list = isList(schema);
+  const group = container || (list && holdsRows(schema));
+  const inList = within || list;
   const beyond = skipped ?? 'unsupported';
   const own: Field = {
     path: path as Field['path'],
     holder,
-    label: container ? undefined : text(schema.title),
+    label: group ? undefined : text(schema.title),
     identity: identity(schema),
     skipped: container ? beyond : skipped,
     scope: schema['x-scope'],
@@ -300,20 +344,21 @@ function walk(
     ...number,
     textual: declaresText(schema),
     values: listedValues(schema, units),
+    inList,
   };
   const name = path.at(-1);
   const map = (key: string) => Object.entries(record(schema[key]) ?? {});
-  const list = (key: string) => [schema[key]].flat();
+  const each = (key: string) => [schema[key]].flat();
   return [
     own,
-    ...contentMaps.flatMap(key =>
-      map(key).flatMap(([field, node]) =>
-        walk(node, [...path, field], name, listsFields && key === 'properties' ? skipped : beyond)
-      )
-    ),
-    ...contents.flatMap(list).flatMap(node => walk(node, path, name, beyond)),
-    ...refinementMaps.flatMap(map).flatMap(([, node]) => walk(node, path, holder, beyond)),
-    ...refinements.flatMap(list).flatMap(node => walk(node, path, holder, beyond)),
+    ...contentMaps.flatMap(key => {
+      const state = listsFields && key === 'properties' ? skipped : beyond;
+      return map(key).flatMap(([field, node]) => walk(node, [...path, field], name, state, inList));
+    }),
+    ...mapContents.flatMap(each).flatMap(node => walk(node, path, name, beyond, inList)),
+    ...listContents.flatMap(each).flatMap(node => walk(node, path, name, beyond, true)),
+    ...refinementMaps.flatMap(map).flatMap(([, node]) => walk(node, path, holder, beyond, inList)),
+    ...refinements.flatMap(each).flatMap(node => walk(node, path, holder, beyond, inList)),
   ];
 }
 

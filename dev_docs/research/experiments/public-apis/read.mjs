@@ -9,7 +9,7 @@
 //   name        its published title, or else the field's own name, so fields that share one compete
 //
 // `places` finds where each label sits without using the library. A value is right only if its label
-// sits in one place, and it is the value put there. Returning any other is wrong.
+// sits in one place outside lists, and it is the value put there. Returning any other is wrong.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -136,7 +136,8 @@ function read(group, doc, operationId, label, sharing, body, parent) {
     contexts: parent && { [scopeName]: [parent] },
     outputs: [wanted],
   };
-  const [only, ...others] = sharing;
+  const single = sharing.filter(place => place.where !== 'list');
+  const [only, ...others] = single.length ? single : sharing;
   try {
     const { v } = session().readReply(provider, doc, request, { contractVersion, body });
     const right = others.length ? undefined : only?.value;

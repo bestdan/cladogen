@@ -6,6 +6,10 @@ convention: ../direction.md
 
 # Read each kind of field in its own stage, and follow `$ref` second
 
+> [!NOTE]
+> 2026-12-26: Lists are built before `$ref`, because a host needs them and has no `$ref` in what is compared. Until `$ref` is
+> followed, a series is refused if one could hide a match. The rest of the order is unchanged.
+
 ## Context
 
 [Most of an API](2026-12-25-aim-for-publishers-that-cooperate/README.md) takes every kind of field, and each kind has a

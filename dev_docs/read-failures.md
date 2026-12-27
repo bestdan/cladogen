@@ -21,8 +21,8 @@ condition to its code and gives the rules to follow when changing the read path.
 | A removal notice describes something that is still live                                                                                                   | `propose` or `validate`                        | `invalid_publication`     | Publisher fixes the contract                                  |
 | Several eligible matches, by label or by known ID                                                                                                         | `validate`                                     | `ambiguous_match`         | Ask for disambiguation                                        |
 | An optional parameter that would be left out, but that has the label or known ID of an input                                                              | `validate`                                     | `ambiguous_match`         | Ask for disambiguation                                        |
-| One eligible operation or output, and a part that cannot be read with the same label                                                                      | `validate`                                     | `ambiguous_match`         | Ask for disambiguation                                        |
-| The only match cannot be read, such as an operation that is not a GET or whose path lists parameters                                                      | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                               |
+| One eligible operation or output, and a part outside a list that cannot be read, with the same label                                                      | `validate`                                     | `ambiguous_match`         | Ask for disambiguation                                        |
+| The only match cannot be read, such as an operation that is not a GET or whose path lists parameters, or a value in a list                                | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                               |
 | Malformed parameter, no `paths` or `operationId`, or a `$ref` in what is read                                                                             | `propose` or `validate`                        | `invalid_publication`     | Publisher fixes the contract                                  |
 | Nothing matches, and one of the parts compared is a `$ref`                                                                                                | `propose` or `validate`                        | `invalid_publication`     | Check the caller's wording, then publisher fixes the contract |
 | Text that is not read, or whose list has none of the caller's values                                                                                      | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                               |
@@ -65,6 +65,9 @@ They have two stages. `validate` covers the contract and what the caller asked f
   ask for does not affect the read. A fault in what it did ask for is refused with a code.
 - **Compare every part, even one that cannot be read.** Dropping it would
   [hide a tie or a repeated ID](decisions/2026-12-23-compare-what-is-not-read.md).
+- **Let a field tie only with one in the same number of lists.** A list
+  [never blocks a single value](decisions/2026-12-26-do-not-let-a-list-block-a-single-value.md), but its IDs still count. If a
+  schema leaves room for anything but a list or null, treat it as a single value.
 - **Leave out a parameter only if it is plainly optional and no input names it.** Otherwise the request could
   [lack what the caller asked for](decisions/2026-12-25-leave-out-optional-parameters.md).
 - **Let `removed` replace only a refusal that says nothing fits.** Those are `no_match`, `incompatible_definition` for another
