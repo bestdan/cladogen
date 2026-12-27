@@ -2,6 +2,8 @@ node_modules/
 .expo/
 dist/
 coverage/
+/lost-checks.json
+/test-integrity.json
 *.tsbuildinfo
 .env*
 .DS_Store
