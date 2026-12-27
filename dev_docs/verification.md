@@ -181,9 +181,13 @@ ran is not compared, because the owner reviews that pull request.
 Each planted bug in [`scripts/planted-bugs.mjs`](../scripts/planted-bugs.mjs) is a plausible mistake,
 listed under the document whose rule it breaks.
 
-Every test file except `tests/reuse.test.ts` checks a planted bug first. That file takes most of the suite's time, so it
-runs only if the others all pass. The log marks a bug that only `tests/reuse.test.ts` notices. For any other bug, the
-number of tests that notice it leaves that file out. A copy with no bug always runs every test.
+The tests run on each planted bug until one fails, quickest file first, and the log names that test. Others may notice the bug
+too. `tests/reuse.test.ts` takes most of the suite's time, so it runs only on a bug that every other file misses. A copy with
+no bug always runs every test in Jest.
+
+The bugs do not run in Jest. They use the quicker runner of [`lost-checks`](#lost-checks), which has only part of it. So the same
+tests must also pass there with no bug, or the check fails and says which file does not. A run that crashes or never ends is tried again
+by itself. If that stops too, it counts as noticing the bug only if it stops at the same test.
 
 - **Add one with each new decision record** that a test can confirm. Do the same for a rule in another document if
   breaking it could return a wrong value, use a provider without permission or expose an input value. Plant the mistake a

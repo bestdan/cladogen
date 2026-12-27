@@ -1,4 +1,4 @@
-// Runs test files in this process, with at most one mutant switched on. scripts/lost-checks.mjs starts it and
+// Runs test files in this process, with at most one mutant switched on. scripts/lost-checks-run.mjs starts it and
 // sends it jobs. It uses the parts that Jest runs tests with, but starts none of the rest for each mutant.
 const fs = require('node:fs');
 const { dirname, join, relative, resolve } = require('node:path');
@@ -224,6 +224,7 @@ process.on('message', async ({ root, files, mutant, cover, bail, hitLimit = Infi
     const result = {
       file: job.file,
       error,
+      count: ran.length,
       failed: failed < 0 ? undefined : failed,
       ranOut: ran.findIndex(t => t.ranOut),
     };
