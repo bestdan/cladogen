@@ -205,7 +205,8 @@ message, or is the value of a parameter, a variable or a property called `reason
 error's code, `stage` or `target` counts.
 
 It compares only the test files that changed, or that read shared code or data that did. If there are none, as when only `src` or
-a document changes, it passes at once. The log says which files it compared.
+a document changes, it passes at once. The log says which files it compared. It knows which files a test reads or lists, but not
+ones that a test only looks for, such as with `existsSync`.
 
 Run it locally with `just lost-checks`. In CI, four machines share the mutants. It uses the part of
 [Stryker](https://stryker-mutator.io) that makes mutants, and runs the tests without the rest of Jest, so a test can use only
@@ -234,6 +235,7 @@ to merge past this one.
 Neither of these fails the check. The log lists them, because the check says nothing about them:
 
 - **New tests that no mutant breaks.** Such a test may check nothing. One that only moved or changed its name is not new.
+  It does not try new tests in `tests/reuse.test.ts`.
 - **Old tests that could not be compared.** They fail or cannot load on the new `src`, or they are in `tests/reuse.test.ts`, which is
   too slow to compare. The owner reads every change to that file.
 

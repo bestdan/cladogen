@@ -10,7 +10,7 @@ test-integrity base="origin/main":
 
 # Did a change to the tests lose a check? See dev_docs/verification.md.
 lost-checks base="origin/main":
-    node scripts/lost-checks.mjs all --base "$(git merge-base HEAD {{base}})"
+    base="$(git merge-base HEAD {{base}})" && node scripts/lost-checks.mjs all --base "$base"
 
 # The tests of the check above. CI runs them when it changes.
 test-lost-checks:

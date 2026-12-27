@@ -89,6 +89,8 @@ function compile({ dir, tests }, name, code) {
   }
 }
 
+const children = new Set(); // Every process that runs tests, to stop them if the check ends early.
+
 // Runs each job in a process that is used again, and returns what it reported or where it stopped.
 async function runOnce(jobs, attempt, processes) {
   const outcomes = [];
@@ -109,6 +111,7 @@ async function runOnce(jobs, attempt, processes) {
           execArgv: ['--max-old-space-size=1536'],
           stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
         });
+        children.add(child);
         await new Promise((done, fail) => {
           child.once('message', done);
           child.once('exit', () => fail(Error('The process that runs the tests did not start')));
@@ -598,5 +601,7 @@ try {
   console.error(`\nlost-checks could not finish.\n\n${error.stack}`);
   process.exitCode = 1;
 } finally {
+  for (const child of children) child.kill('SIGKILL');
   rmSync(temp, { recursive: true, force: true });
+  process.exit(); // After an error, other runs still wait for the processes that this just stopped.
 }

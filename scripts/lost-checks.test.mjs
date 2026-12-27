@@ -287,6 +287,24 @@ describe('lost-checks', { concurrency: 4 }, () => {
     ]);
   });
 
+  it('gives the reason last when it stops while other tests still run', async () => {
+    const wrong = `it('is wrong later', async () => {
+      await new Promise(done => setTimeout(done, 3000));
+      expect(1).toBe(2);
+    });`;
+    const { status, log, result } = await compare(
+      { 'tests/pay.test.ts': imports + pays, 'tests/reuse.test.ts': imports + pays },
+      {
+        'tests/pay.test.ts': imports + pays + wrong,
+        'tests/reuse.test.ts': `${imports} it('loops', () => { for (;;); });`,
+      },
+    );
+    assert.equal(status, 1);
+    assert.match(log.split('lost-checks could not finish')[1], /pay\.test\.ts: is wrong later/);
+    assert.doesNotMatch(log, /ENOENT/);
+    assert.equal(result, undefined);
+  });
+
   it('fails unless every new test passes with no mutant, with the slow file too', async () => {
     const old = { 'tests/pay.test.ts': imports + pays, 'tests/reuse.test.ts': imports + pays };
     const wrong = imports + pays.replace('toBe(5)', 'toBe(6)');
