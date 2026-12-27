@@ -2,15 +2,15 @@
 //
 //   node dev_docs/research/experiments/public-apis/run.mjs [--update]
 //
-// Prints a summary to paste into a pull request. Fails on a crash, a wrong value or a count that
+// Prints a summary to paste into a pull request. Fails on a crash, a wrong result or a count that
 // differs from expected.json. --update records the new counts, unless there was a crash or a wrong
-// value: those counts would describe the fault.
+// result: those counts would describe the fault.
 // dev_docs/verification.md says when to run it and what to do about the result.
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs, promisify } from 'node:util';
 import { gunzipSync } from 'node:zlib';
@@ -79,22 +79,51 @@ try {
   );
   execFileSync(process.execPath, [tsc, '-p', config], { stdio: 'inherit' });
 
-  const reports = await Promise.all(files.map(async file => {
-    const args = [join(here, 'read.mjs'), join(temp, 'src/index.js'), file];
-    const { stdout } = await promisify(execFile)(process.execPath, args, { maxBuffer: 1 << 28 });
-    return JSON.parse(stdout);
+  // The slowest first. Half of the processors, so that the computer stays usable.
+  const scripts = [['lists.mjs', 'definition'], ['lists.mjs', 'name'], ['read.mjs']];
+  const jobs = scripts.flatMap(([script, ...pass]) =>
+    files.map((file, i) => ({ i, script, args: [join(temp, 'src/index.js'), file, ...pass] }))
+  );
+  const reports = documents.map(() => ({
+    values: 0,
+    lists: 0,
+    crashes: [],
+    wrong: [],
+    counts: {},
   }));
+  const waiting = [...jobs];
+  await Promise.all(Array.from({ length: Math.ceil(availableParallelism() / 2) }, async () => {
+    for (let job = waiting.shift(); job; job = waiting.shift()) {
+      const args = [join(here, job.script), ...job.args];
+      const { stdout } = await promisify(execFile)(process.execPath, args, { maxBuffer: 1 << 28 });
+      job.report = JSON.parse(stdout);
+    }
+  }));
+  // In a fixed order, whichever ended first. No two scripts or passes count under one name.
+  for (const { i, script, report } of jobs) {
+    reports[i][script === 'read.mjs' ? 'values' : 'lists'] += report.reads;
+    reports[i].crashes.push(...report.crashes);
+    reports[i].wrong.push(...report.wrong);
+    Object.assign(reports[i].counts, report.counts);
+  }
 
   const rows = [
-    '| Document | Reads | Crashes | Wrong values | Counts |',
-    '| --- | --- | --- | --- | --- |',
+    '| Document | Reads of a value | Reads of a list | Crashes | Wrong results | Counts |',
+    '| --- | --- | --- | --- | --- | --- |',
   ];
   const details = [];
   let [faulty, differs] = [false, false];
   documents.forEach(({ name }, i) => {
-    const { reads, crashes, wrong, counts } = reports[i];
+    const { values, lists, crashes, wrong, counts } = reports[i];
     const changed = changes(expected[name], counts);
-    const cells = [name, reads, crashes.length, wrong.length, changed.length ? 'changed' : 'same'];
+    const cells = [
+      name,
+      values,
+      lists,
+      crashes.length,
+      wrong.length,
+      changed.length ? 'changed' : 'same',
+    ];
     rows.push(`| ${cells.join(' | ')} |`);
     const faults = [...crashes, ...wrong];
     faulty ||= faults.length > 0;

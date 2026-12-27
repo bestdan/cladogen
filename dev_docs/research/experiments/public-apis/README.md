@@ -1,34 +1,55 @@
 # Public API documents
 
 Runs the current library on the OpenAPI documents of GitHub, Stripe, Twilio and DigitalOcean. It looks for crashes and wrong
-values, and records what stops each number from being read. [Verification](../../../verification.md#check-real-documents) says
+values or rows, and records what stops each number and list from being read. [Verification](../../../verification.md#check-real-documents) says
 when to run it and what to do about the result.
 
 ```sh
 node dev_docs/research/experiments/public-apis/run.mjs
 ```
 
-It takes under a minute. The first run downloads 25 MB into `.cache`, which is ignored. It never calls a live API.
+It takes about half a minute, or longer if the computer is busy. The first run downloads 25 MB into `.cache`, which is ignored.
+It never calls a live API.
 
 ## How it knows the right answer
 
-The documents have almost no labels and no units that Cladogen reads, so `read.mjs` adds both to a copy, in two passes:
+The documents have almost no labels and no units that Cladogen reads, so the check adds both to a copy, in two passes. For lists,
+text that lists its values is labelled too, because it can be a column.
 
-- **definition:** every definition of a number gets its own label. A tie then means that one definition is used in several places.
-- **name:** each number is labelled with its published `title`, or else its field name. Fields called `id` or `limit` then compete.
+- **definition:** every definition of a field gets its own label. A field that is only a `$ref` shares the label of what it
+  names. A tie then means that one definition is used in several places.
+- **name:** each field is labelled with its published `title`, or else its field name. Fields called `id` or `limit` then compete.
 
-It finds where each label sits without using the library, and puts a different number in each one that is inside a plain object. A read is right only if
-the label sits in one place outside lists, and the value is the one put there. A refusal is always safe, so it is only counted.
+It finds where each label sits without using the library, and puts a different number in each place. A refusal is always safe, so it
+is only counted.
+
+- **A single value** is right only if the label sits in one place outside lists, and the value is the one put there. A list never
+  changes the answer.
+- **A list** gets three rows, and is asked for with all its columns.
+  The rows are right only if each column's label sits in one place among the lists of the reply, all in one list, and every cell is
+  the one put there. The key's label may also be in other lists. After a tie, the list is asked for again, once with the parent's
+  name as the scope and once without the tied columns. Columns of two lists are asked for together, and must be refused.
+
+## What reading lists leaves out
+
+- **The name pass uses `readReply` alone.** The definition pass also uses `checkOutputs` and `read`, which calls `propose` and
+  `validate`, and fails if any of them disagrees. They find a list with the same code, and take most of the time.
+- **A `read` finds the operation by a summary that the check adds,** and the operation has no inputs. The real inputs are not used.
+- **Replies are always good ones.** Null, an empty list, a repeated key and a bad row are left to `tests/series.test.ts`, and so
+  are IDs, removal notices and wrong proposals.
+- **Words repeat,** so a mistake between two rows or lists that hold only the same words could pass.
 
 ## Files
 
-| File             | Contents                                                                               |
-| ---------------- | -------------------------------------------------------------------------------------- |
-| `run.mjs`        | Fetches the documents, compiles `src`, runs `read.mjs` on each and compares the counts |
-| `read.mjs`       | Labels one document, reads every number in it and prints what happened                 |
-| `documents.json` | The address or file, SHA-256 and licence of each document                              |
-| `expected.json`  | The counts from the last accepted run. Written by `--update`                           |
-| `digitalocean/`  | A copy of DigitalOcean's document, with its licence                                    |
+| File             | Contents                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------- |
+| `run.mjs`        | Fetches the documents, compiles `src`, runs the two readers and compares the counts               |
+| `read.mjs`       | Reads every number in one document as a single value and prints what happened                     |
+| `lists.mjs`      | Does the same for every list, in one pass                                                         |
+| `prepare.mjs`    | Adds the labels, and copies in what each `$ref` names                                             |
+| `documents.json` | The address or file, SHA-256 and licence of each document                                         |
+| `expected.json`  | The counts from the last accepted run. Those for lists start with `lists:`. Written by `--update` |
+| `digitalocean/`  | A copy of DigitalOcean's document, with its licence                                               |
 
 ## Use a newer document
 

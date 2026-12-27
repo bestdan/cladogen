@@ -36,20 +36,21 @@ PROPERTY_SEED=$(date +%s) PROPERTY_RUNS=10000 pnpm test reuse
 
 ## Check real documents
 
-Run the library on four public OpenAPI documents before merging a change to `src/document.ts` or `src/evidence.ts`, and
-paste the summary it prints into the pull request.
+Run the library on four public OpenAPI documents before merging a change to `src/document.ts`, `src/evidence.ts` or
+`src/series.ts`, and paste the summary it prints into the pull request.
 
 ```sh
 node dev_docs/research/experiments/public-apis/run.mjs
 ```
 
-It takes under a minute. The first run downloads 25 MB, so a sandboxed agent needs network access for it.
+It reads single values and whole lists, and takes about half a minute. The first run downloads 25 MB, so a sandboxed agent
+needs network access for it.
 
-| It reports               | What to do                                                                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| A crash or a wrong value | It is a bug. Fix it, and add the smallest document that shows it to `tests`                                                    |
-| Changed counts           | Explain why in the pull request, then run again with `--update` to accept them. A higher number of reads is not a reason alone |
-| The same counts          | Nothing                                                                                                                        |
+| It reports                | What to do                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| A crash or a wrong result | It is a bug. Fix it, and add the smallest document that shows it to `tests`                                                    |
+| Changed counts            | Explain why in the pull request, then run again with `--update` to accept them. A higher number of reads is not a reason alone |
+| The same counts           | Nothing                                                                                                                        |
 
 A pass shows little beyond ties and unusual shapes, and does not replace the property test or `test-integrity`. The
 [check's own page](research/experiments/public-apis/README.md) explains how it knows the right answer. The decisions say
