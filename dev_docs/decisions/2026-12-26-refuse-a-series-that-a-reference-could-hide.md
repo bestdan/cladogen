@@ -29,8 +29,8 @@ reply's schema, or if a path or an operation is a `$ref`. The host can fill them
 
 ## Confirmation
 
-`tests/series.test.ts` covers each kind of reference, inside and outside the list, and that a single value beside one is still
-read. `scripts/planted-bugs.mjs` plants a mistake for each.
+`tests/series.test.ts` covers each kind of reference in another list, a `$ref` in a condition or in place of a path or an
+operation, and that a single value beside one is still read. `scripts/planted-bugs.mjs` plants a mistake for each.
 
 ## Alternatives
 

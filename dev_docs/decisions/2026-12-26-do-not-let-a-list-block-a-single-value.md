@@ -8,7 +8,7 @@ convention: ../publisher-contract.md
 
 > [!NOTE]
 > 2026-12-26: An app can now [ask for the rows of a list](2026-12-26-read-a-whole-list-by-its-columns.md). Its columns tie only with
-> fields in other lists. Reads of a single value are unchanged.
+> other fields in a list, the same one or another. Reads of a single value are unchanged.
 
 ## Context
 
