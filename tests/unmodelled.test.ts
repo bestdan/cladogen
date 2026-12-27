@@ -67,8 +67,9 @@ const elsewhere: [string, (f: Fixture) => void][] = [
   ['a field with no title', ({ observed }) => {
     observed.properties.note = { type: 'string' };
   }],
-  ['a field that is a reference', ({ observed }) => {
-    observed.properties.snow = reference;
+  ['a field that is a reference', ({ doc, observed }) => {
+    doc.components = { schemas: { Snow: { type: 'number', title: 'Snowfall' } } };
+    observed.properties.snow = { $ref: '#/components/schemas/Snow' };
   }],
   ['an object whose keys follow a pattern', ({ observed }) => {
     observed.properties.levels = {
@@ -117,8 +118,8 @@ const refused: [string, FailureCode, (f: Fixture) => void][] = [
   ['the wanted operation as an additional operation', 'incompatible_definition', f => {
     f.doc.paths[route] = { additionalOperations: { GET: f.get } };
   }],
-  ['the wanted label on a reference', 'ambiguous_match', ({ observed, rain }) => {
-    observed.properties.copy = { ...reference, title: rain.title, 'x-scope': 'Observed' };
+  ['a field that is a reference to nothing', 'invalid_publication', ({ observed }) => {
+    observed.properties.snow = reference;
   }],
   ['the wanted label on one of several schemas', 'ambiguous_match', ({ observed, rain }) => {
     const { 'x-identity': _, ...copy } = rain;
@@ -329,18 +330,20 @@ it('follows a known ID after every label is gone', () => {
 
 // Puts each malformed value in every place of a document, one at a time.
 const junk = [undefined, null, 5, '', 'text', [], [null], {}, reference];
-type Corruption = { place: string[]; change: (copy: Loose) => void };
+type Corruption = { place: string[]; value: unknown; change: (copy: Loose) => void };
 function corruptions(node: Loose): Corruption[] {
   if (!node || typeof node !== 'object') return [];
   return Object.keys(node).flatMap(key => [
     ...junk.map(value => ({
       place: [key],
+      value,
       change: (copy: Loose) => {
         copy[key] = value;
       },
     })),
-    ...corruptions(node[key]).map(({ place, change }) => ({
+    ...corruptions(node[key]).map(({ place, value, change }) => ({
       place: [key, ...place],
+      value,
       change: (copy: Loose) => change(copy[key]),
     })),
   ]);
@@ -358,6 +361,7 @@ it('answers a document with any one part malformed by the right value or a coded
     ...Object.keys(doc.paths).filter(path => path !== route),
     'put',
     'additionalProperties',
+    'components',
     ...['note', 'snow', 'levels', 'tags', 'either', 'list', 'other'],
   ];
   // The same document with the wanted output in the form that has the most places to go wrong.
@@ -369,20 +373,27 @@ it('answers a document with any one part malformed by the right value or a coded
   rain.anyOf = [{ type: 'number', 'x-unit': 'mm' }, { type: 'null' }];
   const results = [doc, nested].flatMap(whole =>
     corruptions(whole).map(corruption => ({ whole, ...corruption }))
-  ).map(({ whole, place, change }) => {
+  ).map(({ whole, place, value, change }) => {
     const copy = structuredClone(whole);
     change(copy);
     try {
       const { amount } = session().read('A', offline(() => copy, execute), requirement);
-      return { place, outcome: amount };
+      return { place, value, outcome: amount };
     } catch (error) {
-      if (error instanceof ReadError) return { place, outcome: error.code };
+      if (error instanceof ReadError) return { place, value, outcome: error.code };
       throw error;
     }
   });
   const beside = results.filter(({ place }) => place.some(key => unread.includes(key)));
   expect(beside.length).toBeGreaterThan(0);
-  expect(beside.filter(({ outcome }) => outcome !== 13)).toEqual([]);
+  // A reference that leads nowhere could hide the wanted output, so it may refuse the read.
+  const mayRefuse = ({ place, value }: (typeof beside)[0]) =>
+    value === reference || place.includes('components') || place.at(-1) === '$ref';
+  expect(
+    beside.filter(result =>
+      result.outcome !== 13 && !(mayRefuse(result) && result.outcome === 'invalid_publication')
+    ),
+  ).toEqual([]);
   const outcomes = results.map(({ outcome }) => outcome);
   expect(new Set(outcomes.filter(outcome => typeof outcome !== 'string'))).toEqual(new Set([13]));
   // Any other code would blame the caller or the proposer for the publisher's fault.

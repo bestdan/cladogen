@@ -22,7 +22,6 @@ import { refusal } from './failure';
 
 // The documents are written as a publisher would, so they go around the types.
 type Loose = any;
-const reference = { $ref: '#/components/schemas/Other' };
 const none = { type: 'null' };
 const text = { type: 'string', title: 'Precipitation correction', 'x-scope': 'Observed' };
 const both = { enum: ['as_measured', 'wind_corrected'] };
@@ -443,6 +442,10 @@ const kept: [string, (f: Fixture, properties: Loose) => void][] = [
   ['a value is added', (_, properties) => {
     properties.method = { ...method, const: undefined, ...both };
   }],
+  ['the text moves behind a reference', ({ doc }, properties) => {
+    doc.components = { schemas: { Method: method } };
+    properties.method = { $ref: '#/components/schemas/Method' };
+  }],
   // Nothing reads the other two keys, so this goes unnoticed.
   ['another key is filled in', ({ body }, properties) => {
     properties.factor = { type: ['number', 'null'] };
@@ -475,9 +478,6 @@ const lost: [string, FailureCode, (f: Fixture, properties: Loose) => void][] = [
       { type: 'object', properties: { method: { ...method, const: value } } }
     );
     observed.properties.correction = { anyOf: [shape('as_measured'), shape('wind_corrected')] };
-  }],
-  ['the text is behind a reference', 'invalid_publication', (_, properties) => {
-    properties.method = reference;
   }],
 ];
 it.each(lost)('refuses both values before the call after %s', (_, code, change) => {

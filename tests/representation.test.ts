@@ -94,10 +94,6 @@ const unreadable: [string, Loose][] = [
     'x-unit': 'mm',
     anyOf: [number, { ...none, 'x-unit': 'cm' }],
   }],
-  ['an anyOf whose number is a reference', {
-    'x-unit': 'mm',
-    anyOf: [{ ...number, $ref: '#/components/schemas/Other' }, none],
-  }],
   // What the number says of itself could contradict what is said beside it.
   ['an anyOf whose number has its own label', {
     'x-unit': 'mm',

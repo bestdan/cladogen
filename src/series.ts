@@ -1,11 +1,11 @@
 import type { OpenApiDocument, SeriesLocation } from './contract';
 import { decodeValue, lookUp, type Row, type Selection } from './decode';
-import { type Operation, operationElements, replyFields } from './document';
+import { isSamePath, type Operation, operationElements, replyOf } from './document';
 import type { chooser } from './engine';
 import { type FailureStage, type OutputTarget, ReadError } from './errors';
 import {
-  isSamePath,
   type MixedCapability,
+  outputRemoved,
   outputs,
   type Prior,
   requireValue,
@@ -49,23 +49,26 @@ export function selectSeries(
   const target: OutputTarget = { kind: 'output', name: wanted.name };
   const { key, columns } = wanted;
   requireColumns(wanted, target);
-  const fields = replyFields(stage, target, operation);
-  // Another list, or another operation with this ID, could be behind it.
-  const hidden = fields.some(({ refers }) => refers)
-    || operationElements(stage, doc).some(({ skipped }) => skipped === 'reference');
-  if (hidden) {
-    throw new ReadError('invalid_publication', stage, 'unresolved reference for a series', {
-      target,
-    });
-  }
+  const { fields } = replyOf(stage, target, operation);
   const find = (column: Wanted, list?: string[]) => {
     const at = { ...target, column: column.name };
-    const live = outputs(stage, c, operation, column, prior, [], { target: at, fields, list });
+    const live = outputs(stage, c, operation, column, prior, [], { target: at, list });
     const { selection, list: found } = choose(column, live, live[0].item.path, at);
     // A column always sits in a list. From here on, its path starts at the row.
     const path = selection.path.slice(found!.length);
     return { list: found!, target: at, selection: { ...selection, path } };
   };
+  const unresolved = () =>
+    new ReadError('invalid_publication', stage, 'unresolved reference for a series', { target });
+  // Another operation with this ID, or another list, could be behind a reference.
+  if (operationElements(stage, doc).some(({ skipped }) => skipped === 'reference')) {
+    throw unresolved();
+  }
+  if (fields.some(({ skipped }) => skipped === 'reference')) {
+    // As for a single value, a notice comes first. Looking for a column that has one always refuses.
+    columns.filter(column => outputRemoved(c, operation, column)).forEach(column => find(column));
+    throw unresolved();
+  }
   const found = new Map(
     columns.filter(({ name }) => name !== key).map(column => [column.name, find(column)]),
   );

@@ -51,8 +51,8 @@ export const plantedBugs = [
       ]],
       ['contradictory scopes take the first', 'evidence.ts', [' && !others.length', '']],
       ['an object further out names the scope', 'document.ts', [
-        'walk(node, [...path, field], name,',
-        'walk(node, [...path, field], holder ?? name,',
+        'const nextHolder = same ? holder : name;',
+        'const nextHolder = same ? holder : holder ?? name;',
       ]],
       ['a duplicate operation ID is accepted', 'engine.ts', [
         "operationElements('validate', doc).filter(o => o.operationId === b.operationId).length !== 1",
@@ -328,7 +328,7 @@ export const plantedBugs = [
         'if (false)',
       ]],
       ['a changed meaning version is accepted', 'evidence.ts', [
-        'known && known.version !== identity?.version',
+        'known && !taken && known.version !== identity?.version',
         'false',
       ]],
       ['a known ID under another meaning falls back to its label', 'evidence.ts', [
@@ -345,7 +345,7 @@ export const plantedBugs = [
     rule: 'dev_docs/decisions/2026-12-23-compare-what-is-not-read.md',
     bugs: [
       ['a part that cannot be read is dropped from a tie', 'evidence.ts', [
-        'return [...eligible, ...found.filter(m => m.item.skipped)];',
+        'return [...eligible, ...found.filter(m => m.unreadable)];',
         'return eligible;',
       ]],
       ['only GET operations are compared', 'document.ts', [
@@ -361,12 +361,12 @@ export const plantedBugs = [
         'published as Identity | undefined',
       ]],
       ['schemas inside an unread field are not compared', 'document.ts', [
-        'const name = path.at(-1);',
-        'if (!plain && !listsFields) return [own]; const name = path.at(-1);',
+        '\n    edges,\n',
+        '\n    edges: plain || listsFields || readsRows ? edges : [],\n',
       ]],
       ['schemas inside a plain value are not compared', 'document.ts', [
-        'const name = path.at(-1);',
-        'if (plain) return [own]; const name = path.at(-1);',
+        '\n    edges,\n',
+        '\n    edges: plain ? [] : edges,\n',
       ]],
       ['a match hidden by a reference is reported as no match', 'evidence.ts', [
         'if (items.some(isReference)) throw unresolved(stage, target);',
@@ -377,12 +377,12 @@ export const plantedBugs = [
         "method === 'get'",
       ]],
       ['the ID of an object that lists its fields is not compared', 'document.ts', [
-        'identity: identity(schema),',
-        'identity: container ? undefined : identity(schema),',
+        'identity: published,',
+        'identity: listsFields ? undefined : published,',
       ]],
       ['the title of an object that lists its fields is a label', 'document.ts', [
-        'group ? undefined',
-        '(group && !container) ? undefined',
+        'group ? []',
+        '(group && !listsFields) ? []',
       ]],
     ],
   },
@@ -394,32 +394,28 @@ export const plantedBugs = [
         'eligible.length ? scoped : scoped.map(',
       ]],
       ['a list that may be null ties with a single value', 'document.ts', [
-        "allows(schema, 'list') && !allows(schema, 'other')",
-        "allows(schema, 'list') && !allows(schema, 'other') && !allows(schema, 'null')",
+        " && !allows(schema, 'other', outer)",
+        " && !allows(schema, 'other', outer) && !allows(schema, 'null', outer)",
       ]],
       ['a value that may be a list is dropped from a tie', 'document.ts', [
-        "allows(schema, 'list') && !allows(schema, 'other')",
-        "allows(schema, 'list')",
-      ]],
-      ['a list beside a reference is dropped from a tie', 'document.ts', [
-        'if (!schema || isReference(schema)) return value !== false;',
-        'if (!schema) return value !== false;',
+        " && !allows(schema, 'other', outer)",
+        '',
       ]],
       ['a map is taken for a list', 'document.ts', [
-        '...mapContents.flatMap(each).flatMap(node => walk(node, path, name, beyond, inside)),',
-        '...mapContents.flatMap(each).flatMap(node => walk(node, path, name, beyond, inRow)),',
+        "to('content', node)",
+        "to('item', node)",
       ]],
       ['the items of a list that gives no type tie with a single value', 'document.ts', [
-        'walk(node, path, name, state, inRow)',
-        'walk(node, path, name, state, inside)',
+        "to('item', node, open)",
+        "to('content', node, open)",
       ]],
       ['the title of a list of rows is a label', 'document.ts', [
-        'group ? undefined',
-        'container ? undefined',
+        'group ? []',
+        'listsFields ? []',
       ]],
       ['an ID in a list is not compared', 'document.ts', [
-        'identity: identity(schema),',
-        'identity: place.lists ? undefined : identity(schema),',
+        '      ...inside,\n    }));',
+        '      ...inside,\n      ...(visit.lists && { identity: undefined }),\n    }));',
       ]],
       ['a notice is not compared with text in a list', 'evidence.ts', [
         'item.textual && !isReference(item)',
@@ -447,7 +443,7 @@ export const plantedBugs = [
         '(rows || item.lists === 0)',
       ]],
       ['a list whose first rows have another shape is read', 'document.ts', [
-        '\n    && schema.prefixItems === undefined',
+        '\n    && last.prefixItems === undefined',
         '',
       ]],
       ['a list that may be null is read', 'document.ts', [
@@ -475,12 +471,15 @@ export const plantedBugs = [
     rule: 'dev_docs/decisions/2026-12-26-look-for-the-key-beside-the-other-columns.md',
     bugs: [
       ['the key is looked for in every list', 'series.ts', ['find(column, list)', 'find(column)']],
-      ['the key comes from another list', 'evidence.ts', [
-        'isSamePath(field.list, list)',
-        '!isSamePath(field.list, list)',
+      ['the key comes from another list', 'document.ts', [
+        '.filter(field => field.list && isSamePath(field.list, list))',
+        '.filter(field => field.list)',
+      ], [
+        'shapeOf, list)',
+        'shapeOf)',
       ]],
       ['the ID of a key is compared only within its list', 'evidence.ts', [
-        'isRepeated(match.item, fields, inScope)',
+        'isRepeated(match.item, compared, inScope)',
         'isRepeated(match.item, searched, inScope)',
       ]],
     ],
@@ -505,14 +504,8 @@ export const plantedBugs = [
   {
     rule: 'dev_docs/decisions/2026-12-26-refuse-a-series-that-a-reference-could-hide.md',
     bugs: [
-      ['a reference in the reply is skipped', 'series.ts', [
-        'fields.some(({ refers }) => refers)',
-        'false',
-      ]],
-      ['a dynamic reference is skipped', 'document.ts', ["['$ref', '$dynamicRef', ", "['$ref', "]],
-      ['a recursive reference is skipped', 'document.ts', [", '$recursiveRef']", ']']],
       ['a path that is a reference is skipped', 'series.ts', [
-        "skipped === 'reference'",
+        "operationElements(stage, doc).some(({ skipped }) => skipped === 'reference')",
         'false',
       ]],
     ],
@@ -575,33 +568,40 @@ export const plantedBugs = [
         'units.size < 2',
         'true',
       ], [
-        '    units,\n',
-        '    units: units.size < 2 ? units : new Set(),\n',
+        'units: unitsOf(schemas) };',
+        'units: units.size < 2 ? units : new Set() };',
       ]],
       ['a type hides the anyOf beside it', 'document.ts', [
-        '(optional !== undefined || schema.anyOf === undefined)',
+        '(optional !== undefined || last.anyOf === undefined)',
         'true',
       ]],
       ['a type beside an anyOf is dropped from a tie', 'document.ts', [
-        "optional ? [optional.type, 'null'] : type",
-        "optional ? [optional.type, 'null'] : schema.anyOf === undefined ? type : undefined",
+        "optional ? [optional.last.type, 'null'] : type",
+        "optional ? [optional.last.type, 'null'] : last.anyOf === undefined ? type : undefined",
       ]],
-      ['a unit inside an anyOf is ignored', 'document.ts', [', ...declaredUnits(optional)', '']],
+      ['a unit inside an anyOf is ignored', 'document.ts', [', ...optional?.parts ?? []', '']],
       ['any second schema in an anyOf passes for null', 'document.ts', [
-        "other?.type !== 'null' || Object.keys(other).length !== 1",
+        "other?.last.type !== 'null'",
+        '!other',
+      ], [
+        "other.parts.flatMap(Object.keys).some(key => key !== 'type' && key !== '$ref')",
         'false',
       ]],
       ['an anyOf inside an anyOf is ignored', 'document.ts', [
-        'number.anyOf !== undefined',
+        'number.last.anyOf !== undefined',
         'false',
       ]],
       ['a label, scope or ID inside an anyOf is ignored', 'document.ts', [
-        'named || isReference(number)',
-        'isReference(number)',
+        'named || number.limited',
+        'number.limited',
       ]],
       ['a null that was not declared is returned', 'decode.ts', [
         'value === null && nullable',
         'value === null',
+      ]],
+      ['any value is returned for a number that may be null', 'decode.ts', [
+        'value === null && nullable',
+        'nullable',
       ]],
       ['a fraction is returned for an integer', 'decode.ts', [
         "type === 'integer' ? Number.isInteger(value) : Number.isFinite(value)",
@@ -714,11 +714,11 @@ export const plantedBugs = [
         'decode(reply.body)',
       ]],
       ['parameters of an operation the host calls refuse the reply', 'reply.ts', [
-        'import { type Operation, operationElements,',
-        'import { type Operation, openOperation, operationElements,',
+        '  operationElements,\n',
+        '  openOperation,\n  operationElements,\n',
       ], [
         'parameters: [],',
-        "parameters: openOperation('validate', found).parameters,",
+        "parameters: openOperation('validate', found, doc).parameters,",
       ]],
       ['a changed meaning version of a called operation is accepted', 'reply.ts', [
         'prior.get(k)?.version !== identity.version',
@@ -738,8 +738,8 @@ export const plantedBugs = [
         '// What the caller',
       ]],
       ['a removal is hidden by the same label in another scope', 'evidence.ts', [
-        'if (removed) throw gone(stage, target);\n    if (named.some(',
-        'if (named.some(',
+        'if (removed) throw gone(stage, target);\n    throw new',
+        'throw new',
       ]],
       ['a removal is hidden by a part that cannot be read', 'evidence.ts', [
         'if (removed) throw gone(stage, target);\n  if (found.some(',
@@ -833,6 +833,10 @@ export const plantedBugs = [
         'values?.find(item => item === value)',
         'value',
       ]],
+      ['a later change to the publisher’s list changes what a reply may hold', 'engine.ts', [
+        'values: values?.slice(),',
+        'values,',
+      ]],
       ['text that states a unit is read without it', 'document.ts', ['units.size || ', '']],
       ['a schema beside the list is ignored', 'document.ts', [
         'units.size || refined',
@@ -876,6 +880,171 @@ export const plantedBugs = [
       ['live text that cannot be read is reported as removed', 'evidence.ts', [
         'if (removed && live.length) return live;',
         '',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-27-answer-as-if-definitions-were-written-out.md',
+    bugs: [
+      ['a definition is gone through once', 'document.ts', ['count === 2', 'count === 1']],
+      ['the name that holds a definition is ignored', 'document.ts', [
+        'numberOf(nextHolder) * 2 ** 24',
+        '0',
+      ]],
+      ['the name of what a definition describes is ignored', 'document.ts', [
+        ' + numberOf(nextName))',
+        ')',
+      ]],
+      ['a use in a list counts as one outside', 'document.ts', [' + place.lists * 4', '']],
+      ['a use that says it is a list counts as one that does not', 'document.ts', [
+        ' + Number(saysList)',
+        '',
+      ]],
+      ['a use that cannot be read counts as one that can', 'document.ts', [
+        'closures.indexOf(nextClosed) * 12',
+        '0',
+      ]],
+      ['a use below an ID counts as one that is not', 'document.ts', [
+        'Number(shape.rebased) * 2',
+        '0',
+      ]],
+      ['a definition that allows nothing allows everything', 'references.ts', [
+        'return node ? {} : { enum: [] };',
+        'return {};',
+      ]],
+      ['a definition that allows everything allows nothing', 'references.ts', [
+        'return node ? {} : { enum: [] };',
+        'return { enum: [] };',
+      ]],
+      ['a key is missed if its definition is also in other lists', 'document.ts', [
+        'gather(root, shapeOf, list).filter(',
+        'gather(root, shapeOf).filter(',
+      ]],
+      ['each output goes through the reply again', 'document.ts', [
+        'known?.set(responses, reply);',
+        '',
+      ]],
+      ['a read uses what an earlier one found', 'document.ts', [
+        '{ doc, responses }: Operation,',
+        '{ responses, ...rest }: Operation,',
+      ], [
+        'const known = opened.get(doc);',
+        'const doc = rest.doc; const known = kept;',
+      ], [
+        'export function replyOf(',
+        'const kept = new Map<unknown, ReturnType<typeof openReply>>();\nexport function replyOf(',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-27-count-a-definition-that-holds-itself-as-a-tie.md',
+    bugs: [
+      ['a definition inside itself is skipped', 'document.ts', [
+        'if (count === 2) continue;',
+        'if (count === 2 || (count && path.length > 1)) continue;',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-27-read-a-reference-by-its-nearest-title.md',
+    bugs: [
+      ['a title that is replaced is accepted', 'evidence.ts', [
+        '(overridden && !trusted && !supported)',
+        'false',
+      ]],
+      ['a title that is replaced is forgotten', 'evidence.ts', [
+        '!named && accepts(wanted, item.replaced ?? [])',
+        'false',
+      ]],
+      ['a known ID hides a title that is replaced', 'evidence.ts', [
+        'if (!overridden) return [];',
+        'return [];',
+      ]],
+      ['a label that a replaced title shares is learned', 'evidence.ts', [
+        '[other.label, ...other.replaced ?? []].some(',
+        '[other.label].some(',
+      ]],
+      ['only the nearest of two IDs is compared', 'document.ts', [
+        '...conflicting.map(identity => ({ ...own, label: undefined, replaced: [], identity })),',
+        '',
+      ]],
+      ['a field with two IDs is read', 'document.ts', [' && !conflicting.length', '']],
+      ['something that limits a value beside a reference is ignored', 'document.ts', [
+        "limited ? 'unsupported' : undefined",
+        'undefined',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-27-do-not-read-words-that-openapi-3-0-ignores.md',
+    bugs: [
+      ['the OpenAPI version is ignored', 'references.ts', [
+        "/^3\\.[1-9]/.test(text(record(doc)?.openapi) ?? '')",
+        'true',
+      ]],
+      ['words that OpenAPI 3.0 ignores are ignored', 'document.ts', [
+        '!conflicting.length && !overlooked',
+        '!conflicting.length',
+      ]],
+      ['a document that names no version follows the newer rule', 'references.ts', [
+        "text(record(doc)?.openapi) ?? ''",
+        "text(record(doc)?.openapi) ?? '3.1.0'",
+      ]],
+      ['what OpenAPI 3.0 reads is not compared', 'document.ts', [
+        '...(overlooked ? [{ ...own, ...say([last]), identity: identity(last) }] : []),',
+        '',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-27-ignore-words-beside-a-reference-to-an-object.md',
+    bugs: [
+      ['words beside a reference to an object refuse what is inside', 'document.ts', [
+        "limited ? 'unsupported' : undefined",
+        "limited || overlooked ? 'unsupported' : undefined",
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-27-refuse-if-a-reference-could-hide-a-match.md',
+    bugs: [
+      ['a reference that cannot be followed is skipped', 'evidence.ts', [
+        'if (!removed && fields.some(isReference)) throw unresolved(stage, target);',
+        '',
+      ]],
+      ['one that cannot be followed is skipped for a series', 'series.ts', [
+        "if (fields.some(({ skipped }) => skipped === 'reference'))",
+        'if (false)',
+      ]],
+      ['a removal is hidden by a reference that cannot be followed', 'evidence.ts', [
+        'if (!removed && fields.some(isReference))',
+        'if (fields.some(isReference))',
+      ]],
+      ['a reference hides a removed column that is looked for later', 'series.ts', [
+        'columns.filter(column => outputRemoved(c, operation, column)).forEach',
+        'columns.forEach',
+      ]],
+      ['a removed column is hidden by a reference that cannot be followed', 'series.ts', [
+        'columns.filter(column => outputRemoved(c, operation, column)).forEach(column => find(column));',
+        '',
+      ]],
+      ['a dynamic reference is skipped', 'references.ts', ["['$dynamicRef', ", '[']],
+      ['a recursive reference is skipped', 'references.ts', [", '$recursiveRef']", ']']],
+      ['a reference is followed whatever ID is around it', 'references.ts', [
+        'rebased ? undefined : find(',
+        'find(',
+      ]],
+      ['a reference is followed through a schema with its own ID', 'references.ts', [
+        'if (node !== doc && hasOwnBase(node)) return undefined;',
+        '',
+      ]],
+      ['a reference to a key that every object has is followed', 'references.ts', [
+        '!Object.hasOwn(node, key)',
+        '!(key in node)',
+      ]],
+      ['what is beside a reference to a whole response is ignored', 'document.ts', [
+        'chain?.broken || chain?.limited',
+        'chain?.broken',
       ]],
     ],
   },

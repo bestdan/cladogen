@@ -8,6 +8,15 @@ import type {
   OutputNotice,
 } from './contract';
 import { type FailureStage, type FailureTarget, ReadError } from './errors';
+import {
+  type Chain,
+  type Follow,
+  follower,
+  isReference,
+  type Json,
+  record,
+  text,
+} from './references';
 
 // A published document can hold far more than Cladogen reads, in any shape. This module turns the
 // parts a read compares into elements with checked types, so nothing past it meets the document.
@@ -17,22 +26,13 @@ import { type FailureStage, type FailureTarget, ReadError } from './errors';
 export type Element = {
   // Absent when the publisher gives no wording. Such an element matches none.
   label?: string;
+  // Titles that a nearer one replaces. The caller may mean this element by one, but cannot read it so.
+  replaced?: string[];
   identity?: Identity;
-  // Why this element cannot be selected. A reference is not followed, so its content is unknown.
+  // Why this element cannot be selected. If a reference is not followed, its content is unknown.
   skipped?: 'reference' | 'unsupported';
 };
-type Json = Record<string, unknown>;
 
-function record(value: unknown): Json | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Json : undefined;
-}
-function text(value: unknown) {
-  return typeof value === 'string' ? value : undefined;
-}
-function isReference(value: unknown) {
-  const node = record(value);
-  return node !== undefined && Object.hasOwn(node, '$ref');
-}
 function identity(node: Json) {
   const published = record(node['x-identity']);
   // Without a usable ID of its own, it would share one with every other such element.
@@ -126,6 +126,7 @@ export type ParameterElement = Element & Location & {
   format?: unknown;
 };
 export type Operation = {
+  doc: OpenApiDocument;
   route: string;
   operationId: string;
   parameters: ParameterElement[];
@@ -146,7 +147,11 @@ const optionalPlaces = ['query', 'header', 'cookie'];
 
 // A fault in a parameter is a fault in the read, unless the parameter is plainly optional and its
 // name, label and ID can still be compared.
-export function openOperation(stage: FailureStage, element: OperationElement): Operation {
+export function openOperation(
+  stage: FailureStage,
+  element: OperationElement,
+  doc: OpenApiDocument,
+): Operation {
   const { route, operationId, body } = element;
   const fault = (reason: string) =>
     new ReadError('invalid_publication', stage, reason, { target: { kind: 'operation' } });
@@ -179,7 +184,7 @@ export function openOperation(stage: FailureStage, element: OperationElement): O
       format: schema?.format,
     };
   });
-  return { route, operationId, parameters, ...replySource(body) };
+  return { doc, route, operationId, parameters, ...replySource(body) };
 }
 
 export type Field = Element & {
@@ -187,7 +192,8 @@ export type Field = Element & {
   path: Binding['outputs'][0]['path'];
   // The name of whatever directly holds the field.
   holder?: string;
-  scope?: unknown;
+  // Every scope it states.
+  scopes: unknown[];
   // Every unit it states. One that is not text is kept, because it still contradicts another.
   units: Set<unknown>;
   // Set only for a number. A reply may hold null only if the publisher declared it.
@@ -197,12 +203,10 @@ export type Field = Element & {
   textual: boolean;
   // Every value it can hold. Set only for text that can be read.
   values?: string[];
-  // How many lists it sits in. A list counts itself too, because its title names what it holds.
+  // How many lists it sits in, up to two. A list counts itself too, because its title names what it holds.
   lists: number;
   // The path of the outermost of those lists. `path` starts with it, and the rest is the way from the row.
   list?: string[];
-  // Whether it refers to a schema that is not followed, which could hide another field.
-  refers: boolean;
 };
 const numbers: unknown[] = ['number', 'integer'] satisfies Numeric[];
 const scalars: unknown[] = [...numbers, 'string', 'boolean', 'null'];
@@ -213,21 +217,24 @@ const mapContents = ['additionalProperties', 'unevaluatedProperties'];
 const listContents = ['items', 'prefixItems', 'unevaluatedItems', 'contains'];
 const refinementMaps = ['dependentSchemas'];
 const refinements = ['allOf', 'anyOf', 'oneOf', 'if', 'then', 'else'];
-const references = ['$ref', '$dynamicRef', '$recursiveRef'];
 
 // The number in an `anyOf` that offers only a number or null. A label, scope or ID of its own could
 // contradict the ones beside the `anyOf`, so a schema that has any is not this form.
-function numberOrNull(anyOf: unknown) {
+function numberOrNull(anyOf: unknown, follow: (node: Json) => Chain) {
   if (!Array.isArray(anyOf) || anyOf.length !== 2) return undefined;
-  const schemas = anyOf.map(record);
-  const number = schemas.find(schema => numbers.includes(schema?.type));
-  const other = schemas.find(schema => schema !== number);
-  if (!number || other?.type !== 'null' || Object.keys(other).length !== 1) return undefined;
+  const chains = anyOf.map(record).map(schema => schema && follow(schema));
+  const number = chains.find(chain => numbers.includes(chain?.last.type));
+  const other = chains.find(chain => chain !== number);
+  if (!number || other?.last.type !== 'null') return undefined;
+  if (other.parts.flatMap(Object.keys).some(key => key !== 'type' && key !== '$ref')) {
+    return undefined;
+  }
   // Like one beside a `type`, it could contradict the type.
-  if (number.anyOf !== undefined) return undefined;
-  const named = text(number.title) !== undefined || number['x-scope'] !== undefined
-    || identity(number) !== undefined;
-  return named || isReference(number) ? undefined : number;
+  if (number.last.anyOf !== undefined) return undefined;
+  const named = number.parts.some(part =>
+    text(part.title) !== undefined || part['x-scope'] !== undefined || identity(part) !== undefined
+  );
+  return named || number.limited || overlooks(number) ? undefined : number;
 }
 
 function declaredNumber(type: unknown): Pick<Field, 'type' | 'nullable'> | undefined {
@@ -237,11 +244,12 @@ function declaredNumber(type: unknown): Pick<Field, 'type' | 'nullable'> | undef
 }
 
 // A list of text says so too, if nothing gives a type.
-function declaresText(schema: Json) {
-  const alternatives = [schema.anyOf, schema.oneOf].flat().map(record);
-  return [schema, ...alternatives].some(node =>
-    node?.type === undefined
-      ? [node?.const, node?.enum].flat().some(value => typeof value === 'string')
+function declaresText(parts: Json[], follow: (node: Json) => Chain) {
+  const alternatives = parts.flatMap(({ anyOf, oneOf }) => [anyOf, oneOf].flat()).map(record)
+    .flatMap(node => node ? follow(node).parts : []);
+  return [...parts, ...alternatives].some(node =>
+    node.type === undefined
+      ? [node.const, node.enum].flat().some(value => typeof value === 'string')
       : [node.type].flat().includes('string')
   );
 }
@@ -261,145 +269,352 @@ function kindOf(value: unknown): Kind {
   return Array.isArray(value) ? 'list' : value === null ? 'null' : 'other';
 }
 // Whether a schema leaves room for a kind of value. It says yes if it cannot tell, such as for a
-// reference, because calling a single value a list would hide a tie.
-function allows(value: unknown, kind: Kind): boolean {
-  const schema = record(value);
-  if (!schema || isReference(schema)) return value !== false;
-  const { type, enum: listed, const: only } = schema;
-  const names = { list: 'array', null: 'null' };
-  const typed = [type].flat().some(name =>
-    kind === 'other' ? name !== names.list && name !== names.null : name === names[kind]
-  );
-  const some = (nodes: unknown) => !Array.isArray(nodes) || nodes.some(node => allows(node, kind));
-  return (type === undefined || typed)
-    && (!Array.isArray(listed) || listed.some(item => kindOf(item) === kind))
-    && (only === undefined || kindOf(only) === kind)
-    && some(schema.anyOf) && some(schema.oneOf)
-    && [schema.allOf].flat().every(node => allows(node, kind))
-    && (schema.if === undefined || allows(schema.else, kind)
-      || (allows(schema.if, kind) && allows(schema.then, kind)));
-}
-// Whether the value is always a list, or null in its place.
-function isList(schema: Json) {
-  return allows(schema, 'list') && !allows(schema, 'other');
+// schema that leads back to itself, because calling a single value a list would hide a tie.
+type Allows = (value: unknown, kind: Kind, rebased: boolean) => boolean;
+function kindReader(follow: Follow): Allows {
+  const answers = new Map<Json, Record<string, boolean>>();
+  const allowsPart = (schema: Json, kind: Kind, rebased: boolean) => {
+    const { type, enum: listed, const: only } = schema;
+    const names = { list: 'array', null: 'null' };
+    const typed = [type].flat().some(name =>
+      kind === 'other' ? name !== names.list && name !== names.null : name === names[kind]
+    );
+    const one = (node: unknown) => allows(node, kind, rebased);
+    const some = (nodes: unknown) => !Array.isArray(nodes) || nodes.some(one);
+    return (type === undefined || typed)
+      && (!Array.isArray(listed) || listed.some(item => kindOf(item) === kind))
+      && (only === undefined || kindOf(only) === kind)
+      && some(schema.anyOf) && some(schema.oneOf)
+      && [schema.allOf].flat().every(one)
+      && (schema.if === undefined || one(schema.else) || (one(schema.if) && one(schema.then)));
+  };
+  const allows: Allows = (value, kind, rebased) => {
+    const schema = record(value);
+    if (!schema) return value !== false;
+    const known = answers.get(schema) ?? {};
+    answers.set(schema, known);
+    const question = `${kind} ${rebased}`;
+    if (known[question] === undefined) {
+      known[question] = true;
+      const chain = follow(schema, rebased);
+      known[question] = chain.counted.every(part => allowsPart(part, kind, chain.rebased));
+    }
+    return known[question];
+  };
+  return allows;
 }
 
 function hasFields(schema: Json) {
   return schema.type === 'object' && record(schema.properties) !== undefined;
 }
-// What the items of a list are, in whichever part of its schema says so.
-function itemSchemas(schema: Json): Json[] {
-  const parts = refinements.flatMap(key => [schema[key]].flat()).map(record);
-  return [
-    ...listContents.flatMap(key => [schema[key]].flat()).map(record),
-    ...parts.flatMap(part => part ? itemSchemas(part) : []),
-  ].filter(item => item !== undefined);
-}
-function holdsRows(schema: Json) {
-  const items = itemSchemas(schema);
-  return items.length > 0 && items.every(item => hasFields(item) && !isReference(item));
+// Whether every item of a list is an object that lists its fields, whichever part of its schema says
+// what the items are.
+function holdsRows(list: Chain, follow: Follow) {
+  const seen = new Set<Json>();
+  const chains = [list];
+  let rows = 0;
+  for (const { parts, rebased } of chains) {
+    const under = (keys: string[]) =>
+      parts.flatMap(part => keys.flatMap(key => [part[key]].flat())).map(record)
+        .filter(schema => schema !== undefined);
+    for (const item of under(listContents)) {
+      if (!hasFields(follow(item, rebased).last)) return false;
+      rows++;
+    }
+    for (const part of under(refinements)) {
+      if (!seen.has(part)) chains.push(follow(part, rebased));
+      seen.add(part);
+    }
+  }
+  return rows > 0;
 }
 
 const unitPrefix = 'Unit: ';
-function declaredUnits(schema: Json | undefined) {
-  const unit = schema?.['x-unit'];
-  const description = text(schema?.description);
+function declaredUnits(schema: Json) {
+  const unit = schema['x-unit'];
+  const description = text(schema.description);
   return [
     ...(unit === undefined ? [] : [unit]),
     ...(description?.startsWith(unitPrefix) ? [description.slice(unitPrefix.length)] : []),
   ];
 }
+// Whether the publisher wrote something beside a reference that OpenAPI 3.0 says to ignore, but that
+// Cladogen compares.
+function overlooks({ parts, counted }: Chain) {
+  return parts.filter(part => !counted.includes(part)).some(part =>
+    ['title', 'x-scope', 'x-identity'].some(key => part[key] !== undefined)
+    || declaredUnits(part).length > 0
+  );
+}
 
-// The lists around a schema, and whether a schema around it already says that its value is a list.
-type Place = Pick<Field, 'lists' | 'list'> & { isList?: boolean };
+// What a schema says about a field, wherever the field is.
+type Facts = Omit<Field, 'path' | 'holder' | 'skipped' | 'lists' | 'list'>;
+// A way from one schema to another: to a field, to what a map holds, to what a list holds, or to more
+// about the same value.
+type Edge = {
+  to: Json;
+  way: 'field' | 'content' | 'item' | 'same';
+  field?: string;
+  // Whether what it leads to can be read, if this schema can.
+  open: boolean;
+};
+type Shape = {
+  // The field itself first. The others can only be compared.
+  facts: Facts[];
+  readable: boolean;
+  // Why nothing inside it can be read either.
+  closed: Element['skipped'];
+  isList: boolean;
+  rebased: boolean;
+  edges: Edge[];
+};
 
-// A field in the rows of a list can be read, but only as a column. `lists` tells the two apart.
-function walk(
-  value: unknown,
-  path: string[],
-  holder?: string,
-  inherited?: Element['skipped'],
-  place: Place = { lists: 0 },
-): Field[] {
-  const schema = record(value);
-  if (!schema) return [];
-  const { type } = schema;
-  const listsFields = hasFields(schema);
-  const optional = type === undefined ? numberOrNull(schema.anyOf) : undefined;
-  const number = declaredNumber(optional ? [optional.type, 'null'] : type);
-  const units = new Set([...declaredUnits(schema), ...declaredUnits(optional)]);
+function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows): Shape {
+  const chain = follow(schema, outer);
+  const { parts, last, broken, limited, rebased } = chain;
+  const { type } = last;
+  const inner = (node: Json) => follow(node, rebased);
+  const listsFields = hasFields(last);
+  const optional = type === undefined ? numberOrNull(last.anyOf, inner) : undefined;
+  const number = declaredNumber(optional ? [optional.last.type, 'null'] : type);
+  const unitsOf = (schemas: Json[]) =>
+    new Set([...schemas, ...optional?.parts ?? []].flatMap(declaredUnits));
+  const units = unitsOf(parts);
   // A number whose units disagree, or whose `type` an `anyOf` could contradict, is not read. It may
   // be the one the caller wants, so it still counts as a tie.
   const plain = number
-    ? units.size < 2 && (optional !== undefined || schema.anyOf === undefined)
+    ? units.size < 2 && (optional !== undefined || last.anyOf === undefined)
     : scalars.includes(type);
-  const context = isReference(schema) ? 'reference' : inherited;
-  const skipped = context ?? (listsFields || (plain && path.length) ? undefined : 'unsupported');
   // An object that lists its fields is only their container, so its own title labels no value.
   // It can still publish an ID, which must not also belong to a field. So can a list of such objects.
-  const container = listsFields && !isReference(schema);
-  const listed = isList(schema);
-  const group = container || (listed && holdsRows(schema));
-  const beyond = skipped ?? 'unsupported';
-  // The same value, what an object in it holds, and what a list in it holds.
-  const same = { ...place, isList: place.isList || listed };
-  const inRow = { lists: place.lists + 1, list: place.list ?? path };
-  const inside = same.isList ? inRow : { lists: place.lists, list: place.list };
-  // The first rows can have another shape. A list that may be null is not read either.
-  const item = record(schema.items);
-  const readsRows = type === 'array' && item !== undefined && hasFields(item)
-    && schema.prefixItems === undefined;
-  const own: Field = {
-    path: path as Field['path'],
-    holder,
-    label: group ? undefined : text(schema.title),
-    identity: identity(schema),
-    skipped: container ? beyond : skipped,
-    scope: schema['x-scope'],
-    units,
-    ...number,
-    textual: declaresText(schema),
-    values: listedValues(schema, units),
-    ...inside,
-    refers: references.some(key => Object.hasOwn(schema, key)),
+  const isList = allows(schema, 'list', outer) && !allows(schema, 'other', outer);
+  const group = listsFields || (isList && holdsRows(chain, follow));
+  const say = (schemas: Json[]) => {
+    const [label, ...replaced] = new Set(
+      group ? [] : schemas.map(({ title }) => text(title)).filter(title => title !== undefined),
+    );
+    const scopes = schemas.map(part => part['x-scope']).filter(scope => scope !== undefined);
+    return { label, replaced, scopes, units: unitsOf(schemas) };
   };
-  const name = path.at(-1);
-  const map = (key: string) => Object.entries(record(schema[key]) ?? {});
-  const each = (key: string) => [schema[key]].flat();
-  return [
-    own,
-    ...contentMaps.flatMap(key => {
-      const state = listsFields && key === 'properties' ? skipped : beyond;
-      return map(key).flatMap(([field, node]) => walk(node, [...path, field], name, state, inside));
-    }),
-    ...mapContents.flatMap(each).flatMap(node => walk(node, path, name, beyond, inside)),
-    ...listContents.flatMap(key => {
-      const state = readsRows && key === 'items' ? context : beyond;
-      return each(key).flatMap(node => walk(node, path, name, state, inRow));
-    }),
-    ...refinementMaps.flatMap(map).flatMap(([, node]) => walk(node, path, holder, beyond, same)),
-    ...refinements.flatMap(each).flatMap(node => walk(node, path, holder, beyond, same)),
-  ];
+  const [published, ...others] = parts.map(identity).filter(found => found !== undefined);
+  const conflicting = others.filter(({ id, version }) =>
+    id !== published.id || version !== published.version
+  );
+  const own: Facts = {
+    ...say(parts),
+    identity: published,
+    ...number,
+    textual: declaresText(parts, inner),
+    values: listedValues(last, units),
+  };
+  const overlooked = overlooks(chain);
+  // The first rows can have another shape. A list that may be null is not read either.
+  const item = record(last.items);
+  const readsRows = type === 'array' && item !== undefined && hasFields(inner(item).last)
+    && last.prefixItems === undefined;
+  const edges = parts.flatMap((part): Edge[] => {
+    const map = (key: string) => Object.entries(record(part[key]) ?? {});
+    const each = (key: string) => {
+      const value = part[key];
+      return value === undefined ? [] : Array.isArray(value) ? value : [value];
+    };
+    const to = (way: Edge['way'], node: unknown, open = false, field?: string): Edge[] => {
+      const found = record(node);
+      return found ? [{ to: found, way, open, field }] : [];
+    };
+    return [
+      ...contentMaps.flatMap(key => {
+        const open = part === last && listsFields && key === 'properties';
+        return map(key).flatMap(([field, node]) => to('field', node, open, field));
+      }),
+      ...mapContents.flatMap(each).flatMap(node => to('content', node)),
+      ...listContents.flatMap(key => {
+        const open = part === last && readsRows && key === 'items';
+        return each(key).flatMap(node => to('item', node, open));
+      }),
+      ...refinementMaps.flatMap(map).flatMap(([, node]) => to('same', node)),
+      ...refinements.flatMap(each).flatMap(node => to('same', node)),
+    ];
+  });
+  return {
+    facts: [
+      own,
+      ...conflicting.map(identity => ({ ...own, label: undefined, replaced: [], identity })),
+      // What the definition says without the words beside the reference.
+      ...(overlooked ? [{ ...own, ...say([last]), identity: identity(last) }] : []),
+    ],
+    readable: plain && !listsFields && !conflicting.length && !overlooked,
+    closed: broken ? 'reference' : limited ? 'unsupported' : undefined,
+    isList,
+    rebased,
+    edges,
+  };
 }
 
-export function replyFields(
-  stage: FailureStage,
-  target: FailureTarget,
-  { responses }: Operation,
-): Field[] {
+type Visit = {
+  schema: Json;
+  path: string[];
+  // The name of whatever directly holds the field.
+  holder?: string;
+  closed: Element['skipped'];
+  rebased: boolean;
+  lists: number;
+  list?: string[];
+  // Whether a schema around it already says that its value is a list.
+  isList: boolean;
+  fields: Field[];
+  next: Visit[];
+};
+
+const closures: Element['skipped'][] = [undefined, 'unsupported', 'reference'];
+
+// Everything a reply describes, as if each definition were written out in place. A definition can lead
+// back to itself, so each schema is visited at most twice for each way that a request can tell apart.
+// Twice is enough to show a tie. The path of the list is not one of those ways, so `inList` goes
+// through one list alone, and finds everything in it.
+//
+// A field in the rows of a list can be read, but only as a column. `lists` tells the two apart.
+function gather(root: Json, shapeOf: (schema: Json, rebased: boolean) => Shape, inList?: string[]) {
+  const counts = new Map<Json, Map<number, number>>();
+  // A large reply has far more ways in than visits, so counting them has to be cheap.
+  const names = new Map<string | undefined, number>();
+  const numberOf = (name: string | undefined) => {
+    const known = names.get(name) ?? names.size;
+    names.set(name, known);
+    return known;
+  };
+  const first: Visit = {
+    ...{ schema: root, path: [], closed: undefined, rebased: false },
+    ...{ lists: 0, isList: false, fields: [], next: [] },
+  };
+  const queue = [first];
+  for (const visit of queue) {
+    const { schema, path, holder } = visit;
+    const shape = shapeOf(schema, visit.rebased);
+    const closed = shape.closed === 'reference' ? shape.closed : visit.closed ?? shape.closed;
+    const isList = visit.isList || shape.isList;
+    // What an object in it holds, and what a list in it holds.
+    const inRow = { lists: Math.min(visit.lists + 1, 2), list: visit.list ?? path };
+    const inside = isList ? inRow : { lists: visit.lists, list: visit.list };
+    visit.fields = shape.facts.map((facts, i): Field => ({
+      ...facts,
+      path: path as Field['path'],
+      holder,
+      skipped: closed ?? (!i && shape.readable && path.length ? undefined : 'unsupported'),
+      ...inside,
+    }));
+    const name = path.at(-1);
+    for (const { to, way, field, open } of shape.edges) {
+      // The path so far already leads to the list.
+      const step = way === 'field' ? inList?.[path.length] : undefined;
+      if (step !== undefined && step !== field) continue;
+      const same = way === 'same';
+      const place = way === 'item'
+        ? inRow
+        : same
+        ? { lists: visit.lists, list: visit.list }
+        : inside;
+      // Nothing is read from a list inside a list, so what is there does not have to be told apart.
+      const deep = place.lists > 1;
+      const nextHolder = same ? holder : name;
+      const nextClosed = open && !deep ? closed : closed ?? 'unsupported';
+      const saysList = same && isList && !deep;
+      const nextName = way === 'field' ? field : name;
+      // One number for each way that can be told apart. No document has 2 ** 24 names.
+      const kind = (numberOf(nextHolder) * 2 ** 24 + numberOf(nextName)) * 36
+        + closures.indexOf(nextClosed) * 12 + place.lists * 4 + Number(shape.rebased) * 2
+        + Number(saysList);
+      const seen = counts.get(to) ?? new Map<number, number>();
+      counts.set(to, seen);
+      const count = seen.get(kind) ?? 0;
+      if (count === 2) continue;
+      seen.set(kind, count + 1);
+      const next: Visit = {
+        schema: to,
+        path: way === 'field' ? [...path, field!] : path,
+        holder: nextHolder,
+        closed: nextClosed,
+        rebased: shape.rebased,
+        lists: place.lists,
+        list: place.list,
+        isList: saysList,
+        fields: [],
+        next: [],
+      };
+      visit.next.push(next);
+      queue.push(next);
+    }
+  }
+  // In the order of the document, because a proposal takes the first match.
+  const fields: Field[] = [];
+  const rest = [first];
+  for (let visit = rest.pop(); visit; visit = rest.pop()) {
+    for (const field of visit.fields) fields.push(field);
+    for (const next of visit.next.reverse()) rest.push(next);
+  }
+  return fields;
+}
+
+export type Reply = {
+  fields: Field[];
+  // Every field in one list, given by its path.
+  inList: (list: string[]) => Field[];
+};
+
+export function isSamePath(path: string[], other: string[]) {
+  return path.length === other.length && path.every((name, i) => name === other[i]);
+}
+
+function openReply(doc: OpenApiDocument, responses: unknown) {
+  const follow = follower(doc);
   let node = record(responses);
   for (const key of ['200', 'content', 'application/json', 'schema']) {
-    if (isReference(node)) {
-      throw new ReadError('invalid_publication', stage, 'unresolved response reference', {
-        target,
-      });
-    }
-    node = record(node?.[key]);
+    const chain = node && follow(node);
+    if (chain?.broken || chain?.limited) return 'reference';
+    node = record(chain?.last[key]);
   }
-  if (!node) {
+  if (!node) return undefined;
+  const root = node;
+  const allows = kindReader(follow);
+  const [plain, below] = [new Map<Json, Shape>(), new Map<Json, Shape>()];
+  const shapeOf = (schema: Json, rebased: boolean) => {
+    const known = rebased ? below : plain;
+    const shape = known.get(schema) ?? describe(schema, rebased, follow, allows);
+    known.set(schema, shape);
+    return shape;
+  };
+  return {
+    fields: gather(root, shapeOf),
+    inList: (list: string[]) =>
+      gather(root, shapeOf, list).filter(field => field.list && isSamePath(field.list, list)),
+  };
+}
+
+// Each reply that one read has gone through, by its own copy of the document. The copy is dropped with
+// the read, because a host can change its document in place.
+const opened = new WeakMap<object, Map<unknown, ReturnType<typeof openReply>>>();
+export function forOneRead<T extends OpenApiDocument>(doc: T): T {
+  if (opened.has(doc)) return doc;
+  const copy = { ...doc };
+  opened.set(copy, new Map());
+  return copy;
+}
+
+export function replyOf(
+  stage: FailureStage,
+  target: FailureTarget,
+  { doc, responses }: Operation,
+): Reply {
+  const known = opened.get(doc);
+  const reply = known?.has(responses) ? known.get(responses) : openReply(doc, responses);
+  known?.set(responses, reply);
+  if (reply === 'reference') {
+    throw new ReadError('invalid_publication', stage, 'unresolved response reference', { target });
+  }
+  if (!reply) {
     throw new ReadError('incompatible_definition', stage, 'unsupported representation', {
       target,
     });
   }
-  return walk(node, []);
+  return reply;
 }
