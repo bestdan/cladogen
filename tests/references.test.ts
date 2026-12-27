@@ -570,6 +570,8 @@ const threeColumns = {
     columns: [hourColumn, column('snow', 'Snowfall', 'mm'), rainColumn],
   }],
 };
+const snow = { ...amount, title: 'Snowfall' };
+const forecast = { 'x-scope': 'Forecast' };
 const removals: [string, FailureCode, Loose, Loose, Asked?, Loose?][] = [
   ['nothing else has the label', 'removed', { gone }, {}],
   ['the field is behind a reference', 'invalid_publication', { rain: to('Rain') }, { Rain: rain }],
@@ -580,9 +582,32 @@ const removals: [string, FailureCode, Loose, Loose, Asked?, Loose?][] = [
   [
     'a column is gone and the one before it is not',
     'removed',
-    { hours: list(object({ at: hour, snow: { ...amount, title: 'Snowfall' } })), gone },
+    { hours: list(object({ hour, snow })), gone },
     {},
     threeColumns,
+  ],
+  [
+    'a column is gone and the one before it has another scope',
+    'removed',
+    { hours: list(object({ hour, snow: { ...snow, ...forecast } })), gone },
+    {},
+    threeColumns,
+  ],
+  [
+    'the key is gone and a column is in two lists',
+    'removed',
+    { hours: list(object({ rain })), days: list(object({ rain })), gone },
+    {},
+    rows,
+    hourGone,
+  ],
+  [
+    'the key is gone from one list and still in another',
+    'invalid_publication',
+    { hours: list(object({ rain })), days: list(object({ hour })), gone },
+    {},
+    rows,
+    hourGone,
   ],
   ['the key is still there', 'invalid_publication', { hours: Rows, gone }, {}, rows, hourGone],
 ];
@@ -591,6 +616,12 @@ it.each(removals)('answers a removal notice when %s as %s', (
 ) => {
   const get = { 'x-removed': [removed] };
   expect(answer(publication(object(properties), { schemas, get }), { rain: 13 }, asked)).toBe(code);
+});
+
+it('refuses a series if the whole reply is behind a reference, whatever a notice says', () => {
+  const get = { 'x-removed': [hourGone] };
+  const reply = { ...gone, ...forecast, title: 'Rainfall' };
+  expect(answer(publication(reply, { get }), { hours }, rows)).toBe('invalid_publication');
 });
 
 // Written out to the end of its shortest loops, this reply would have more than 10^30 fields.

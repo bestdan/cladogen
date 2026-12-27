@@ -50,17 +50,6 @@ export function selectSeries(
   const { key, columns } = wanted;
   requireColumns(wanted, target);
   const { fields } = replyOf(stage, target, operation);
-  // Another list, or another operation with this ID, could be behind it. As for a single value, a notice
-  // for a column comes before a reference in the reply. A series with one is never returned, because
-  // `choose` refuses that column if it is still there.
-  const hidden = (fields.some(({ skipped }) => skipped === 'reference')
-    && !columns.some(column => outputRemoved(c, operation, column)))
-    || operationElements(stage, doc).some(({ skipped }) => skipped === 'reference');
-  if (hidden) {
-    throw new ReadError('invalid_publication', stage, 'unresolved reference for a series', {
-      target,
-    });
-  }
   const find = (column: Wanted, list?: string[]) => {
     const at = { ...target, column: column.name };
     const live = outputs(stage, c, operation, column, prior, [], { target: at, list });
@@ -69,6 +58,17 @@ export function selectSeries(
     const path = selection.path.slice(found!.length);
     return { list: found!, target: at, selection: { ...selection, path } };
   };
+  const unresolved = () =>
+    new ReadError('invalid_publication', stage, 'unresolved reference for a series', { target });
+  // Another operation with this ID, or another list, could be behind a reference.
+  if (operationElements(stage, doc).some(({ skipped }) => skipped === 'reference')) {
+    throw unresolved();
+  }
+  if (fields.some(({ skipped }) => skipped === 'reference')) {
+    // As for a single value, a notice comes first. Looking for a column that has one always refuses.
+    columns.filter(column => outputRemoved(c, operation, column)).forEach(column => find(column));
+    throw unresolved();
+  }
   const found = new Map(
     columns.filter(({ name }) => name !== key).map(column => [column.name, find(column)]),
   );

@@ -383,8 +383,8 @@ export function outputs(
   // The first field is the reply itself. A reference around it hides every output, live ones too.
   const removed = !isReference(fields[0]) && outputRemoved(c, operation, wanted);
   // Another match could be behind a reference that cannot be followed. A notice says what became of
-  // the output, so it comes first. `selectSeries` checks this for all the columns of a series together.
-  if (!removed && !rows && fields.some(isReference)) throw unresolved(stage, target);
+  // the output, so it comes first.
+  if (!removed && fields.some(isReference)) throw unresolved(stage, target);
   const inScope = (field: Field) => context(c, operation, field) === wanted.scope;
   const named = candidates(
     stage,

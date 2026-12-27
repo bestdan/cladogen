@@ -1001,23 +1001,23 @@ export const plantedBugs = [
     rule: 'dev_docs/decisions/2026-12-27-refuse-if-a-reference-could-hide-a-match.md',
     bugs: [
       ['a reference that cannot be followed is skipped', 'evidence.ts', [
-        'if (!removed && !rows && fields.some(isReference)) throw unresolved(stage, target);',
+        'if (!removed && fields.some(isReference)) throw unresolved(stage, target);',
         '',
       ]],
       ['one that cannot be followed is skipped for a series', 'series.ts', [
-        "(fields.some(({ skipped }) => skipped === 'reference')",
-        '(false',
+        "if (fields.some(({ skipped }) => skipped === 'reference'))",
+        'if (false)',
       ]],
       ['a removal is hidden by a reference that cannot be followed', 'evidence.ts', [
-        'if (!removed && !rows && fields.some(isReference))',
-        'if (!rows && fields.some(isReference))',
-      ]],
-      ['a reference hides a removed column that is looked for later', 'evidence.ts', [
-        'if (!removed && !rows && fields.some(isReference))',
         'if (!removed && fields.some(isReference))',
+        'if (fields.some(isReference))',
+      ]],
+      ['a reference hides a removed column that is looked for later', 'series.ts', [
+        'columns.filter(column => outputRemoved(c, operation, column)).forEach',
+        'columns.forEach',
       ]],
       ['a removed column is hidden by a reference that cannot be followed', 'series.ts', [
-        '\n    && !columns.some(column => outputRemoved(c, operation, column))',
+        'columns.filter(column => outputRemoved(c, operation, column)).forEach(column => find(column));',
         '',
       ]],
       ['a dynamic reference is skipped', 'references.ts', ["['$dynamicRef', ", '[']],

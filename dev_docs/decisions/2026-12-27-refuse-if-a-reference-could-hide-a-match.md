@@ -17,7 +17,8 @@ wrong value.
 
 If such a reference is anywhere in the compared part of the reply, every read of that reply is refused as `invalid_publication`,
 for a single value and for a list. The one exception is an output that a removal notice describes. If nothing else fits, its caller
-still gets [`removed`](2026-12-25-report-a-removal-with-its-own-code.md).
+still gets [`removed`](2026-12-25-report-a-removal-with-its-own-code.md). For a list, the columns that have a notice are looked for
+before the others and in every list, so nothing that is wrong with another column changes the answer.
 
 This replaces the rules for a `$ref` in a reply in [comparing what is not read](2026-12-23-compare-what-is-not-read.md) and in
 [refusing a series](2026-12-26-refuse-a-series-that-a-reference-could-hide.md). A `$ref` in a parameter, or in place of a path or an
