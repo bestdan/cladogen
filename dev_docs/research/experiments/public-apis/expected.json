@@ -1,5 +1,79 @@
 {
   "GitHub": {
+    "lists: as published": {
+      "invalid_publication, unresolved reference for a series": 592,
+      "no_match, unresolved output": 38,
+      "incompatible_definition, unsupported representation": 33,
+      "invalid_publication, unresolved response reference": 12
+    },
+    "lists: in plain objects": {
+      "rows": 434,
+      "plain values": 212,
+      "rows with no number or listed text in plain objects": 60,
+      "items are not described": 4,
+      "items in a combined schema": 17,
+      "maps": 3,
+      "lists": 2
+    },
+    "lists: definition, every column": {
+      "rows": 346,
+      "ambiguous_match, ambiguous output": 88
+    },
+    "lists: in another list": {
+      "rows": 343,
+      "plain values": 613,
+      "rows with no number or listed text in plain objects": 68,
+      "items in a combined schema": 33,
+      "items are not described": 13,
+      "maps": 4
+    },
+    "lists: definition, any other list": {
+      "incompatible_definition, incompatible representation": 393,
+      "rows": 6,
+      "ambiguous_match, ambiguous output": 29
+    },
+    "lists: definition, columns of two lists": {
+      "incompatible_definition, columns are in different lists": 15,
+      "ambiguous_match, ambiguous output": 44
+    },
+    "lists: in a combined schema": {
+      "rows": 32,
+      "plain values": 93,
+      "rows with no number or listed text in plain objects": 8
+    },
+    "lists: definition, the columns with no tie": {
+      "rows": 49,
+      "there are none": 39
+    },
+    "lists: definition, every column, after a tie, with the parent as scope": {
+      "rows": 25,
+      "ambiguous_match, ambiguous output": 40
+    },
+    "lists: in a map": {
+      "plain values": 2
+    },
+    "lists: name, every column": {
+      "ambiguous_match, ambiguous output": 240,
+      "rows": 194
+    },
+    "lists: name, the columns with no tie": {
+      "rows": 166,
+      "there are none": 74
+    },
+    "lists: name, any other list": {
+      "incompatible_definition, no accepted value is listed": 3,
+      "incompatible_definition, incompatible representation": 257,
+      "ambiguous_match, ambiguous output": 161,
+      "rows": 7
+    },
+    "lists: name, columns of two lists": {
+      "incompatible_definition, columns are in different lists": 5,
+      "ambiguous_match, ambiguous output": 54
+    },
+    "lists: name, every column, after a tie, with the parent as scope": {
+      "rows": 73,
+      "ambiguous_match, ambiguous output": 60
+    },
     "as published": {
       "invalid_publication, unresolved reference for output": 592,
       "no_match, unresolved output": 38,
@@ -35,6 +109,84 @@
     }
   },
   "Stripe": {
+    "lists: as published": {
+      "invalid_publication, unresolved reference for a series": 272,
+      "incompatible_definition, unsupported representation": 1
+    },
+    "lists: in plain objects": {
+      "rows": 105,
+      "plain values": 46,
+      "items in a combined schema": 1,
+      "rows with no number or listed text in plain objects": 1
+    },
+    "lists: definition, every column": {
+      "invalid_publication, unresolved reference for a series": 21,
+      "rows": 54,
+      "ambiguous_match, ambiguous output": 30
+    },
+    "lists: definition, every column, refused though each label is in one place": {
+      "invalid_publication, unresolved reference for a series": 19
+    },
+    "lists: in another list": {
+      "plain values": 178,
+      "rows with no number or listed text in plain objects": 13,
+      "rows": 80,
+      "items in a combined schema": 1,
+      "items that hold themselves": 1
+    },
+    "lists: definition, any other list": {
+      "invalid_publication, unresolved reference for a series": 98,
+      "ambiguous_match, ambiguous output": 2,
+      "incompatible_definition, incompatible representation": 30
+    },
+    "lists: in a combined schema": {
+      "rows with no number or listed text in plain objects": 10,
+      "plain values": 102,
+      "rows": 47,
+      "items that hold themselves": 1
+    },
+    "lists: definition, every column, after a tie, with the parent as scope": {
+      "ambiguous_match, ambiguous output": 28,
+      "rows": 2
+    },
+    "lists: definition, the columns with no tie": {
+      "there are none": 24,
+      "rows": 6
+    },
+    "lists: definition, columns of two lists": {
+      "ambiguous_match, ambiguous output": 23,
+      "incompatible_definition, columns are in different lists": 4
+    },
+    "lists: in a map": {
+      "plain values": 1,
+      "rows": 1
+    },
+    "lists: name, every column": {
+      "invalid_publication, unresolved reference for a series": 21,
+      "rows": 42,
+      "ambiguous_match, ambiguous output": 42
+    },
+    "lists: name, any other list": {
+      "invalid_publication, unresolved reference for a series": 98,
+      "ambiguous_match, ambiguous output": 7,
+      "incompatible_definition, incompatible representation": 24,
+      "incompatible_definition, no accepted value is listed": 1
+    },
+    "lists: name, every column, after a tie, with the parent as scope": {
+      "ambiguous_match, ambiguous output": 29,
+      "rows": 13
+    },
+    "lists: name, the columns with no tie": {
+      "there are none": 29,
+      "rows": 13
+    },
+    "lists: name, columns of two lists": {
+      "ambiguous_match, ambiguous output": 26,
+      "incompatible_definition, columns are in different lists": 1
+    },
+    "lists: name, every column, refused though each label is in one place": {
+      "invalid_publication, unresolved reference for a series": 1
+    },
     "as published": {
       "invalid_publication, unresolved reference for output": 272,
       "incompatible_definition, unsupported representation": 1
@@ -63,6 +215,24 @@
     }
   },
   "Twilio": {
+    "lists: as published": {
+      "invalid_publication, unresolved reference for a series": 102,
+      "incompatible_definition, unsupported representation": 1
+    },
+    "lists: in plain objects": {
+      "rows with no number or listed text in plain objects": 24,
+      "rows": 37,
+      "plain values": 2
+    },
+    "lists: definition, every column": {
+      "rows": 37
+    },
+    "lists: in another list": {
+      "plain values": 2
+    },
+    "lists: name, every column": {
+      "rows": 37
+    },
     "as published": {
       "invalid_publication, unresolved reference for output": 102,
       "incompatible_definition, unsupported representation": 1
@@ -83,6 +253,102 @@
     }
   },
   "DigitalOcean": {
+    "lists: as published": {
+      "invalid_publication, unresolved reference for a series": 143,
+      "invalid_publication, unresolved response reference": 365,
+      "incompatible_definition, unsupported representation": 7
+    },
+    "lists: in plain objects": {
+      "rows with no number or listed text in plain objects": 201,
+      "rows": 154,
+      "plain values": 147,
+      "items in a combined schema": 22,
+      "maps": 1,
+      "lists": 1,
+      "items that hold themselves": 3
+    },
+    "lists: definition, every column": {
+      "rows": 110,
+      "ambiguous_match, ambiguous output": 25,
+      "invalid_publication, unresolved reference for a series": 19
+    },
+    "lists: in another list": {
+      "rows": 300,
+      "plain values": 877,
+      "rows with no number or listed text in plain objects": 381,
+      "maps": 28,
+      "items in a combined schema": 94,
+      "rows with no type": 2,
+      "lists": 60,
+      "items that hold themselves": 20
+    },
+    "lists: definition, any other list": {
+      "incompatible_definition, incompatible representation": 405,
+      "ambiguous_match, ambiguous output": 8,
+      "invalid_publication, unresolved reference for a series": 83,
+      "rows": 5
+    },
+    "lists: in a combined schema": {
+      "rows": 87,
+      "plain values": 95,
+      "rows with no number or listed text in plain objects": 61,
+      "items in a combined schema": 25,
+      "may be null, or has no type": 2,
+      "rows with no type": 1
+    },
+    "lists: in an object with no type": {
+      "rows with no number or listed text in plain objects": 10,
+      "plain values": 46,
+      "rows": 19,
+      "items in a combined schema": 8
+    },
+    "lists: definition, every column, after a tie, with the parent as scope": {
+      "ambiguous_match, ambiguous output": 21,
+      "rows": 4
+    },
+    "lists: definition, the columns with no tie": {
+      "rows": 6,
+      "there are none": 19
+    },
+    "lists: definition, columns of two lists": {
+      "ambiguous_match, ambiguous output": 18,
+      "incompatible_definition, columns are in different lists": 11,
+      "invalid_publication, unresolved reference for a series": 11
+    },
+    "lists: in a map": {
+      "plain values": 3
+    },
+    "lists: definition, every column, refused though each label is in one place": {
+      "invalid_publication, unresolved reference for a series": 8
+    },
+    "lists: name, every column": {
+      "ambiguous_match, ambiguous output": 33,
+      "rows": 102,
+      "invalid_publication, unresolved reference for a series": 19
+    },
+    "lists: name, every column, after a tie, with the parent as scope": {
+      "rows": 12,
+      "ambiguous_match, ambiguous output": 21
+    },
+    "lists: name, the columns with no tie": {
+      "rows": 9,
+      "there are none": 24
+    },
+    "lists: name, any other list": {
+      "incompatible_definition, incompatible representation": 401,
+      "ambiguous_match, ambiguous output": 11,
+      "incompatible_definition, no accepted value is listed": 1,
+      "invalid_publication, unresolved reference for a series": 83,
+      "rows": 5
+    },
+    "lists: name, columns of two lists": {
+      "ambiguous_match, ambiguous output": 25,
+      "incompatible_definition, columns are in different lists": 4,
+      "invalid_publication, unresolved reference for a series": 11
+    },
+    "lists: name, every column, refused though each label is in one place": {
+      "invalid_publication, unresolved reference for a series": 6
+    },
     "as published": {
       "invalid_publication, unresolved reference for output": 143,
       "invalid_publication, unresolved response reference": 365,

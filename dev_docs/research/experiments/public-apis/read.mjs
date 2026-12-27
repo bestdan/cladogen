@@ -10,74 +10,12 @@
 //
 // `places` finds where each label sits without using the library. A value is right only if its label
 // sits in one place outside lists, and it is the value put there. Returning any other is wrong.
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import { gunzipSync } from 'node:zlib';
+import { isNumber, isObject, load, withLabels, withoutReferences } from './prepare.mjs';
 
 const [library, file] = process.argv.slice(2);
 const { session, ReadError } = createRequire(import.meta.url)(resolve(library));
-
-// A reply is left out if copying in every reference makes it larger than this. Raising it to a
-// million changes nothing for these documents.
-const maxNodes = Number(process.env.MAX_NODES ?? 60_000);
-const numeric = ['number', 'integer'];
-const isObject = value => value !== null && typeof value === 'object';
-const isExample = key => key === 'example' || key === 'examples';
-
-function isNumber({ type }) {
-  if (!Array.isArray(type)) return numeric.includes(type);
-  return type.length === 2 && type.includes('null') && type.some(name => numeric.includes(name));
-}
-
-function withLabels(published, pass) {
-  const doc = structuredClone(published);
-  const labelled = new Set();
-  (function visit(node) {
-    if (!isObject(node)) return;
-    if (!Array.isArray(node) && isObject(node.properties)) {
-      for (const [name, field] of Object.entries(node.properties)) {
-        if (!isObject(field) || !isNumber(field) || labelled.has(field)) continue;
-        labelled.add(field);
-        field.title = pass === 'name' ? field.title ?? name : `definition ${labelled.size}`;
-        field['x-unit'] = 'u';
-        if (String(field.description).startsWith('Unit: ')) delete field.description;
-      }
-    }
-    for (const [key, value] of Object.entries(node)) if (!isExample(key)) visit(value);
-  })(doc);
-  return doc;
-}
-
-// Copies in what each `$ref` names. A schema that refers to itself keeps its `$ref`.
-function withoutReferences(doc, part) {
-  let nodes = 0;
-  function named(ref) {
-    return ref.slice(2).split('/').reduce(
-      (node, key) => node?.[key.replace(/~1/g, '/').replace(/~0/g, '~')],
-      doc,
-    );
-  }
-  function visit(node, inside) {
-    if (++nodes > maxNodes) throw new RangeError('too large');
-    if (!isObject(node)) return node;
-    if (Array.isArray(node)) return node.map(item => visit(item, inside));
-    if (typeof node.$ref === 'string') {
-      if (inside.includes(node.$ref)) return { $ref: node.$ref };
-      return visit(named(node.$ref), [...inside, node.$ref]);
-    }
-    return Object.fromEntries(
-      Object.entries(node).filter(([key]) => !isExample(key))
-        .map(([key, value]) => [key, visit(value, inside)]),
-    );
-  }
-  try {
-    return visit(part, []);
-  } catch (error) {
-    if (error instanceof RangeError) return undefined;
-    throw error;
-  }
-}
 
 function places(schema) {
   const found = [];
@@ -115,8 +53,7 @@ function replyFor(found) {
   return body;
 }
 
-const bytes = readFileSync(file);
-const published = JSON.parse(file.endsWith('.gz') ? gunzipSync(bytes) : bytes);
+const published = load(file);
 const { title: provider, version: contractVersion } = published.info;
 const report = { reads: 0, crashes: [], wrong: [], counts: {} };
 function count(group, result) {

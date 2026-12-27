@@ -4,6 +4,7 @@
 
 | Date       | Research                                                                                    | Question                                                                                                          |
 | ---------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 2026-12-27 | [Reading the lists of four public APIs](2026-12-27-lists-in-public-api-documents.md)        | How many lists in the OpenAPI documents of four public APIs can Cladogen read, and what stops the rest?           |
 | 2026-12-25 | [Reading the OpenAPI documents of five public APIs](2026-12-25-public-api-documents/)       | What does the library do on the OpenAPI documents of well-known public APIs, and what stops it from reading them? |
 | 2026-12-23 | [When to use tla-ts on this library](2026-12-23-tla-ts-trial/)                              | When would model checking with tla-ts earn a place beside the property test, and is it ready?                     |
 | 2026-12-22 | [Sharing one binding across input values](2026-12-22-value-free-binding-reuse/)             | What changes in cost and safety when one cached binding serves every input value?                                 |
