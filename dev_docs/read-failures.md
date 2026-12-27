@@ -15,7 +15,6 @@ condition to its code and gives the rules to follow when changing the read path.
 | No outputs, repeated output names, a requested output whose `scope` is missing or is neither text nor null, unsafe path input, unsupported representation | `propose` or `validate`                        | `invalid_request`         | Correct the caller                                            |
 | One measurement, parameter or label claimed under two roles                                                                                               | `propose` or `validate`                        | `invalid_request`         | Correct the caller                                            |
 | A series with no `key`, with a `key` that names no column, with no column besides the key, or with repeated column names                                  | `validate`                                     | `invalid_request`         | Correct the caller                                            |
-| A series asked for in `read`                                                                                                                              | `propose` or `validate`                        | `invalid_request`         | Ask for it from a reply that the host has                     |
 | Publication absent, for another provider, or with no usable `info.title` or `info.version`                                                                | `discover`, `refresh`, `propose` or `validate` | `invalid_publication`     | Publisher fixes the contract                                  |
 | Duplicate operation ID, repeated or contradictory identity, another parameter with an input's query name, inconsistent route                              | `propose` or `validate`                        | `invalid_publication`     | Publisher fixes the contract                                  |
 | Nothing matches                                                                                                                                           | `propose` or `validate`                        | `no_match`                | Ask for missing evidence                                      |
@@ -31,20 +30,21 @@ condition to its code and gives the rules to follow when changing the read path.
 | A series, and a `$ref`, `$dynamicRef` or `$recursiveRef` in what is compared of the reply's schema, or a path or an operation that is a `$ref`            | `validate`                                     | `invalid_publication`     | Host fills it in, or publisher fixes the contract             |
 | Text that is not read, or whose list has none of the caller's values                                                                                      | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                               |
 | Scope, unit, format or meaning version differs, or the operation requires a parameter that the read does not fill                                         | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                               |
-| Malformed proposal, or one that selects an ineligible element                                                                                             | `validate`                                     | `invalid_proposal`        | Reject the proposal                                           |
+| Malformed proposal, one that selects an ineligible element, or one for a series without exactly the wanted columns                                        | `validate`                                     | `invalid_proposal`        | Reject the proposal                                           |
 | Binding or catalog facts for another contract version                                                                                                     | `validate`                                     | `stale_binding`           | Rebuild against the current contract version                  |
 | Reply without the expected contract version, refresh succeeded                                                                                            | `dispatch`, body never read                    | `stale_reply`             | Withhold data. A separate read may proceed                    |
 | Reply without the expected contract version, refresh failed                                                                                               | `refresh`                                      | The refresh failure's own | Follow that code. The next read must discover again           |
 | Reply to the host's own call names another contract version, or none                                                                                      | `reply`, body never read                       | `stale_reply`             | Read the same reply with the contract it names, if any        |
 | Text that the publisher lists and the caller does not                                                                                                     | `decode`                                       | `incompatible_definition` | Accept the value, or do without it                            |
 | Missing field, invalid scalar, undeclared null, a fraction for an `integer`, or text the publisher does not list                                          | `decode`                                       | `invalid_reply`           | Withhold the result and investigate the response              |
-| In a series: no list, a row that is not an object, or a key that is null or repeated                                                                      | `reply`                                        | `invalid_reply`           | Withhold the whole series and investigate the response        |
+| In a series: no list, a row that is not an object, or a key that is null or repeated                                                                      | `decode`                                       | `invalid_reply`           | Withhold the whole series and investigate the response        |
 | Provider throws, or its publication is not JSON                                                                                                           | `discover`, `refresh` or `dispatch`            | `provider_failed`         | Host owns transport retry policy                              |
 | Optional catalog has no usable evidence                                                                                                                   | Not a read stage                               | None. Returns null        | Authorize nothing on that basis                               |
 | Unexpected exception                                                                                                                                      | Unknown                                        | None. Same object thrown  | Debug it. Never treat it as a missing match                   |
 
 The stages are those `session.read` reports. A host that calls `propose` directly gets
-`permission_denied` at stage `propose`. `dispatched` is true exactly at `dispatch`, `refresh` and
+`permission_denied` at stage `propose`. `propose` selects a series as validation does, so its refusals of one name stage
+`validate`. `dispatched` is true exactly at `dispatch`, `refresh` and
 `decode`.
 
 `session.checkOutputs` and `session.readReply` serve a host that [makes the call itself](../README.md#when-the-host-makes-the-call).
@@ -76,6 +76,9 @@ They have two stages. `validate` covers the contract and what the caller asked f
 - **Never return part of a series.** One bad row [refuses it all](decisions/2026-12-26-refuse-a-whole-series-for-one-bad-row.md).
   Every value in a row comes from one row of the reply.
 - **Name the column in `target.column`** if one column of a series is to blame.
+- **Find a series without its proposal, then compare the two.** The proposal
+  [can't choose the list](decisions/2026-12-27-compare-a-proposed-series-with-the-only-match.md), and a tie is never reported as
+  something else.
 - **Keep what single values, columns and keys teach apart.** Otherwise reading one could
   [change what the other returns](decisions/2026-12-26-learn-columns-apart-from-single-values.md).
 - **Leave out a parameter only if it is plainly optional and no input names it.** Otherwise the request could

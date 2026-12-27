@@ -1,7 +1,8 @@
-import type { OpenApiDocument } from './contract';
+import type { OpenApiDocument, SeriesLocation } from './contract';
+import { decodeValue, lookUp, type Row, type Selection } from './decode';
 import { type Operation, operationElements, replyFields } from './document';
-import { type chooser, decodeValue, lookUp, type Row, type Selection } from './engine';
-import { type FailureStage, type FailureTarget, ReadError } from './errors';
+import type { chooser } from './engine';
+import { type FailureStage, type OutputTarget, ReadError } from './errors';
 import {
   isSamePath,
   type MixedCapability,
@@ -12,7 +13,6 @@ import {
   type Wanted,
 } from './evidence';
 
-type OutputTarget = Extract<FailureTarget, { kind: 'output' }>;
 type Column = { target: OutputTarget; selection: Selection };
 export type Series = {
   target: OutputTarget;
@@ -80,6 +80,22 @@ export function selectSeries(
     list,
     key,
     columns: columns.map(column => found.get(column.name) ?? find(column, list)),
+  };
+}
+
+// Where a proposal has to say that the series is.
+export function locate(
+  { name, columns }: SeriesOutput,
+  { list, columns: found }: Series,
+): SeriesLocation {
+  return {
+    name,
+    list,
+    columns: columns.map(({ name, scope }, i) => ({
+      name,
+      scope,
+      path: found[i].selection.path as [string, ...string[]],
+    })),
   };
 }
 

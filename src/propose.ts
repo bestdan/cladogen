@@ -1,10 +1,11 @@
 import type { Alias } from './catalog';
-import type { Binding, Publication } from './contract';
+import type { Binding, Publication, SeriesBinding } from './contract';
 import { documentInfo, openOperation, type Operation } from './document';
-import { validateCall } from './engine';
+import { chooser, recorder, validateCall } from './engine';
 import { type FailureTarget, ReadError } from './errors';
 import {
   type Capability,
+  isSeries,
   type MixedCapability,
   operations,
   outputs,
@@ -13,16 +14,17 @@ import {
   type Requirement,
   requireValue,
 } from './evidence';
+import { locate, selectSeries } from './series';
 
 // Its type names only requests for numbers, so that whatever was written to match it still does. It
-// takes a request for text too.
-export function propose(c: Requirement, doc: Publication, prior: Prior) {
+// takes a request for text or a series too, and then answers as a `SeriesBinding`.
+export function propose(c: Requirement, doc: Publication, prior: Prior): Binding {
   if (!c.allowedProviders.includes(documentInfo('propose', doc).title)) {
     throw new ReadError('permission_denied', 'propose', 'unauthorized provider');
   }
   const { operation, call } = proposeCall(c, doc, prior);
   try {
-    return { ...call, outputs: proposeOutputs(c, operation, prior) };
+    return { ...call, outputs: proposeOutputs(c, doc, operation, prior) as Binding['outputs'] };
   } catch (error) {
     // The first candidate may be the wrong operation, and then its notice says nothing about this
     // read. Any fault that validation would find in the operation or inputs comes first.
@@ -32,7 +34,8 @@ export function propose(c: Requirement, doc: Publication, prior: Prior) {
 }
 export function assemble(c: Capability, doc: Publication, prior: Prior, facts?: Alias[]): Binding {
   const { operation, call } = proposeCall(c, doc, prior, facts);
-  return { ...call, outputs: proposeOutputs(c, operation, prior, facts) };
+  const outputs = proposeOutputs(c, doc, operation, prior, facts) as Binding['outputs'];
+  return { ...call, outputs };
 }
 
 // This strategy takes the first candidate in publication order. Ambiguity
@@ -67,11 +70,18 @@ function proposeCall(c: MixedCapability, doc: Publication, prior: Prior, facts?:
 
 function proposeOutputs(
   c: MixedCapability,
+  doc: Publication,
   operation: Operation,
   prior: Prior,
   facts?: Alias[],
-): Binding['outputs'] {
+): SeriesBinding['outputs'] {
   const selections = c.outputs.map(wanted => {
+    if (isSeries(wanted)) {
+      // A tie can't wait for validation here, because the key is looked for only in the list with the
+      // other columns. So this selects as validation does, and names that stage in a refusal.
+      const choose = chooser(c, operation, recorder(prior).record);
+      return locate(wanted, selectSeries(c, doc, operation, wanted, prior, choose));
+    }
     requireValue('propose', wanted);
     const { path } = select(outputs('propose', c, operation, wanted, prior, facts), {
       kind: 'output',

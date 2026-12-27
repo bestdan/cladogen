@@ -40,7 +40,11 @@ export type Wanted = Requirement['outputs'][number] | TextOutput;
 export type SeriesOutput = { name: string; key: string | null; columns: Wanted[] };
 // Wider than `Requirement`, so that a caller of numbers alone is never given text.
 export type MixedRequirement = Omit<Requirement, 'outputs'> & { outputs: Wanted[] };
-export type MixedCapability = Omit<Capability, 'outputs'> & { outputs: Wanted[] };
+// Wider again, so that only a caller that may ask for a series has to expect rows.
+export type SeriesRequirement = Omit<Requirement, 'outputs'> & {
+  outputs: (Wanted | SeriesOutput)[];
+};
+export type MixedCapability = Omit<Capability, 'outputs'> & Pick<SeriesRequirement, 'outputs'>;
 export type Prior = Map<
   string,
   { role: string; version: string; labels: string[]; scopes: Set<string | null> }
@@ -310,15 +314,15 @@ export function isSeries(wanted: Wanted | SeriesOutput): wanted is SeriesOutput 
 }
 
 // What a caller without type checking can get wrong. A missing scope would match an output whose
-// scopes disagree, because `context` gives both as undefined. A series can be read only from a reply
-// that the host has, and a column holds one value for each row.
+// scopes disagree, because `context` gives both as undefined. A column holds one value for each row,
+// so it cannot be a series.
 export function requireValue(
   stage: FailureStage,
   wanted: Wanted,
   target: FailureTarget = { kind: 'output', name: wanted.name },
 ) {
   if (isSeries(wanted)) {
-    throw new ReadError('invalid_request', stage, 'a series cannot be read here', { target });
+    throw new ReadError('invalid_request', stage, 'a column cannot be a series', { target });
   }
   const { scope } = wanted;
   if (scope === null || typeof scope === 'string') return;

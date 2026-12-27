@@ -454,7 +454,7 @@ it.each<[string, boolean, [string, string], (e: Expectation) => void]>([
 
 // A runtime that reads correctly, then does something else.
 type Client = ReturnType<typeof library.session>;
-function altered(finish: (again: () => ReturnType<Client['read']>) => Record<string, number>) {
+function altered(finish: (again: () => unknown) => Record<string, number>) {
   return {
     ...library,
     session: () => {

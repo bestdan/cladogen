@@ -80,7 +80,7 @@ function corrections({ moved, ids, correction }: Contract): Record<string, TextS
   return { ...other, ...own };
 }
 
-function hours({ list }: Contract, amount: OutputSchema, text: TextSchema) {
+function hours({ moved, list }: Contract, amount: OutputSchema, text: TextSchema) {
   const { 'x-identity': identity, ...unidentified } = amount;
   const { 'x-identity': __, ...correction } = text;
   const amounts = { type: 'array', items: unidentified };
@@ -107,7 +107,14 @@ function hours({ list }: Contract, amount: OutputSchema, text: TextSchema) {
       },
     },
   };
-  return list === 'none' ? {} : { hours: lists[list] };
+  if (list === 'none') return {};
+  // A series that moves leaves another measure in its old place.
+  const snow = { ...unidentified, title: 'Snowfall' };
+  const { hour } = lists.series.items.properties;
+  const other = { type: 'array', items: { type: 'object', properties: { hour, depth: snow } } };
+  return moved && list === 'series'
+    ? { hours: other, hourly: lists.series }
+    : { hours: lists[list] };
 }
 
 export function evolve(name: Name, contract: Contract): Publication {

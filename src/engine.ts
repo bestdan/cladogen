@@ -1,5 +1,12 @@
 import type { Alias } from './catalog';
-import type { Binding, Publication } from './contract';
+import type {
+  Binding,
+  OpenApiDocument,
+  Publication,
+  SeriesBinding,
+  SeriesLocation,
+} from './contract';
+import { decodeValue, type Row, type Selection, type Value } from './decode';
 import {
   documentInfo,
   openOperation,
@@ -7,10 +14,17 @@ import {
   operationElements,
   type ParameterElement,
 } from './document';
-import { type FailureCode, type FailureStage, type FailureTarget, ReadError } from './errors';
+import {
+  type FailureCode,
+  type FailureStage,
+  type FailureTarget,
+  type OutputTarget,
+  ReadError,
+} from './errors';
 import {
   acceptedValues,
   isSamePath,
+  isSeries,
   type MixedCapability,
   type MixedRequirement,
   namedParameters,
@@ -21,8 +35,10 @@ import {
   type Prior,
   type Requirement,
   requireValue,
+  type SeriesRequirement,
   type Wanted,
 } from './evidence';
+import { decodeSeries, locate, selectSeries } from './series';
 
 type Request = { method: 'GET'; path: string; query: Record<string, string> };
 
@@ -97,14 +113,16 @@ export function recorder(prior: Prior) {
   return { identities, record };
 }
 
-type Value = number | string | null;
-// One row of a series, with each column under the name that the caller gave it.
-export type Row = Record<string, Value>;
 type Decoder<T> = (body: unknown, stage?: FailureStage) => Record<string, T>;
-type Validated = Pick<ReturnType<typeof validateCall>, 'request' | 'identities' | 'usedCatalog'> & {
-  proof: ReturnType<typeof validateCall>['proof'] & { outputs: Record<string, string> };
-  decode: Decoder<Value>;
-};
+// How an output matched, or each column of a series.
+type Basis = string | Record<string, string>;
+export type Validated<T = Value, B extends Basis = string> =
+  & Pick<ReturnType<typeof validateCall>, 'request' | 'identities' | 'usedCatalog'>
+  & {
+    proof: ReturnType<typeof validateCall>['proof'] & { outputs: Record<string, B> };
+    decode: Decoder<T>;
+  };
+export type ValidatedSeries = Validated<Value | Row[], Basis>;
 
 // Check the supplied locations against the publication. Proposals have no authority
 // over the route, input values, or which roles and results are required.
@@ -114,7 +132,7 @@ export function validate(
   prior: Prior,
   b: Binding,
   facts?: Alias[],
-): Omit<Validated, 'decode'> & { decode: Decoder<number | null> };
+): Validated<number | null>;
 export function validate(
   c: MixedRequirement,
   doc: Publication,
@@ -122,12 +140,25 @@ export function validate(
   b: Binding,
 ): Validated;
 export function validate(
+  c: SeriesRequirement,
+  doc: Publication,
+  prior: Prior,
+  b: SeriesBinding,
+): ValidatedSeries;
+// Again, because `ReturnType` takes the last one, and hosts wrote types from it before series.
+export function validate(
   c: MixedRequirement,
   doc: Publication,
   prior: Prior,
   b: Binding,
+): Validated;
+export function validate(
+  c: SeriesRequirement,
+  doc: Publication,
+  prior: Prior,
+  b: SeriesBinding,
   facts: Alias[] = [],
-): Validated {
+): ValidatedSeries {
   const { title, version } = documentInfo('validate', doc);
   if (!c.allowedProviders.includes(title)) refuse('permission_denied', 'unauthorized provider');
   exact(
@@ -148,15 +179,12 @@ export function validate(
     b,
     facts,
   );
-  const { selections, decode } = validateOutputs(c, operation, prior, b.outputs, record, facts);
+  const { proofs, decode } = validateOutputs(c, doc, operation, prior, b.outputs, record, facts);
   return {
     request,
     identities,
-    usedCatalog: usedCatalog || selections.some(s => s.basis === 'catalog'),
-    proof: {
-      ...proof,
-      outputs: Object.fromEntries(selections.map(({ name, basis }) => [name, basis])),
-    },
+    usedCatalog: usedCatalog || proofs.some(([, basis]) => basis === 'catalog'),
+    proof: { ...proof, outputs: Object.fromEntries(proofs) },
     decode,
   };
 }
@@ -164,7 +192,7 @@ export function validate(
 // Check the operation and every input, and build the request. An output can be reported as removed
 // only once this passes.
 export function validateCall(
-  c: MixedRequirement,
+  c: SeriesRequirement,
   doc: Publication,
   prior: Prior,
   b: Pick<Binding, 'operationId' | 'inputs'>,
@@ -250,12 +278,6 @@ export function validateCall(
 }
 
 type Candidate = ReturnType<typeof outputs>[number];
-export type Selection = Pick<Candidate['item'], 'type' | 'nullable' | 'values'> & {
-  name: string;
-  path: string[];
-  accepted?: string[];
-  basis: string;
-};
 
 export function requireNames(outputs: { name: string }[]) {
   if (!outputs.length || new Set(outputs.map(w => w.name)).size !== outputs.length) {
@@ -302,12 +324,53 @@ export function chooser(
   };
 }
 
+// What a proposal says about one output or column, which it must name once.
+function proposedFor<T extends { name: string }>(
+  proposed: T[],
+  name: string,
+  keys: string[],
+  target: FailureTarget,
+) {
+  const [selected, ...repeated] = proposed.filter(o => o?.name === name);
+  if (repeated.length) refuse('invalid_proposal', 'malformed output', target);
+  exact(selected, keys, 'malformed output', target);
+  return selected;
+}
+function requireList(value: unknown[], length: number, target: FailureTarget) {
+  if (!Array.isArray(value)) refuse('invalid_proposal', 'malformed output', target);
+  exact(value, Array.from({ length }, (_, i) => String(i)), 'malformed output', target);
+}
+
+// Compares a proposal with the only place that the series can be. A wrong one can never return
+// another list, because that place is found without it.
+function requireLocation(
+  proposed: SeriesLocation,
+  { list, columns }: SeriesLocation,
+  at: OutputTarget,
+) {
+  const requirePath = (path: string[], expected: string[], target: OutputTarget) => {
+    if (!Array.isArray(path) || !isSamePath(path, expected)) {
+      refuse('invalid_proposal', 'ineligible output', target);
+    }
+    requireList(path, expected.length, target);
+  };
+  requirePath(proposed.list, list, at);
+  requireList(proposed.columns, columns.length, at);
+  for (const { name, scope, path } of columns) {
+    const target = { ...at, column: name };
+    const column = proposedFor(proposed.columns, name, ['name', 'scope', 'path'], target);
+    if (column.scope !== scope) refuse('invalid_proposal', 'malformed output', target);
+    requirePath(column.path, path, target);
+  }
+}
+
 // Check the supplied output paths.
 export function validateOutputs(
   c: MixedCapability,
+  doc: OpenApiDocument,
   operation: Operation,
   prior: Prior,
-  proposed: Binding['outputs'][number][],
+  proposed: SeriesBinding['outputs'][number][],
   record: ReturnType<typeof recorder>['record'],
   facts: Alias[] = [],
 ) {
@@ -318,69 +381,42 @@ export function validateOutputs(
   exact(proposed, c.outputs.map((_, i) => String(i)), 'malformed outputs');
   const choose = chooser(c, operation, record);
   const selections = c.outputs.map(w => {
+    const { name } = w;
+    const target: OutputTarget = { kind: 'output', name };
+    if (isSeries(w)) {
+      const series = selectSeries(c, doc, operation, w, prior, choose);
+      const keys = ['name', 'list', 'columns'];
+      requireLocation(
+        proposedFor(proposed as SeriesLocation[], name, keys, target),
+        locate(w, series),
+        target,
+      );
+      const matched = series.columns.map(({ selection }) => [selection.name, selection.basis]);
+      return {
+        name,
+        basis: Object.fromEntries(matched) as Record<string, string>,
+        decode: (body: unknown, stage: FailureStage) => decodeSeries(body, series, stage),
+      };
+    }
     // First, because a proposal cannot name a scope that the caller left out.
     requireValue('validate', w);
-    const target: FailureTarget = { kind: 'output', name: w.name };
-    const [selected, ...repeated] = proposed.filter(o => o?.name === w.name);
-    if (repeated.length) refuse('invalid_proposal', 'malformed output', target);
-    exact(selected, ['name', 'scope', 'path'], 'malformed output', target);
-    const path = selected.path;
-    if (!Array.isArray(path) || selected.scope !== w.scope) {
+    const keys = ['name', 'scope', 'path'];
+    const { scope, path } = proposedFor(proposed as Binding['outputs'], name, keys, target);
+    if (!Array.isArray(path) || scope !== w.scope) {
       refuse('invalid_proposal', 'malformed output', target);
     }
     exact(path, Array.from(path.keys(), String), 'malformed output', target);
     const live = outputs('validate', c, operation, w, prior, facts);
-    return choose(w, live, path, target).selection;
+    const { selection } = choose(w, live, path, target);
+    return {
+      name,
+      basis: selection.basis,
+      decode: (body: unknown, stage: FailureStage) => decodeValue(body, selection, stage, target),
+    };
   });
   return {
-    selections,
-    decode(body: unknown, stage: FailureStage = 'decode'): Record<string, Value> {
-      return Object.fromEntries(selections.map(selection => {
-        const { name } = selection;
-        return [name, decodeValue(body, selection, stage, { kind: 'output', name })];
-      }));
-    },
+    proofs: selections.map(({ name, basis }): [string, Basis] => [name, basis]),
+    decode: (body: unknown, stage: FailureStage = 'decode'): Record<string, Value | Row[]> =>
+      Object.fromEntries(selections.map(({ name, decode }) => [name, decode(body, stage)])),
   };
-}
-
-// What a reply holds at a path of the contract.
-export function lookUp(
-  body: unknown,
-  path: string[],
-  stage: FailureStage,
-  target: FailureTarget,
-): unknown {
-  let value = body;
-  for (const k of path) {
-    if (
-      !value || typeof value !== 'object' || Array.isArray(value) || !Object.hasOwn(value, k)
-    ) throw new ReadError('invalid_reply', stage, 'missing output', { target });
-    value = (value as Record<string, unknown>)[k];
-  }
-  return value;
-}
-
-export function decodeValue(
-  body: unknown,
-  { path, type, nullable, values, accepted }: Selection,
-  stage: FailureStage,
-  target: FailureTarget,
-): Value {
-  const value = lookUp(body, path, stage, target);
-  if (accepted) {
-    const listed = values?.find(item => item === value);
-    if (listed === undefined) {
-      throw new ReadError('invalid_reply', stage, 'unlisted value', { target });
-    }
-    // The publisher and its reply are right. The caller does not know this value.
-    if (!accepted.includes(listed)) {
-      throw new ReadError('incompatible_definition', stage, 'value not accepted', { target });
-    }
-    return listed;
-  }
-  const fits = type === 'integer' ? Number.isInteger(value) : Number.isFinite(value);
-  if (!fits && !(value === null && nullable)) {
-    throw new ReadError('invalid_reply', stage, 'invalid scalar', { target });
-  }
-  return value as number | null;
 }

@@ -8,6 +8,12 @@ export type Binding = {
   inputs: Record<string, Location>;
   outputs: [Output, ...Output[]];
 };
+// Where a series is. The path of the list starts at the reply, and that of each column at the row.
+export type SeriesLocation = { name: string; list: string[]; columns: Output[] };
+// Wider than `Binding`, so that code that reads or changes the path of an output still compiles.
+export type SeriesBinding = Omit<Binding, 'outputs'> & {
+  outputs: [Output | SeriesLocation, ...(Output | SeriesLocation)[]];
+};
 
 export type Identity = { id: string; version: string };
 export type Parameter = Location & {

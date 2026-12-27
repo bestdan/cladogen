@@ -1,6 +1,7 @@
 import type { OpenApiDocument } from './contract';
+import { decodeValue, type Row } from './decode';
 import { type Operation, operationElements, removedOperations, replySource } from './document';
-import { chooser, decodeValue, recorder, requireNames, type Row } from './engine';
+import { chooser, recorder, requireNames } from './engine';
 import { type FailureCode, type FailureStage, type FailureTarget, ReadError } from './errors';
 import {
   isSeries,

@@ -133,8 +133,7 @@ part may be behind it. A publisher or host that resolves references first avoids
 
 ### A list that can be read
 
-A host can read [every row of a list](../README.md#read-a-whole-list) from a reply that it already has. The schema needs nothing
-that is only for Cladogen:
+An app can read [every row of a list](../README.md#read-a-whole-list). The schema needs nothing that is only for Cladogen:
 
 ```json
 "median": {
