@@ -195,3 +195,63 @@ number of tests that notice it leaves that file out. A copy with no bug always r
 
 Passing shows that every listed mistake is still noticed. It does not show that an expected value is right,
 or that no assertion got weaker.
+
+### Lost checks
+
+CI also runs `lost-checks` on every pull request. It makes many small bugs in `src`, called mutants, and fails if the old tests
+catch one that no test catches now. The old tests run with the shared code and data that they had, on the new `src`. So it can
+compare them when `src` changes too, unless they no longer pass.
+
+It leaves out mutants that change only the wording of a message. A string counts as wording if it is given to an error as its
+message, or is the value of a parameter, a variable or a property called `reason`, `message` or `action`. A lost check on an
+error's code, `stage` or `target` counts.
+
+It compares only the test files that changed, or that read shared code or data that did. If there are none, as when only `src` or
+a document changes, it passes at once. The log says which files it compared. It knows which files a test reads or lists, but not
+ones that a test only looks for, such as with `existsSync`.
+
+Run it locally with `just lost-checks`. In CI, four machines share the mutants. It uses the part of
+[Stryker](https://stryker-mutator.io) that makes mutants, and runs the tests without the rest of Jest, so a test can use only
+these parts of `jest`: `fn`, `spyOn`, `replaceProperty`, `mocked`, `isMockFunction` and the three that clear, reset or restore
+all mocks. Snapshots do not work in it either.
+
+#### When `lost-checks` fails
+
+**You never need the owner to clear it, unless the pull request means to stop promising something.**
+
+| The log says                                           | What to do                                                                                                   |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Which mutants are lost, and which old test caught each | Put back what the test checked, or add a test that fails with the same change to `src`                       |
+| Tests do not pass with no mutant                       | Fix the test. If it passes with `just test`, it uses a part of Jest that is missing here                     |
+| A test reads a file that the check cannot see          | Write the start of the path as one string with a slash, such as `'dev_docs/research/'` or `'./package.json'` |
+| The result is unknown, or a part ran out of time       | Run the failed jobs again                                                                                    |
+
+Putting the old test back always clears a lost check, if you also put back the shared code and data that it used. Every test that
+the log names still passes on the new `src`.
+
+If the pull request means to drop a promise, change the document that makes it, put back every other lost check, and ask the owner
+to merge past this one.
+
+#### What it leaves for a reviewer
+
+Neither of these fails the check. The log lists them, because the check says nothing about them:
+
+- **New tests that no mutant breaks.** Such a test may check nothing. One that only moved or changed its name is not new.
+  It does not try new tests in `tests/reuse.test.ts`.
+- **Old tests that could not be compared.** They fail or cannot load on the new `src`, or they are in `tests/reuse.test.ts`, which is
+  too slow to compare. The owner reads every change to that file.
+
+Each run that finishes saves both lists as `lost-checks.json`, in an artifact called `lost-checks`:
+
+| Field                    | Holds                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| `commit`, `base`         | The head of the pull request, and the commit that its tests were compared with                 |
+| `baseBranch`             | The branch that the pull request merges into                                                   |
+| `compared`               | Whether there was anything to compare                                                          |
+| `mutants`                | How many mutants it made. Left out if there was nothing to compare                             |
+| `lost`                   | Each lost mutant: `file`, `line`, what it changed `from` and `to`, and the test `caughtBefore` |
+| `newTestsNoMutantBreaks` | The `file` and `name` of each                                                                  |
+| `oldTestsNotCompared`    | The `file`, `name` and `reason` of each                                                        |
+
+A run that did not finish saves no such file. **A red check has lost checks only if the file is there and its `lost` is not
+empty.** If `compared` is false, it is red because this check's own tests failed.
