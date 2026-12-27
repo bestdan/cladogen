@@ -13,8 +13,8 @@ returns ever hold a wrong value?
 
 ## Answer
 
-**No read gave a wrong row or crashed. Cladogen can read 547 of the 1,477 lists that plain objects lead to, with every column that
-is a number or listed text.** Another 61 can be read without the columns that tie. This takes for granted that each field has a label,
+**No read gave a wrong row or crashed. Cladogen can read 557 of the 1,477 lists that plain objects lead to, with every column that
+is a number or listed text.** Another 71 can be read without the columns that tie. This takes for granted that each field has a label,
 each number has a unit, and the host has filled in every `$ref`. As published, none can be read: no number has a unit, and
 each listed text in a row that has a title is in a reply with a `$ref`, which refuses the whole list.
 
@@ -29,19 +29,19 @@ as published comes from a separate search of the documents for units and titles,
 
 | Lists that plain objects lead to                                                               |  GitHub |  Stripe | Twilio | DigitalOcean |       All |
 | ---------------------------------------------------------------------------------------------- | ------: | ------: | -----: | -----------: | --------: |
-| **Every column is read**                                                                       |     346 |      54 |     37 |          110 |   **547** |
-| Two columns, or two lists, share a label                                                       |      88 |      30 |      0 |           25 |       143 |
-| The reply has a schema that holds itself, so a `$ref` always stays                             |       0 |      21 |      0 |           19 |        40 |
+| **Every column is read**                                                                       |     347 |      54 |     42 |          114 |   **557** |
+| Two columns, or two lists, share a label                                                       |      90 |      30 |      0 |           39 |       159 |
+| The reply has a schema that holds itself, so a `$ref` always stays                             |       0 |      21 |      0 |           20 |        41 |
 | Plain values, such as a list of names                                                          |     212 |      46 |      2 |          147 |       407 |
-| Rows with only other kinds of field, such as free text                                         |      60 |       1 |     24 |          201 |       286 |
+| Rows with no number or listed text in plain objects                                            |      57 |       1 |     19 |          182 |       259 |
 | Anything else: items in a combined schema, maps, lists, not described, or that hold themselves |      26 |       1 |      0 |           27 |        54 |
 | **All**                                                                                        | **732** | **153** | **63** |      **529** | **1,477** |
 
 - **`$ref` comes before all of these.** A series was asked for in each of the 1,566 GET operations as published. In 1,486 of them
   (95%) a `$ref` refused it.
-- **The 143 ties come from one definition used in several places.** With the parent's name as the scope, 31 of these lists can be read whole. Without the columns that tie, 61 can.
+- **The 159 ties come from one definition used in several places.** With the parent's name as the scope, 40 of these lists can be read whole. Without the columns that tie, 71 can.
 - **Another 3,765 lists are not reached through plain objects:** 3,111 sit in another list, 564 in a combined schema such as `anyOf`,
-  83 in an object that gives no type, and 7 in a map. Of those in another list, 1,670 hold plain values and 723 hold rows with a
+  83 in an object that gives no type, and 7 in a map. Of those in another list, 1,670 hold plain values and 763 hold rows with a
   number or listed text.
 
 ## Which mistakes the check notices

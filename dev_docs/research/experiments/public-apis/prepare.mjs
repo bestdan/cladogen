@@ -24,19 +24,37 @@ export function load(file) {
   return JSON.parse(file.endsWith('.gz') ? gunzipSync(bytes) : bytes);
 }
 
-// Labels every field under `properties` that `isWanted` accepts, and gives each number a unit.
+// Finds the part of a document that a `$ref` names.
+function named(doc, ref) {
+  return ref.slice(2).split('/').reduce(
+    (node, key) => node?.[key.replace(/~1/g, '/').replace(/~0/g, '~')],
+    doc,
+  );
+}
+
+// Labels every field under `properties` that `isWanted` accepts, and gives each number a unit. A field
+// can also be a `$ref` to its definition. It then becomes a copy, and shares its definition's label in
+// the definition pass.
 export function withLabels(published, pass, isWanted = isNumber) {
   const doc = structuredClone(published);
-  const labelled = new Set();
+  const definitions = new Map();
   (function visit(node) {
     if (!isObject(node)) return;
     if (!Array.isArray(node) && isObject(node.properties)) {
       for (const [name, field] of Object.entries(node.properties)) {
-        if (!isObject(field) || !isWanted(field) || labelled.has(field)) continue;
-        labelled.add(field);
-        field.title = pass === 'name' ? field.title ?? name : `definition ${labelled.size}`;
-        if (isNumber(field)) field['x-unit'] = 'u';
-        if (String(field.description).startsWith('Unit: ')) delete field.description;
+        let definition = field;
+        while (typeof definition?.$ref === 'string') definition = named(doc, definition.$ref);
+        if (!isObject(definition) || !isWanted(definition)) continue;
+        if (!definitions.has(definition)) {
+          const label = `definition ${definitions.size + 1}`;
+          definitions.set(definition, { label, title: definition.title });
+        }
+        const { label, title } = definitions.get(definition);
+        const labelled = field === definition ? field : { ...definition };
+        node.properties[name] = labelled;
+        labelled.title = pass === 'name' ? title ?? name : label;
+        if (isNumber(labelled)) labelled['x-unit'] = 'u';
+        if (String(labelled.description).startsWith('Unit: ')) delete labelled.description;
       }
     }
     for (const [key, value] of Object.entries(node)) if (!isExample(key)) visit(value);
@@ -47,19 +65,13 @@ export function withLabels(published, pass, isWanted = isNumber) {
 // Copies in what each `$ref` names. A schema that refers to itself keeps its `$ref`.
 export function withoutReferences(doc, part) {
   let nodes = 0;
-  function named(ref) {
-    return ref.slice(2).split('/').reduce(
-      (node, key) => node?.[key.replace(/~1/g, '/').replace(/~0/g, '~')],
-      doc,
-    );
-  }
   function visit(node, inside) {
     if (++nodes > maxNodes) throw new RangeError('too large');
     if (!isObject(node)) return node;
     if (Array.isArray(node)) return node.map(item => visit(item, inside));
     if (typeof node.$ref === 'string') {
       if (inside.includes(node.$ref)) return { $ref: node.$ref };
-      return visit(named(node.$ref), [...inside, node.$ref]);
+      return visit(named(doc, node.$ref), [...inside, node.$ref]);
     }
     return Object.fromEntries(
       Object.entries(node).filter(([key]) => !isExample(key))

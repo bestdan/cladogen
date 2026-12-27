@@ -16,7 +16,8 @@ It never calls a live API.
 The documents have almost no labels and no units that Cladogen reads, so the check adds both to a copy, in two passes. For lists,
 text that lists its values is labelled too, because it can be a column.
 
-- **definition:** every definition of a field gets its own label. A tie then means that one definition is used in several places.
+- **definition:** every definition of a field gets its own label. A field that is only a `$ref` shares the label of what it
+  names. A tie then means that one definition is used in several places.
 - **name:** each field is labelled with its published `title`, or else its field name. Fields called `id` or `limit` then compete.
 
 It finds where each label sits without using the library, and puts a different number in each place. A refusal is always safe, so it

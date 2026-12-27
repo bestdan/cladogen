@@ -194,7 +194,9 @@ function read(group, get, asked, fields, body) {
   const found = Object.values(answers);
   const crashed = found.find(({ crash }) => crash);
   if (crashed) report.crashes.push({ ...note, error: crashed.crash });
-  else if (found.some(({ rows }) => rows && !isDeepStrictEqual(rows, right))) {
+  else if (
+    found.some(({ rows, refusal }) => !refusal && !(rows && isDeepStrictEqual(rows, right)))
+  ) {
     report.wrong.push({ ...note, ...answers, right });
   } else if (found.some(answer => !isDeepStrictEqual(answer, held))) {
     report.wrong.push({ ...note, ...answers, error: 'the ways to read a list disagree' });
@@ -226,7 +228,7 @@ function readAsPublished({ operationId }) {
     )
   );
   if (crash) report.crashes.push({ group: 'as published', operationId, error: crash });
-  if (rows) report.wrong.push({ group: 'as published', operationId, returned: rows });
+  if (!crash && !refusal) report.wrong.push({ group: 'as published', operationId, returned: rows });
   count('as published', refusal ?? 'crash');
 }
 
