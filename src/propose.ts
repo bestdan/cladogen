@@ -11,7 +11,7 @@ import {
   parameters,
   type Prior,
   type Requirement,
-  requireScope,
+  requireValue,
 } from './evidence';
 
 // Its type names only requests for numbers, so that whatever was written to match it still does. It
@@ -72,7 +72,7 @@ function proposeOutputs(
   facts?: Alias[],
 ): Binding['outputs'] {
   const selections = c.outputs.map(wanted => {
-    requireScope('propose', wanted);
+    requireValue('propose', wanted);
     const { path } = select(outputs('propose', c, operation, wanted, prior, facts), {
       kind: 'output',
       name: wanted.name,

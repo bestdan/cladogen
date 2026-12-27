@@ -197,6 +197,9 @@ const refused: [string, FailureCode, boolean, (f: Fixture) => void][] = [
   ['a missing scope', 'invalid_request', false, f => {
     f.wanted.outputs[0].scope = undefined as never;
   }],
+  ['an output that is text', 'invalid_request', false, ({ wanted }) => {
+    wanted.outputs.unshift('amount' as never);
+  }],
   ['a type that is never read', 'invalid_request', false, ({ wanted }) => {
     wanted.outputs[0].type = 'string';
   }],

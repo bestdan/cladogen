@@ -95,7 +95,8 @@ const { amount } = client.read('A', source, requirement);
 The synchronous API accepts typed plain JSON in a narrow OpenAPI subset. It supports string
 path and query parameters, JSON object paths, finite numbers, integers or a declared null, and
 [text that lists its values](#read-text-that-lists-its-values). The rest of a document can stay in place: Cladogen
-[skips it](dev_docs/publisher-contract.md#everything-else-in-the-document). A value in a list can't be read, but a list
+[skips it](dev_docs/publisher-contract.md#everything-else-in-the-document). A list can be read only
+[from a reply that you already have](#read-a-whole-list), but it
 [doesn't block](dev_docs/publisher-contract.md#a-list-with-the-label-of-a-single-value) a single value that has its label.
 Callers supply trusted contracts and adapters. Cladogen does not authenticate publishers or resolve
 references, so a `$ref` in what it reads refuses the read.
@@ -213,11 +214,66 @@ document's `info.title`. The operation can use any method, and its inputs can ta
   declares its outputs only under another status, such as `201`, is refused.
 - A custom proposer given to `session` is not used here.
 
+### Read a whole list
+
+A chart needs every row of a list, such as the rain in each month:
+
+```json
+{ "median": [{ "month": 1, "amount": 13 }, { "month": 2, "amount": 20 }] }
+```
+
+Ask for a series. Name the columns that you want, and in `key` the one that tells the rows apart:
+
+```ts
+const wanted = {
+  operationId: 'rainByMonth',
+  outputs: [{
+    name: 'median',
+    key: 'month',
+    columns: [
+      { name: 'month', label: 'Month', scope: null, type: 'number', unit: 'months' },
+      { name: 'rain', label: 'Rainfall (median)', scope: null, type: 'number', unit: 'mm' },
+    ],
+  }],
+};
+const { median } = client.readReply('A', contract, wanted, reply);
+// [{ month: 1, rain: 13 }, { month: 2, rain: 20 }]
+```
+
+A column is asked for like any other output, as a number or as listed text. The values in a row always come from one row of
+the reply.
+
+| The reply holds                                                                                | Result                                           |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Rows in any order, or with a month missing                                                     | The rows, as they are                            |
+| An empty list                                                                                  | `[]`                                             |
+| Two rows with one key, or a row whose key is null                                              | `invalid_reply`                                  |
+| A row with a column missing or of the wrong type, or something that is not a list in its place | `invalid_reply`                                  |
+| A word that the publisher lists and you do not                                                 | `incompatible_definition`, as for a single value |
+
+- **One bad row refuses the read,** because a chart with a row missing looks complete. You can read the same reply again without
+  that series. `target` names the series, and `target.column` the column if there is one to blame.
+- **Join two series by the key, never by position.** Row 5 of one list can be another month than row 5 of the other. If the order
+  matters, sort by the key.
+- **Look for gaps yourself.** Cladogen doesn't know which months to expect.
+- **`key: null` accepts rows that nothing tells apart,** such as amounts that you only add up. Leaving `key` out is
+  `invalid_request`.
+- **Each column except the key must match in one list only.** The key is looked for in that list, so every list can call its key
+  "Month". If two lists have the same labels, tell them apart by name, with `contexts: { Typical: ['median'] }` and the scope
+  `Typical` on each column.
+- **Ask for each list once,** with all the columns that you want. To read another list too, add another output.
+- **A `$ref` in what Cladogen compares of the reply's schema, or in place of a path or an operation, refuses a series**
+  as `invalid_publication`, because it could hide a second match. Fill each one in first.
+- **`read` can't ask for a series yet,** and refuses one as `invalid_request`. The type for a request with a series is
+  `HeldSeriesRequirement`.
+
+[What a publisher must do](dev_docs/publisher-contract.md#a-list-that-can-be-read) is listed separately.
+
 ## When a read fails
 
 A refusal throws a `ReadError`. Branch on `code`, which is stable. Messages are for people and can
-change. `stage` says where the read stopped, `target` names the affected operation, input role or
-output, `dispatched` says whether Cladogen attempted a request, and `action` describes the remedy. For
+change. `stage` says where the read stopped, `target` names the affected operation, input role,
+output or column, `dispatched` says whether Cladogen attempted a request, and `action` describes the remedy. For
 [a call the host made](#when-the-host-makes-the-call), `dispatched` is always false. It does not mean that nothing was called.
 
 | `code`                    | What the host does                                                                                                                                                                                   |

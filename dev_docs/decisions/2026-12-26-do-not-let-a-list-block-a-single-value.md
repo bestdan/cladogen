@@ -6,6 +6,10 @@ convention: ../publisher-contract.md
 
 # Do not let a list block a single value
 
+> [!NOTE]
+> 2026-12-26: An app can now [ask for the rows of a list](2026-12-26-read-a-whole-list-by-its-columns.md). Its columns tie only with
+> other fields in a list, the same one or another. Reads of a single value are unchanged.
+
 ## Context
 
 [Cladogen compares what it can't read](2026-12-23-compare-what-is-not-read.md), so that a second match is never hidden. That

@@ -137,7 +137,7 @@ export const plantedBugs = [
         'if (false)',
       ]],
       ['a repeated output name is accepted', 'engine.ts', [
-        ' || new Set(c.outputs.map(w => w.name)).size !== c.outputs.length',
+        ' || new Set(outputs.map(w => w.name)).size !== outputs.length',
         '',
       ]],
       ['two inputs may fill one parameter', 'engine.ts', ['if (used.has(p))', 'if (false)']],
@@ -390,8 +390,8 @@ export const plantedBugs = [
     rule: 'dev_docs/decisions/2026-12-26-do-not-let-a-list-block-a-single-value.md',
     bugs: [
       ['a list ties with a single value', 'evidence.ts', [
-        'single.length ? single : scoped',
-        'scoped',
+        'eligible.length ? eligible : scoped.map(',
+        'eligible.length ? scoped : scoped.map(',
       ]],
       ['a list that may be null ties with a single value', 'document.ts', [
         "allows(schema, 'list') && !allows(schema, 'other')",
@@ -406,12 +406,12 @@ export const plantedBugs = [
         'if (!schema) return value !== false;',
       ]],
       ['a map is taken for a list', 'document.ts', [
-        '...mapContents.flatMap(each).flatMap(node => walk(node, path, name, beyond, inList)),',
-        '...mapContents.flatMap(each).flatMap(node => walk(node, path, name, beyond, true)),',
+        '...mapContents.flatMap(each).flatMap(node => walk(node, path, name, beyond, inside)),',
+        '...mapContents.flatMap(each).flatMap(node => walk(node, path, name, beyond, inRow)),',
       ]],
       ['the items of a list that gives no type tie with a single value', 'document.ts', [
-        'walk(node, path, name, beyond, true)',
-        'walk(node, path, name, beyond, inList)',
+        'walk(node, path, name, state, inRow)',
+        'walk(node, path, name, state, inside)',
       ]],
       ['the title of a list of rows is a label', 'document.ts', [
         'group ? undefined',
@@ -419,11 +419,114 @@ export const plantedBugs = [
       ]],
       ['an ID in a list is not compared', 'document.ts', [
         'identity: identity(schema),',
-        'identity: within ? undefined : identity(schema),',
+        'identity: place.lists ? undefined : identity(schema),',
       ]],
       ['a notice is not compared with text in a list', 'evidence.ts', [
         'item.textual && !isReference(item)',
-        'item.textual && !item.inList && !isReference(item)',
+        'item.textual && !item.lists && !isReference(item)',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-26-read-a-whole-list-by-its-columns.md',
+    bugs: [
+      ['a value comes from another row', 'series.ts', [
+        'decodeValue(item, selection, stage, target)',
+        'decodeValue(selection === columns[0].selection ? item : items[0], selection, stage, target)',
+      ]],
+      ['columns come from two lists', 'series.ts', [
+        '!isSamePath(other.list, list)',
+        'false',
+      ]],
+      ['a list in a list counts as one list', 'evidence.ts', [
+        'item.lists === (rows ? 1 : 0)',
+        'Math.min(item.lists, 1) === (rows ? 1 : 0)',
+      ]],
+      ['a single value ties with a column', 'evidence.ts', [
+        'item.lists === (rows ? 1 : 0)',
+        '(rows || item.lists === 0)',
+      ]],
+      ['a list whose first rows have another shape is read', 'document.ts', [
+        '\n    && schema.prefixItems === undefined',
+        '',
+      ]],
+      ['a list that may be null is read', 'document.ts', [
+        "const readsRows = type === 'array' && ",
+        "const readsRows = [type].flat().includes('array') && ",
+      ]],
+      ['a session read accepts a series', 'evidence.ts', [
+        'if (isSeries(wanted)) {',
+        'if (false) {',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-26-make-the-caller-name-the-key.md',
+    bugs: [
+      ['a repeated key is returned', 'series.ts', [' || keys.has(row[key])', '']],
+      ['a null key is returned', 'series.ts', ['row[key] === null || ', '']],
+      ['a key that is left out counts as none', 'series.ts', [
+        'key === null || (',
+        'key == null || (',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-26-look-for-the-key-beside-the-other-columns.md',
+    bugs: [
+      ['the key is looked for in every list', 'series.ts', ['find(column, list)', 'find(column)']],
+      ['the key comes from another list', 'evidence.ts', [
+        'isSamePath(field.list, list)',
+        '!isSamePath(field.list, list)',
+      ]],
+      ['the ID of a key is compared only within its list', 'evidence.ts', [
+        'isRepeated(match.item, fields, inScope)',
+        'isRepeated(match.item, searched, inScope)',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-26-refuse-a-whole-series-for-one-bad-row.md',
+    bugs: [
+      ['a bad row is left out', 'series.ts', [
+        'return Array.from(items, item => {',
+        'return Array.from(items.filter(item => item), item => {',
+      ]],
+      ['an absent row is skipped', 'series.ts', [
+        'return Array.from(items, item => {',
+        'return items.map(item => {',
+      ]],
+      ['rows are sorted by their key', 'series.ts', [
+        'return Array.from(items, item => {',
+        'return Array.from([...items].sort((a, b) => a?.month - b?.month), item => {',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-26-refuse-a-series-that-a-reference-could-hide.md',
+    bugs: [
+      ['a reference in the reply is skipped', 'series.ts', [
+        'fields.some(({ refers }) => refers)',
+        'false',
+      ]],
+      ['a dynamic reference is skipped', 'document.ts', ["['$ref', '$dynamicRef', ", "['$ref', "]],
+      ['a recursive reference is skipped', 'document.ts', [", '$recursiveRef']", ']']],
+      ['a path that is a reference is skipped', 'series.ts', [
+        "skipped === 'reference'",
+        'false',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-26-learn-columns-apart-from-single-values.md',
+    bugs: [
+      ['a series changes what a single value returns', 'evidence.ts', [
+        "!rows ? 'output' : list ? 'key' : 'column'",
+        "'output'",
+      ]],
+      ['a key settles a tie between lists', 'evidence.ts', [
+        "list ? 'key' : 'column'",
+        "'column'",
       ]],
     ],
   },
