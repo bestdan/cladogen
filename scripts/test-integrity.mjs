@@ -44,7 +44,7 @@ const root = resolve('.');
 const temp = mkdtempSync(join(tmpdir(), 'test-integrity-'));
 const problems = [];
 const missing = []; // Each test that passed on the base and is missing or does not pass here.
-let finished = false; // Whether it compared with the base and tried every planted bug.
+let finished = false; // Whether it did all that this change needs. After a permitted skip, that is nothing.
 // The property reads these. A shorter or replayed search must not stand in for the committed one.
 const env = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith('PROPERTY_')),

@@ -198,12 +198,12 @@ or that no assertion got weaker.
 
 Each run on a pull request saves `test-integrity.json`, in an artifact called `test-integrity`, unless the job is stopped:
 
-| Field        | Holds                                                                                                        |
-| ------------ | ------------------------------------------------------------------------------------------------------------ |
-| `commit`     | The head of the pull request                                                                                 |
-| `baseBranch` | The branch that the pull request merges into                                                                 |
-| `finished`   | Whether it compared the tests with the base and tried every planted bug. False if it crashed or a test fails |
-| `missing`    | The `file` and `name` of each test that passed on the base and is missing or does not pass here              |
+| Field        | Holds                                                                                                     |
+| ------------ | --------------------------------------------------------------------------------------------------------- |
+| `commit`     | The head of the pull request                                                                              |
+| `baseBranch` | The branch that the pull request merges into                                                              |
+| `finished`   | Whether it did every check that this change needs, which can be none. False if it crashed or a test fails |
+| `missing`    | The `file` and `name` of each test that passed on the base and is missing or does not pass here           |
 
 ### Lost checks
 
@@ -274,8 +274,8 @@ what the agent says. It prints each condition with its own result, and then who 
 It needs the pull request checked out, with `origin/main` and the base branch fetched. It also needs `lost-checks.json` and
 `test-integrity.json` from the artifacts of the same commit, in the root of the repository. The top of
 [`scripts/test-review.mjs`](../scripts/test-review.mjs) gives the options for other places and for another base branch.
-Pass `--lost-checks-result=failure` if `lost-checks` is red, because its file is the same whether or not its
-own tests failed.
+Pass `--lost-checks-result=failure` if `lost-checks` is red, because a file with `compared` false is the
+same whether or not the tests of that check failed.
 
 A pull request that changes neither the README nor anything that a test reads, apart from `src`, passes with no review.
 
