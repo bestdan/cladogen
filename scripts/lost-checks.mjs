@@ -109,7 +109,10 @@ async function runOnce(jobs, attempt, processes) {
           execArgv: ['--max-old-space-size=1536'],
           stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
         });
-        await new Promise(done => child.once('message', done).once('exit', done));
+        await new Promise((done, fail) => {
+          child.once('message', done);
+          child.once('exit', () => fail(Error('The process that runs the tests did not start')));
+        });
         child.removeAllListeners();
       }
       const read = () => readFileSync(progress, 'latin1');
@@ -181,8 +184,8 @@ async function baseline({ dir }, files) {
     const jobs = left.map(entry => ({
       root: dir,
       cover: true,
-      // How long its slowest test takes is not known yet.
-      files: [{ dir: 'dist', longest: 10_000, ...entry }],
+      // How long its slowest test takes is not known yet. By default, this allows one 10 s.
+      files: [{ dir: 'dist', longest: patience[1] / 3, ...entry }],
     }));
     const outcomes = await run(jobs);
     left = left.flatMap((entry, i) => {
@@ -207,9 +210,8 @@ async function baseline({ dir }, files) {
 async function baselineSlow({ dir, tests }) {
   if (!tests.has(slowFile)) return [];
   const file = { dir: 'dist', file: slowFile };
-  const [{ results: [{ tests: listed, error }] }] = await run([
-    { root: dir, files: [{ ...file, namesOnly: true }] },
-  ]);
+  const [{ results }] = await run([{ root: dir, files: [{ ...file, namesOnly: true }] }]);
+  const { tests: listed, error } = results?.[0] ?? { error: 'it stops early' };
   if (error !== undefined) return [{ file: slowFile, error, tests: [] }];
   const outcomes = await run(listed.map((_, place) => ({
     root: dir,

@@ -110,11 +110,15 @@ function load(file) {
 
 // Which files of the repository the tests read, so that the check knows when one of them changes.
 const read = new Set();
+const later = ['readFile', 'open', 'readdir'];
 for (
-  const name of ['readFileSync', 'openSync', 'readdirSync', 'readFile', 'open', 'createReadStream']
+  const [from, name] of [
+    ...['readFileSync', 'openSync', 'readdirSync', 'createReadStream', ...later].map(n => [fs, n]),
+    ...later.map(n => [fs.promises, n]),
+  ]
 ) {
-  const original = fs[name];
-  fs[name] = function(path, ...rest) {
+  const original = from[name];
+  from[name] = function(path, ...rest) {
     if (bodies && (typeof path === 'string' || path instanceof URL)) {
       read.add(relative(process.cwd(), typeof path === 'string' ? resolve(path) : path.pathname));
     }
@@ -169,25 +173,24 @@ for (const name of ['unhandledRejection', 'uncaughtException']) {
 
 const firstLine = error => String([error].flat()[0]?.message ?? error).split('\n')[0].slice(0, 300);
 
-// `only` holds the places of the tests to run. Two tests can share a name, so names are not enough.
-async function runFile({ dir, file, only, namesOnly }) {
+// `only` holds the places of the tests to run, and `without` those to leave out. Two tests can share a name, so
+// names are not enough.
+async function runFile({ dir, file, only, without = [], namesOnly }) {
   loaded = new Map();
   tests = [];
   circus.resetState();
   report('outside');
   try {
-    load(join(process.cwd(), dir, file.replace(/ts$/, 'js')));
+    load(join(process.cwd(), dir, file.replace(/tsx?$/, 'js')));
   } catch (error) {
     return { tests, error: firstLine(error) };
   }
   tests = collect(circus.getState().rootDescribeBlock);
   if (namesOnly) return { tests };
-  if (only) {
-    const wanted = new Set(only);
-    tests.forEach((t, i) => {
-      if (!wanted.has(i)) t.mode = 'skip';
-    });
-  }
+  const wanted = new Set(only ?? tests.keys());
+  tests.forEach((t, i) => {
+    if (!wanted.has(i) || without.includes(i)) t.mode = 'skip';
+  });
   running = true;
   await circus.run();
   // A rejected promise that nobody waits for is reported only now.

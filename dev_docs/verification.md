@@ -249,4 +249,5 @@ Each run that finishes saves both lists as `lost-checks.json`, in an artifact ca
 | `newTestsNoMutantBreaks` | The `file` and `name` of each                                                                  |
 | `oldTestsNotCompared`    | The `file`, `name` and `reason` of each                                                        |
 
-A run that did not finish saves no such file. So a red check with the file has lost checks, and one without it has no result.
+A run that did not finish saves no such file. **A red check has lost checks only if the file is there and its `lost` is not
+empty.** If `compared` is false, it is red because this check's own tests failed.

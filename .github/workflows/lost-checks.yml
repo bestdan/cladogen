@@ -20,16 +20,20 @@ jobs:
     timeout-minutes: 5
     outputs:
       base: ${{ steps.base.outputs.base }}
+      commit: ${{ steps.base.outputs.commit }}
       compare: ${{ steps.plan.outputs.compare }}
       itself: ${{ steps.plan.outputs.itself }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      # Right after a move to another base, GitHub may still give the merge with the earlier one. This base is
-      # right for both.
+          # Right after a move to another base, GitHub may still give the merge with the earlier one. That can hold
+          # changes that this pull request does not make, so this then takes the pull request's own commit.
+          ref: ${{ github.event.changes.base && github.event.pull_request.head.sha || github.sha }}
       - id: base
-        run: echo "base=$(git merge-base HEAD "origin/$GITHUB_BASE_REF")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "base=$(git merge-base HEAD "origin/$GITHUB_BASE_REF")" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - id: plan
         run: node scripts/lost-checks.mjs plan --base "$BASE" --out lost-checks.json
         env:
@@ -55,6 +59,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          ref: ${{ needs.plan.outputs.commit }}
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
       - run: pnpm install --frozen-lockfile
       - run: >-

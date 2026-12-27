@@ -213,13 +213,18 @@ describe('lost-checks', { concurrency: 4 }, () => {
     const hidden = `${imports}
       import { readFileSync } from 'node:fs';
       it('reads', () => { expect(readFileSync(['data', 'one.txt'].join('/'), 'utf8')).toBe('1'); });`;
-    const { status, log, result } = await compare(
-      { 'tests/pay.test.ts': imports + pays, 'data/one.txt': '1' },
-      { 'tests/read.test.ts': hidden },
-    );
-    assert.equal(status, 1);
-    assert.match(log, /tests\/read\.test\.ts reads data\/one\.txt/);
-    assert.equal(result, undefined);
+    const later = `${imports}
+      import { readFile } from 'node:fs/promises';
+      it('reads', async () => { expect(await readFile(['data', 'one.txt'].join('/'), 'utf8')).toBe('1'); });`;
+    for (const test of [hidden, later]) {
+      const { status, log, result } = await compare(
+        { 'tests/pay.test.ts': imports + pays, 'data/one.txt': '1' },
+        { 'tests/read.test.ts': test },
+      );
+      assert.equal(status, 1);
+      assert.match(log, /tests\/read\.test\.ts reads data\/one\.txt/);
+      assert.equal(result, undefined);
+    }
   });
 
   it('ignores the wording of a message, with or without a space, and nothing else', async () => {
@@ -263,6 +268,23 @@ describe('lost-checks', { concurrency: 4 }, () => {
     ]);
     assert.match(listed[0].reason, /the file fails on the new src: .*greet/);
     assert.match(listed[2].reason, /it fails on the new src: /);
+  });
+
+  it('compares the other tests in a file when one hangs on the new src', async () => {
+    const waits = `it('waits', () => { while (greet('Al') !== 'dear Al'); });`;
+    const { status, log, result } = await compare(
+      { 'tests/pay.test.ts': imports + waits + pays },
+      {
+        'src/index.ts': library['src/index.ts'].replace('dear ', 'hello '),
+        'tests/pay.test.ts': imports + runsOnly,
+      },
+      '--patience=500,1000',
+    );
+    assert.equal(status, 1, log);
+    assert.ok(result.lost.some(m => m.to === 'price / (1 - share)'), log);
+    assert.deepEqual(result.oldTestsNotCompared, [
+      { file: 'tests/pay.test.ts', name: 'waits', reason: 'it hangs or crashes on the new src' },
+    ]);
   });
 
   it('fails unless every new test passes with no mutant, with the slow file too', async () => {
