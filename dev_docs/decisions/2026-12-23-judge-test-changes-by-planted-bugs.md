@@ -7,8 +7,9 @@ convention: ../verification.md
 # Judge a test change by whether the tests still notice planted bugs
 
 > [!NOTE]
-> 2026-12-27: For now the owner reads every test change. This check missed 14 of 30 edits that weakened a test, so
-> the merge policy no longer lets an agent land one alone. The check stays.
+> 2026-12-27: For now the owner reads every test change. This check
+> [missed 14 of 30 edits that weakened a test](https://github.com/bestdan/cladogen/blob/4e3140aaccb263e3ee04539ef59683ec5173054c/dev_docs/designs/2026-12-26-check-tests-with-mutations/README.md),
+> so the merge policy no longer lets an agent land one alone. The check stays.
 
 ## Context
 
