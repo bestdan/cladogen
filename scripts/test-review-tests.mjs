@@ -127,11 +127,12 @@ export function newAndChangedTests({ old, now }, changed) {
   }).map(({ file, name }) => ({ file, name }));
 }
 
-// Whether the file has a test that can run under this name. A table fills in the parts of a name such as %s.
+// Whether the file has a test that can run under this name, or that newAndChangedTests gives
+// this name. A table fills in the parts of a name such as %s.
 export function hasTest(version, { file, name }) {
   if (!version.tests.has(file)) return false;
   return testsIn(version, file).some(test => {
-    if (test.name === name || !test.titles.length) return true;
+    if (test.name === name) return true;
     const pattern = test.titles.map(title =>
       ts.isStringLiteralLike(title)
         ? title.text.split(/%[a-zA-Z#$]|\$[\w.#]+/).map(RegExp.escape).join('.*')

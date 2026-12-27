@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { changedTests, readVersions } from './lost-checks-versions.mjs';
-import { newAndChangedTests } from './test-review-tests.mjs';
+import { hasTest, newAndChangedTests } from './test-review-tests.mjs';
 
 const script = resolve('scripts/test-review.mjs');
 const temp = mkdtempSync(join(tmpdir(), 'test-review-test-'));
@@ -370,6 +370,15 @@ describe('test-review', { concurrency: 8 }, () => {
     assert.equal(status, 0, log);
   });
 
+  it('accepts a replacement by its name, or by a name that a table gives it', async () => {
+    for (const name of ['greets', 'pays 3']) {
+      const { status, log } = await judge(g =>
+        g.review.oldTests[0] = { ...refuses, now: 'replaced', by: { ...refuses, name } }
+      );
+      assert.equal(status, 0, log);
+    }
+  });
+
   it('does not judge what a crashed lost-checks leaves unknown', async () => {
     const { status, log, failed, unchecked } = await judge(g => delete g.lostChecks);
     assert.deepEqual([failed, unchecked, status], [[lostChecks], [covers, mutants], 1], log);
@@ -394,12 +403,14 @@ describe('test-review', { concurrency: 8 }, () => {
       g.review.newTests[1].documents = 'maybe';
       g.review.oldTests[0].promise = 'other';
       g.review.droppedPromises[0].question = ' ';
+      g.review.droppedPromises[0].lostMutants = [{ ...mutant, line: '1' }];
     });
     assert.deepEqual([wrong.failed, wrong.status], [[form, covers], 2], wrong.log);
     assert.match(wrong.log, /newTests\[0\]: quote the words that agree/);
     assert.match(wrong.log, /newTests\[1\]: `documents` must be one of/);
     assert.match(wrong.log, /oldTests\[0\]: `promise` must be the `id`/);
     assert.match(wrong.log, /droppedPromises\[0\]: `question` must be text/);
+    assert.match(wrong.log, /lostMutants\[0\]: copy `line`, `from` and `to`/);
   });
 
   it('keeps what a review says on one line, because GitHub obeys some lines of a log', async () => {
@@ -482,6 +493,15 @@ describe('the new and changed tests', () => {
 
   it('counts the whole file if it finds no test in it', () => {
     const calls = "import { all } from './all';\nall();\n";
-    assert.deepEqual(changedNames(calls, calls + 'all();\n'), ['(every test in the file)']);
+    const name = '(every test in the file)';
+    assert.deepEqual(changedNames(calls, calls + 'all();\n'), [name]);
+    // The review cannot say that any other name replaces a test.
+    const file = 'tests/a.test.ts';
+    const version = {
+      tests: new Map([[file, new Map([[file, calls]])]]),
+      contentsReadBy: () => new Map(),
+    };
+    assert.equal(hasTest(version, { file, name }), true);
+    assert.equal(hasTest(version, { file, name: 'made up' }), false);
   });
 });

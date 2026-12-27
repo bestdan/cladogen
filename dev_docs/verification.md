@@ -263,7 +263,8 @@ Each run that finishes saves both lists as `lost-checks.json`, in an artifact ca
 | `oldTestsNotCompared`    | The `file`, `name` and `reason` of each                                                        |
 
 A run that did not finish saves no such file. **A red check has lost checks only if the file is there and its `lost` is not
-empty.** If `compared` is false, it is red because this check's own tests failed.
+empty.** If the check is red and `compared` is false, this check's own tests failed. A green check
+has `compared` false too when there was nothing to compare.
 
 ### Test review
 
@@ -273,7 +274,8 @@ what the agent says. It prints each condition with its own result, and then who 
 It needs the pull request checked out, with `origin/main` and the base branch fetched. It also needs `lost-checks.json` and
 `test-integrity.json` from the artifacts of the same commit, in the root of the repository. The top of
 [`scripts/test-review.mjs`](../scripts/test-review.mjs) gives the options for other places and for another base branch.
-Pass `--lost-checks-result=failure` if `lost-checks` is red, because its file cannot show that its own tests failed.
+Pass `--lost-checks-result=failure` if `lost-checks` is red, because its file is the same whether or not its
+own tests failed.
 
 A pull request that changes neither the README nor anything that a test reads, apart from `src`, passes with no review.
 
@@ -293,8 +295,8 @@ It is one JSON object. Every list must be there, even if it is empty.
 `halves %s`, with the names of the groups around it in front. It names a test that one of the two checks listed as that check did, such
 as `halves 4`. Two tests with one name need two entries.
 
-A test counts as changed if its own code changed, or any code or data that it uses, such as an expected answer in `tests/keys.ts`. One that
-only moved or changed its name does not.
+A test counts as changed if its own code changed, or any code or data that it uses apart from `src`, such as an expected
+answer in `tests/keys.ts`. One that only moved or changed its name does not.
 
 Each entry in `newTests` has:
 

@@ -91,7 +91,15 @@ function formProblems(review) {
   for (const [promise, at] of promises) {
     text(promise, at, 'id', 'document', 'text', 'question');
     if (ids.filter(id => id === promise.id).length > 1) problems.push(`${at}: another has its id`);
-    list(promise, at, 'lostMutants');
+    for (const [mutant, place] of list(promise, at, 'lostMutants')) {
+      text(mutant, place, 'file');
+      // A mutant can change code to nothing.
+      const isCopied = Number.isInteger(mutant.line) && typeof mutant.from === 'string'
+        && typeof mutant.to === 'string';
+      if (!isCopied) {
+        problems.push(`${place}: copy \`line\`, \`from\` and \`to\` from lost-checks.json`);
+      }
+    }
     if (promise.agreement !== undefined) {
       if (promise.agreement && typeof promise.agreement === 'object') {
         text(promise.agreement, `${at}, agreement`, 'link', 'text');
