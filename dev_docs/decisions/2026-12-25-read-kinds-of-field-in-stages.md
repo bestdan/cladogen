@@ -9,6 +9,9 @@ convention: ../direction.md
 > [!NOTE]
 > 2026-12-26: Lists are built before `$ref`, because a host needs them and has no `$ref` in what is compared. Until `$ref` is
 > followed, a series is refused if one could hide a match. The rest of the order is unchanged.
+>
+> 2026-12-27: Stage 2 is being built, before any host needs it, because a hidden duplicate returns a wrong value today. A `$ref` in a
+> reply is [followed](2026-12-27-answer-as-if-definitions-were-written-out.md). Parameters and paths come next.
 
 ## Context
 

@@ -12,6 +12,10 @@ convention: ../publisher-contract.md
 >
 > 2026-12-26: A list, or anything in one, no longer ties with a single value that has its label. Its IDs are still compared. See
 > [lists and single values](2026-12-26-do-not-let-a-list-block-a-single-value.md).
+>
+> 2026-12-27: A `$ref` in a reply is [followed](2026-12-27-answer-as-if-definitions-were-written-out.md), and one that can't be
+> [refuses the read](2026-12-27-refuse-if-a-reference-could-hide-a-match.md). The rules below for a `$ref` now cover only parameters,
+> paths and operations.
 
 ## Context
 

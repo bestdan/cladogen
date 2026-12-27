@@ -1,6 +1,12 @@
 import type { OpenApiDocument } from './contract';
 import { decodeValue, type Row } from './decode';
-import { type Operation, operationElements, removedOperations, replySource } from './document';
+import {
+  forOneRead,
+  type Operation,
+  operationElements,
+  removedOperations,
+  replySource,
+} from './document';
 import { chooser, recorder, requireNames } from './engine';
 import { type FailureCode, type FailureStage, type FailureTarget, ReadError } from './errors';
 import {
@@ -53,12 +59,13 @@ function calledOperation(operationId: string, doc: OpenApiDocument) {
   if (identity && elements.some(o => o !== found && o.identity?.id === identity.id)) {
     refuse('invalid_publication', 'duplicate identity');
   }
-  const operation: Operation = { route, operationId, parameters: [], ...replySource(body) };
+  const operation: Operation = { doc, route, operationId, parameters: [], ...replySource(body) };
   return { operation, identity };
 }
 
 // The output checks of an ordinary read, for an operation that Cladogen does not call.
 export function selectOutputs(wanted: HeldSeriesRequirement, doc: OpenApiDocument, prior: Prior) {
+  doc = forOneRead(doc);
   const { operation, identity } = calledOperation(wanted.operationId, doc);
   const { identities, record } = recorder(prior);
   if (identity) {

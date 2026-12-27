@@ -6,6 +6,10 @@ tracks: https://github.com/bestdan/cladogen/issues/57
 
 # Follow shared definitions
 
+> [!NOTE]
+> 2026-12-27: [Step 1](#order-of-work) is built. The
+> [publisher contract](../../publisher-contract.md#a-shared-definition) says what is followed. Steps 2 and 3 are not started.
+
 A publisher can write a definition once and point to it with `$ref`. Cladogen does not follow one, which goes wrong in two
 ways. Moving the wanted field into a shared definition stops every installed app, and a second field with the same label can
 hide behind a `$ref`, so that a caller gets the wrong value. This design follows every `$ref` that gives a path inside the

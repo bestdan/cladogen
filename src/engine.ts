@@ -9,6 +9,8 @@ import type {
 import { decodeValue, type Row, type Selection, type Value } from './decode';
 import {
   documentInfo,
+  forOneRead,
+  isSamePath,
   openOperation,
   type Operation,
   operationElements,
@@ -23,7 +25,6 @@ import {
 } from './errors';
 import {
   acceptedValues,
-  isSamePath,
   isSeries,
   type MixedCapability,
   type MixedRequirement,
@@ -161,6 +162,7 @@ export function validate(
 ): ValidatedSeries {
   const { title, version } = documentInfo('validate', doc);
   if (!c.allowedProviders.includes(title)) refuse('permission_denied', 'unauthorized provider');
+  doc = forOneRead(doc);
   exact(
     b,
     ['provider', 'contractVersion', 'operationId', 'inputs', 'outputs'],
@@ -208,7 +210,7 @@ export function validateCall(
   ) {
     refuse('invalid_publication', 'duplicate operation ID', { kind: 'operation' });
   }
-  const operation = openOperation('validate', op.item);
+  const operation = openOperation('validate', op.item, doc);
 
   const { identities, record } = recorder(prior);
   record({ kind: 'operation' }, op);

@@ -1,10 +1,8 @@
 {
   "GitHub": {
     "lists: as published": {
-      "invalid_publication, unresolved reference for a series": 592,
-      "no_match, unresolved output": 38,
-      "incompatible_definition, unsupported representation": 33,
-      "invalid_publication, unresolved response reference": 12
+      "no_match, unresolved output": 642,
+      "incompatible_definition, unsupported representation": 33
     },
     "lists: in plain objects": {
       "rows": 437,
@@ -75,10 +73,8 @@
       "incompatible_definition, columns are in different lists": 5
     },
     "as published": {
-      "invalid_publication, unresolved reference for output": 592,
-      "no_match, unresolved output": 38,
-      "incompatible_definition, unsupported representation": 33,
-      "invalid_publication, unresolved response reference": 12
+      "no_match, unresolved output": 642,
+      "incompatible_definition, unsupported representation": 33
     },
     "where numbers sit": {
       "list": 6053,
@@ -110,7 +106,7 @@
   },
   "Stripe": {
     "lists: as published": {
-      "invalid_publication, unresolved reference for a series": 272,
+      "no_match, unresolved output": 272,
       "incompatible_definition, unsupported representation": 1
     },
     "lists: in plain objects": {
@@ -188,7 +184,7 @@
       "invalid_publication, unresolved reference for a series": 1
     },
     "as published": {
-      "invalid_publication, unresolved reference for output": 272,
+      "no_match, unresolved output": 272,
       "incompatible_definition, unsupported representation": 1
     },
     "operations left out": {
@@ -202,21 +198,35 @@
       "map": 28
     },
     "definition": {
-      "value": 154
+      "value": 146,
+      "ambiguous_match, ambiguous output": 8
+    },
+    "definition, refused though in one plain object": {
+      "ambiguous_match, ambiguous output": 8
+    },
+    "tie with the parent as scope": {
+      "ambiguous_match, ambiguous output": 1
+    },
+    "tie with the parent as scope, refused though in one plain object": {
+      "ambiguous_match, ambiguous output": 1
     },
     "name in one place": {
       "incompatible_definition, incompatible representation": 236,
-      "value": 108
+      "value": 105,
+      "ambiguous_match, ambiguous output": 3
     },
     "name in several places": {
       "incompatible_definition, incompatible representation": 170,
       "ambiguous_match, ambiguous output": 29,
       "value": 4
+    },
+    "name in one place, refused though in one plain object": {
+      "ambiguous_match, ambiguous output": 3
     }
   },
   "Twilio": {
     "lists: as published": {
-      "invalid_publication, unresolved reference for a series": 102,
+      "no_match, unresolved output": 102,
       "incompatible_definition, unsupported representation": 1
     },
     "lists: in plain objects": {
@@ -234,7 +244,7 @@
       "rows": 42
     },
     "as published": {
-      "invalid_publication, unresolved reference for output": 102,
+      "no_match, unresolved output": 102,
       "incompatible_definition, unsupported representation": 1
     },
     "where numbers sit": {
@@ -254,9 +264,8 @@
   },
   "DigitalOcean": {
     "lists: as published": {
-      "invalid_publication, unresolved reference for a series": 143,
-      "invalid_publication, unresolved response reference": 365,
-      "incompatible_definition, unsupported representation": 7
+      "no_match, unresolved output": 504,
+      "incompatible_definition, unsupported representation": 11
     },
     "lists: in plain objects": {
       "rows with no number or listed text in plain objects": 182,
@@ -350,9 +359,8 @@
       "invalid_publication, unresolved reference for a series": 8
     },
     "as published": {
-      "invalid_publication, unresolved reference for output": 143,
-      "invalid_publication, unresolved response reference": 365,
-      "incompatible_definition, unsupported representation": 7
+      "no_match, unresolved output": 504,
+      "incompatible_definition, unsupported representation": 11
     },
     "where numbers sit": {
       "object": 443,

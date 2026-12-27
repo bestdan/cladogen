@@ -27,6 +27,9 @@ export type Contract = {
   // of rows that also have the text, a list whose amounts share its ID, or a series: rows with an hour,
   // whose amounts have an ID of their own.
   list: 'none' | 'amounts' | 'optional' | 'rows' | 'shared' | 'series';
+  // Whether the reply points to shared definitions with `$ref`: one for every schema in it, or one for
+  // each value, with its own label, scope and ID beside the `$ref`.
+  shared: 'none' | 'all' | 'beside';
   release: 1 | 2;
 };
 
@@ -117,7 +120,57 @@ function hours({ moved, list }: Contract, amount: OutputSchema, text: TextSchema
     : { hours: lists[list] };
 }
 
+// Moves the schemas of a reply into shared definitions. Two that are the same share one.
+type Shared = { components?: { schemas: Record<string, object> } };
+type Schema = Record<string, unknown>;
+function share(doc: Publication & Shared, how: 'all' | 'beside') {
+  const schemas: Record<string, Schema> = {};
+  const names = new Map<string, string>();
+  function define(schema: Schema) {
+    const written = JSON.stringify(schema);
+    const name = names.get(written) ?? `Shared${names.size + 1}`;
+    names.set(written, name);
+    schemas[name] = schema;
+    return { $ref: `#/components/schemas/${name}` };
+  }
+  function move(schema: Schema): Schema {
+    const { properties, items, anyOf } = schema as {
+      properties?: Schema;
+      items?: Schema;
+      anyOf?: Schema[];
+    };
+    const inner = {
+      ...schema,
+      ...(properties && {
+        properties: Object.fromEntries(
+          Object.entries(properties).map(([key, field]) => [key, field && move(field as Schema)]),
+        ),
+      }),
+      ...(items && { items: move(items) }),
+      ...(anyOf && { anyOf: anyOf.map(move) }),
+    };
+    if (how === 'all') return define(inner);
+    if (properties || items || anyOf) return inner;
+    const { title, 'x-scope': scope, 'x-identity': identity, ...definition } = inner as Schema;
+    const own = { title, 'x-scope': scope, 'x-identity': identity };
+    return {
+      ...Object.fromEntries(Object.entries(own).filter(([, value]) => value !== undefined)),
+      ...define(definition),
+    };
+  }
+  const [{ get }] = Object.values(doc.paths);
+  const media = get.responses['200'].content['application/json'];
+  media.schema = move(media.schema) as never;
+  doc.components = { schemas };
+}
+
 export function evolve(name: Name, contract: Contract): Publication {
+  const doc = written(name, contract);
+  const { shared } = contract;
+  if (shared === 'all' || shared === 'beside') share(doc, shared);
+  return doc;
+}
+function written(name: Name, contract: Contract): Publication {
   const { moved, title, ids, version, extra, form, notice, dropped, inputs } = contract;
   const doc = structuredClone(bases[name][Number(moved)]);
   doc.info.version = Object.values(contract).join('/');
@@ -181,12 +234,11 @@ export function evolve(name: Name, contract: Contract): Publication {
   const { basis } = corrections({ ...contract, correction: 'another' });
   // First, so that a proposal that takes it from the list is noticed.
   observed.properties = { ...hours(contract, own, basis) as object, ...observed.properties };
-  // Parts that Cladogen does not read, in a published shape it does not model. A read that finds its
-  // output must not notice. One that finds none is refused because of the reference.
+  // Parts that Cladogen does not read, in a published shape it does not model. A read must not notice.
   if (extra === 'clutter') {
     const unlisted = { type: 'object', additionalProperties: { type: 'number' } };
     const reference = { $ref: '#/components/schemas/Other' };
-    Object.assign(observed.properties, { unlisted, reference, broken: null });
+    Object.assign(observed.properties, { unlisted, broken: null });
     Object.assign(doc.paths, { '/clutter': { get: { parameters: [reference] }, post: {} } });
   }
 
