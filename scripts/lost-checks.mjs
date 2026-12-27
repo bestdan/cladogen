@@ -8,11 +8,9 @@
 //
 // Run from the repository root. CI plans once, runs the parts on several machines, and then finishes. A plan
 // writes its result only if there is nothing to compare. The files in the working tree are the new version.
-import { execFileSync, fork } from 'node:child_process';
+import { fork } from 'node:child_process';
 import {
   appendFileSync,
-  copyFileSync,
-  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -21,8 +19,16 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
-import { dirname, join, posix, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import {
+  changedPaths,
+  changedTests,
+  git,
+  isSource,
+  isTypeScript,
+  readVersions,
+} from './lost-checks-versions.mjs';
 
 // The owner reads every change to this file, and it takes longer than all the others together. So its old version
 // is never compared, and its new version is asked last.
@@ -50,13 +56,7 @@ const patience = options.patience.split(',').map(Number);
 const root = resolve('.');
 const temp = mkdtempSync(join(tmpdir(), 'lost-checks-'));
 const started = performance.now();
-const isTest = path => /^tests\/(.+\/)?([^/]+\.(test|spec)|__tests__\/.+)\.tsx?$/.test(path);
-const isTypeScript = path => /(?<!\.d)\.tsx?$/.test(path);
-const isSource = path => path.startsWith('src/');
 
-function git(...args) {
-  return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
-}
 function log(text) {
   console.log(`${((performance.now() - started) / 1000).toFixed(0).padStart(4)} s | ${text}`);
 }
@@ -64,180 +64,9 @@ function groupBy(items, key) {
   return Object.entries(Object.groupBy(items, key));
 }
 
-// ---- What changed
+// ---- Running tests
 
-// Copies both versions, so that each one's tests run with their own shared code and data.
-function readVersions() {
-  const base = git('rev-parse', '--verify', options.base + '^{commit}').trim();
-  const old = join(temp, 'old');
-  mkdirSync(old);
-  git('archive', `--output=${temp}/old.tar`, base);
-  execFileSync('tar', ['-xf', `${temp}/old.tar`, '-C', old]);
-  const list = (...args) => git(...args).split('\0').filter(Boolean);
-  const now = join(temp, 'new');
-  const paths = list('ls-files', '-z', '--cached', '--others', '--exclude-standard').filter(path =>
-    lstatSync(path, { throwIfNoEntry: false })?.isFile()
-  );
-  for (const path of new Set(paths)) {
-    mkdirSync(dirname(join(now, path)), { recursive: true });
-    copyFileSync(path, join(now, path));
-  }
-  return {
-    base,
-    old: readVersion(old, list('ls-tree', '-r', '-z', '--name-only', base)),
-    now: readVersion(now, [...new Set(paths)]),
-  };
-}
-
-// For each test file, every file that it can read. A string in the code that starts a path counts as reading
-// everything whose path starts that way, so this finds imports and data alike, and errs towards too much.
-function readVersion(dir, paths) {
-  const text = path => readFileSync(join(dir, path), 'latin1');
-  const reads = new Map();
-  const readBy = path => {
-    if (!reads.has(path)) {
-      const strings = /\.[cm]?[jt]sx?$/.test(path)
-        ? text(path).matchAll(/['"`}]([\w.@-]*\/[\w.@/-]*)/g)
-        : [];
-      const starts = Array.from(strings, ([, start]) => start).filter(start => /\w/.test(start))
-        .flatMap(start => [posix.join(dirname(path), start), posix.normalize(start)]);
-      reads.set(path, paths.filter(p => !isSource(p) && starts.some(start => p.startsWith(start))));
-    }
-    return reads.get(path);
-  };
-  const tests = new Map(
-    paths.filter(isTest).map(test => {
-      const found = new Set([test]);
-      for (const path of found) for (const other of readBy(path)) found.add(other);
-      return [test, new Map([...found].sort().map(path => [path, text(path)]))];
-    }),
-  );
-  return { dir, paths, tests };
-}
-
-function changedPaths({ old, now }) {
-  const content = ({ dir }, path) =>
-    lstatSync(join(dir, path), { throwIfNoEntry: false })?.isFile()
-      ? readFileSync(join(dir, path), 'latin1')
-      : undefined;
-  return [...new Set([...old.paths, ...now.paths])]
-    .filter(path => content(old, path) !== content(now, path));
-}
-
-// The test files that differ, or that read something that differs. A change to src alone is not one,
-// because the old and the new tests are then the same.
-function changedTests({ old, now }) {
-  const differ = (a, b) =>
-    !b || a.size !== b.size || [...a].some(([path, content]) => b.get(path) !== content);
-  return {
-    old: [...old.tests].filter(([test, files]) => differ(files, now.tests.get(test))).map(([t]) =>
-      t
-    ),
-    now: [...now.tests].filter(([test, files]) => differ(files, old.tests.get(test))).map(([t]) =>
-      t
-    ),
-  };
-}
-
-// ---- Mutants
-
-const load = async name => (await import(name)).default;
-let ts;
-
-// Where src writes the wording of a message. Hosts read the code, stage and target of an error, but its words
-// are for people and may change. A string is wording if it is the value of a parameter, a variable or a
-// property called reason, message or action, or the message given to an error.
-function findWording(files) {
-  const isWording = name => /^(reason|message|actions?)$/.test(name?.getText?.() ?? name ?? '');
-  const isError = node => /Error$/.test(node?.getText() ?? '');
-  const places = new Map(); // The function's name, in a file or in any, to the place of its parameter.
-  const visit = (node, see) => {
-    see(node);
-    ts.forEachChild(node, child => visit(child, see));
-  };
-  for (const [path, source] of files) {
-    visit(source, node => {
-      const at = ts.isFunctionLike(node) ? node.parameters.findIndex(p => isWording(p.name)) : -1;
-      if (at < 0) return;
-      const name = ts.isConstructorDeclaration(node)
-        ? node.parent.name
-        : node.name ?? node.parent.name;
-      if (!name) return;
-      places.set(`${path} ${name.getText()}`, at);
-      places.set(name.getText(), at);
-    });
-  }
-  return new Map([...files].map(([path, source]) => {
-    const spans = [];
-    const add = node => node && spans.push([node.getStart(), node.getEnd()]);
-    visit(source, node => {
-      if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
-        const name = node.expression.getText();
-        const derived = node.expression.kind === ts.SyntaxKind.SuperKeyword
-          && ts.findAncestor(node, ts.isClassLike)?.heritageClauses?.some(c => isError(c.types[0]));
-        const at = places.get(`${path} ${name}`) ?? places.get(name)
-          ?? (derived || isError(node.expression) ? 0 : -1);
-        add(node.arguments?.[at]);
-      } else if (
-        (ts.isVariableDeclaration(node) || ts.isPropertyAssignment(node)) && isWording(node.name)
-      ) add(node.initializer);
-    });
-    return [path, spans];
-  }));
-}
-
-// Stryker makes the mutants, all in one copy of src with a switch for each. Nothing else of it is used.
-async function makeMutants({ dir, paths }) {
-  const { Instrumenter } = await import('@stryker-mutator/instrumenter');
-  const silent = new Proxy(
-    {},
-    { get: (_, name) => String(name).startsWith('is') ? () => false : () => {} },
-  );
-  const sources = paths.filter(p => isSource(p) && isTypeScript(p)).sort().map(name => ({
-    name,
-    content: readFileSync(join(dir, name), 'utf8'),
-    mutate: true,
-  }));
-  const parsed = new Map(sources.map(({ name, content }) => [
-    name,
-    ts.createSourceFile(name, content, ts.ScriptTarget.ES2022, true),
-  ]));
-  const wording = findWording(parsed);
-  const { files, mutants } = await new Instrumenter(silent)
-    .instrument(sources, { ignorers: [], excludedMutations: [], plugins: null });
-  const short = text => {
-    const line = text.replace(/\s+/g, ' ');
-    return line.length > 80 ? line.slice(0, 77) + '...' : line;
-  };
-  return {
-    code: new Map(files.map(({ name, content }) => [name, countOnlyWhenAsked(content)])),
-    mutants: mutants.flatMap(({ id, fileName: file, mutatorName: kind, replacement, location }) => {
-      const source = parsed.get(file);
-      const [from, to] = [location.start, location.end].map(({ line, column }) =>
-        source.getPositionOfLineAndCharacter(line, column)
-      );
-      const words = kind === 'StringLiteral'
-        && wording.get(file).some(([start, end]) => start <= from && to <= end);
-      const line = location.start.line + 1;
-      const change = {
-        file,
-        line,
-        from: short(source.text.slice(from, to)),
-        to: short(replacement),
-      };
-      return words ? [] : [{ id: String(id), ...change }];
-    }),
-  };
-}
-
-// The mutated code counts every mutant that it reaches, which makes the slowest tests many times slower. Only the
-// runs with no mutant need the counts.
-function countOnlyWhenAsked(code) {
-  const start = 'function cover() {';
-  if (!code.includes('stryCov_')) return code; // It has no mutants.
-  if (code.split(start).length !== 2) throw Error('Stryker no longer counts as this check expects');
-  return code.replace(start, start + ' if (!ns.counting) return;');
-}
+let ts; // Loaded only to compare, because a plan has no packages.
 
 // Compiles the tests of one version, and what they import, beside the given code for src.
 function compile({ dir, tests }, name, code) {
@@ -259,8 +88,6 @@ function compile({ dir, tests }, name, code) {
     writeFileSync(to, outputText);
   }
 }
-
-// ---- Running tests
 
 // Runs each job in a process that is used again, and returns what it reported or where it stopped.
 async function runOnce(jobs, attempt, processes) {
@@ -336,7 +163,13 @@ async function run(jobs) {
     }
     outcomes[i] = second[n];
   });
-  if (again.length) log(`${again.length} runs stopped early, and ran again by themselves`);
+  if (again.length) {
+    log(
+      `${again.length} runs stopped early, and ran again by themselves: ${
+        again.map(i => outcomes[i].stopped ?? 'ended').slice(0, 5).join(', ')
+      }`,
+    );
+  }
   return outcomes;
 }
 
@@ -445,7 +278,8 @@ function identify({ name, body }) {
 }
 
 async function comparePart({ base, old, now }, changed, part, parts) {
-  ts = await load('typescript');
+  ts = (await import('typescript')).default;
+  const { makeMutants } = await import('./lost-checks-mutants.mjs');
   const { code, mutants } = await makeMutants(now);
   for (const version of [old, now]) {
     symlinkSync(join(root, 'node_modules'), join(version.dir, 'node_modules'));
@@ -498,27 +332,33 @@ async function comparePart({ base, old, now }, changed, part, parts) {
   const reached = new Set(before.flatMap(f => f.tests.flatMap(t => [...t.reach])));
   let open = mine.filter(id => reached.has(id));
   log(`The old tests to compare reach ${open.length} of ${mine.length} mutants`);
-  const caught = await caughtBy(old.dir, open, pick(before, isQuick));
-  open = open.filter(id => !caught.has(id));
-  for (const [id, test] of await caughtBy(old.dir, open, pick(before, isSlow))) {
-    caught.set(id, test);
-  }
-  open = [...caught.keys()];
-  log(`They catch ${open.length} of those`);
   const ask = async (who, testsFor) => {
     const found = await caughtBy(now.dir, open, testsFor);
     open = open.filter(id => !found.has(id));
-    log(`${open.length} of those are not caught now by ${who}`);
+    log(`Now ${who} catch ${found.size} of them, which leaves ${open.length}`);
   };
+  const caught = await caughtBy(old.dir, open, pick(before, isQuick));
+  log(`The quick ones catch ${caught.size}`);
+  // A slow old test is worth asking only about a mutant that no quick test catches now.
+  const slowReach = new Set(before.flatMap(f => f.tests).filter(isSlow).flatMap(t => [...t.reach]));
+  open = open.filter(id => !caught.has(id) && slowReach.has(id));
+  if (open.length) {
+    log(`The slow ones reach ${open.length} of the others`);
+    await ask('the quick tests', pick(after, isQuick));
+    const bySlow = await caughtBy(old.dir, open, pick(before, isSlow));
+    log(`The slow old tests catch ${bySlow.size} of those`);
+    for (const [id, test] of bySlow) caught.set(id, test);
+  }
+  open = [...caught.keys()];
   // Most tests are as they were, and then the same one catches the same mutant.
   const same = new Map(after.flatMap(f => f.tests).map(t => [t.key, t]));
-  await ask('the same test', id => {
+  await ask('the same tests', id => {
     const test = same.get(caught.get(id).key);
     return test ? [{ file: test.file, tests: [test] }] : [];
   });
-  await ask('any other quick test', pick(after, isQuick));
-  await ask('any slower test', pick(after, isSlow));
-  await ask(slowFile, pick(passing(await slow), () => true));
+  await ask('the other quick tests', pick(after, isQuick));
+  await ask('the slow tests', pick(after, isSlow));
+  await ask(`the tests in ${slowFile}`, pick(passing(await slow), () => true));
 
   return {
     base,
@@ -719,7 +559,7 @@ try {
   } else if (!['all', 'plan', 'part'].includes(command) || !options.base) {
     throw Error('usage: see the top of scripts/lost-checks.mjs');
   } else {
-    const versions = readVersions();
+    const versions = readVersions(options.base, temp);
     const changed = changedTests(versions);
     // A new test file has nothing to compare, but its tests must still each notice some mutant.
     const files = [...new Set([...changed.old, ...changed.now])];
