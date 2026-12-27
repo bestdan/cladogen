@@ -1,8 +1,9 @@
 // Weakens a sample of assertions and counts what planted bugs and mutants notice.
 //
-//   node dev_docs/designs/2026-12-26-check-tests-with-mutations/references/measure.mjs <empty directory>
+//   node <copy of this directory>/measure.mjs <empty directory>
 //
-// Run from the repository root, at the commit the design names. It needs network access for npm, copies the
+// The commit that the design names does not hold this script. So copy this directory out of the repository,
+// check out that commit, and run the copy from the repository root. It needs network access for npm, copies the
 // repository into the directory and changes nothing else. It takes about an hour on 12 cores. Each step
 // saves its result there, so a run that stops can be started again. It writes results.csv, with every weakened
 // assertion, and results-ten.csv, with up to ten at once. output.txt holds the totals that it prints.
@@ -204,7 +205,7 @@ const sample = await step('sample', async () => {
         }
         if (ts.isExpressionStatement(node.parent)) {
           const alone = !ts.isBlock(node.parent.parent) && !ts.isSourceFile(node.parent.parent);
-          add('assertion deleted', node.parent, alone ? ';' : '');
+          add('assertion deleted', node.parent, alone ? '{}' : '');
         }
       }
       if (
