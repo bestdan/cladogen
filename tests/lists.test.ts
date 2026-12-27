@@ -17,7 +17,6 @@ import { refusal } from './failure';
 
 // The documents are written as a publisher would, so they go around the types.
 type Loose = any;
-const reference = { $ref: '#/components/schemas/Other' };
 const none = { type: 'null' };
 const named = { title: 'Precipitation amount', 'x-scope': 'Observed' };
 const amount = { ...named, type: 'number', 'x-unit': 'mm' };
@@ -98,8 +97,6 @@ const rivals: [string, Loose][] = [
   ['beside a list', { anyOf: [amounts, amount] }],
   ['that lists items but gives no type', { ...named, items: amount }],
   ['that is only ever null', { ...named, anyOf: [none] }],
-  ['that may be a list behind a reference', { ...named, anyOf: [reference, none] }],
-  ['beside a reference', { ...named, ...amounts, ...reference }],
 ];
 it.each(rivals)('refuses one amount beside another %s', (_, rival) => {
   for (const read of fixture().beside(rival)) expect(read).toThrow(refusal('ambiguous_match'));

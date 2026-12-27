@@ -6,6 +6,11 @@ convention: ../publisher-contract.md
 
 # Refuse a series if a reference could hide another match
 
+> [!NOTE]
+> 2026-12-27: A `$ref` in a reply is [followed](2026-12-27-answer-as-if-definitions-were-written-out.md). One that can't be now refuses
+> [single values too](2026-12-27-refuse-if-a-reference-could-hide-a-match.md). The rule below for a path or an operation still
+> stands.
+
 ## Context
 
 Cladogen doesn't follow a `$ref`, so it can't see a second list behind one. That list can have the same labels, and the app would

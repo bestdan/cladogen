@@ -1,11 +1,11 @@
 import type { OpenApiDocument, SeriesLocation } from './contract';
 import { decodeValue, lookUp, type Row, type Selection } from './decode';
-import { type Operation, operationElements, replyFields } from './document';
+import { isSamePath, type Operation, operationElements, replyOf } from './document';
 import type { chooser } from './engine';
 import { type FailureStage, type OutputTarget, ReadError } from './errors';
 import {
-  isSamePath,
   type MixedCapability,
+  outputRemoved,
   outputs,
   type Prior,
   requireValue,
@@ -49,9 +49,11 @@ export function selectSeries(
   const target: OutputTarget = { kind: 'output', name: wanted.name };
   const { key, columns } = wanted;
   requireColumns(wanted, target);
-  const fields = replyFields(stage, target, operation);
-  // Another list, or another operation with this ID, could be behind it.
-  const hidden = fields.some(({ refers }) => refers)
+  const { fields } = replyOf(stage, target, operation);
+  // Another list, or another operation with this ID, could be behind it. As for a single value, a notice
+  // for a column comes before a reference in the reply.
+  const hidden = (fields.some(({ skipped }) => skipped === 'reference')
+    && !columns.some(column => outputRemoved(c, operation, column)))
     || operationElements(stage, doc).some(({ skipped }) => skipped === 'reference');
   if (hidden) {
     throw new ReadError('invalid_publication', stage, 'unresolved reference for a series', {
@@ -60,7 +62,7 @@ export function selectSeries(
   }
   const find = (column: Wanted, list?: string[]) => {
     const at = { ...target, column: column.name };
-    const live = outputs(stage, c, operation, column, prior, [], { target: at, fields, list });
+    const live = outputs(stage, c, operation, column, prior, [], { target: at, list });
     const { selection, list: found } = choose(column, live, live[0].item.path, at);
     // A column always sits in a list. From here on, its path starts at the row.
     const path = selection.path.slice(found!.length);

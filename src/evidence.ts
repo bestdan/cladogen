@@ -3,12 +3,13 @@ import type { Publication } from './contract';
 import {
   type Element,
   type Field,
+  isSamePath,
   isTexts,
   type Operation,
   operationElements,
   type ParameterElement,
   removedOperations,
-  replyFields,
+  replyOf,
 } from './document';
 import { type FailureStage, type FailureTarget, ReadError } from './errors';
 
@@ -89,6 +90,8 @@ function candidates<T extends Element>(
     // An element with no wording matches none. Its ID still counts.
     const current = item.label === undefined ? undefined : normalize(item.label);
     const named = current !== undefined && labels.includes(current);
+    // The caller may mean it by a title that a nearer one replaces, but it cannot be read that way.
+    const overridden = !named && accepts(wanted, item.replaced ?? []);
     const key = identity && JSON.stringify([learned, identity.id]);
     const known = key ? prior.get(key) : undefined;
     const supported = identity?.id && identity.version
@@ -98,7 +101,8 @@ function candidates<T extends Element>(
         && (f.kind !== 'output' || f.scope === scope && inScope(item))
         && normalize(f.alias) && labels.includes(normalize(f.alias))
       );
-    if (known && known.role !== role) {
+    const taken = known !== undefined && known.role !== role;
+    if (taken) {
       if (inScope(item) && (supported || named)) {
         // The caller claims this wording for two roles. Otherwise the
         // publication has attached a known ID to another meaning.
@@ -110,11 +114,11 @@ function candidates<T extends Element>(
           { target },
         );
       }
-      return [];
+      if (!overridden) return [];
     }
     // A moved ID still constrains its former scope before any label fallback.
     if (
-      known && known.version !== identity?.version
+      known && !taken && known.version !== identity?.version
       && (inScope(item) || (scope !== undefined && known.scopes.has(scope)))
     ) {
       throw new ReadError(
@@ -126,8 +130,8 @@ function candidates<T extends Element>(
     }
     // Keep conflict history even when a caller withdraws the only alias
     // that authorized this ID. Independent label evidence can still qualify.
-    const trusted = known?.labels.some(previous => labels.includes(previous));
-    if (!trusted && !supported && !named) return [];
+    const trusted = !taken && known?.labels.some(previous => labels.includes(previous));
+    if (!trusted && !supported && !named && !overridden) return [];
     const evidence = new Set(known?.labels);
     // An ID can disambiguate this read, but ambiguous prose alone cannot
     // confer a new authorization for future reads.
@@ -135,12 +139,15 @@ function candidates<T extends Element>(
       named
       && (!trusted
         || !items.some(other =>
-          other !== item && inScope(other) && other.label !== undefined
-          && normalize(other.label) === current
+          other !== item && inScope(other)
+          && [other.label, ...other.replaced ?? []].some(label =>
+            label !== undefined && normalize(label) === current
+          )
         ))
     ) evidence.add(current);
     return [{
       item,
+      unreadable: item.skipped !== undefined || (overridden && !trusted && !supported),
       // Compare every element, whatever its label. Learning an ID that two of them
       // share would let a later contract version return the other one.
       repeated: isRepeated(item, items, inScope),
@@ -175,7 +182,7 @@ function unresolved(stage: FailureStage, target: FailureTarget) {
 
 // An element that cannot be read still competes with one that can. It comes last, so a
 // proposal takes it only when validation is about to refuse the tie anyway.
-function readable<T extends { item: Element }>(
+function readable<T extends { item: Element; unreadable: boolean }>(
   stage: FailureStage,
   target: FailureTarget,
   found: T[],
@@ -183,8 +190,8 @@ function readable<T extends { item: Element }>(
   reason: string,
   fits: (match: T) => boolean = () => true,
 ) {
-  const eligible = found.filter(m => !m.item.skipped && fits(m));
-  if (eligible.length) return [...eligible, ...found.filter(m => m.item.skipped)];
+  const eligible = found.filter(m => !m.unreadable && fits(m));
+  if (eligible.length) return [...eligible, ...found.filter(m => m.unreadable)];
   if (removed) throw gone(stage, target);
   if (found.some(m => isReference(m.item))) throw unresolved(stage, target);
   throw new ReadError('incompatible_definition', stage, reason, { target });
@@ -280,10 +287,13 @@ export function parameters(
 
 // Ordinary operation descriptions and immediate parent names have meaning
 // only in the caller's vocabulary. All recognized declarations must agree.
-type Declaration = Pick<Field, 'scope' | 'holder'>;
-function declaredScopes(c: MixedCapability, operation: Operation, { scope, holder }: Declaration) {
-  const scopes = new Set<unknown>();
-  if (scope !== undefined) scopes.add(scope);
+type Declaration = Pick<Field, 'scopes' | 'holder'>;
+function declaredScopes(
+  c: MixedCapability,
+  operation: Operation,
+  { scopes: own, holder }: Declaration,
+) {
+  const scopes = new Set(own);
   const publicLabels = [operation.description, holder];
   for (const [scope, aliases] of Object.entries(c.contexts ?? {})) {
     if (
@@ -305,9 +315,6 @@ function context(c: MixedCapability, operation: Operation, field: Declaration) {
   return typeof scope === 'string' && !others.length ? scope : undefined;
 }
 
-export function isSamePath(path: string[], other: string[]) {
-  return path.length === other.length && path.every((name, i) => name === other[i]);
-}
 // A caller without type checking can pass text, which `in` would not accept.
 export function isSeries(wanted: Wanted | SeriesOutput): wanted is SeriesOutput {
   return Object.hasOwn(wanted, 'columns');
@@ -345,12 +352,13 @@ export function outputRemoved(c: MixedCapability, operation: Operation, wanted: 
   const unitless = acceptedValues(wanted) !== undefined;
   return operation.removed.some(({ labels, unit, scope, parent }) =>
     (unit === undefined ? unitless : unit === wanted.unit) && accepts(wanted, labels)
-    && context(c, operation, { scope, holder: parent }) === wanted.scope
+    && context(c, operation, { scopes: scope === undefined ? [] : [scope], holder: parent })
+      === wanted.scope
   );
 }
 
 // Where a column is looked for. A key is looked for only in the list that holds the other columns.
-type Rows = { target: FailureTarget; fields: Field[]; list?: string[] };
+type Rows = { target: FailureTarget; list?: string[] };
 
 export function outputs(
   stage: FailureStage,
@@ -365,13 +373,18 @@ export function outputs(
   if (c.mediaType !== 'application/json' || !representable(wanted)) {
     throw new ReadError('invalid_request', stage, 'unsupported representation', { target });
   }
-  const fields = rows?.fields ?? replyFields(stage, target, operation);
+  const { fields, inList } = replyOf(stage, target, operation);
   const list = rows?.list;
-  const searched = list
-    ? fields.filter(field => field.list && isSamePath(field.list, list))
+  const searched = list ? inList(list) : fields;
+  // Only one list is searched for a key, but its ID must be unique in the whole reply.
+  const compared = list
+    ? [...searched, ...fields.filter(field => !field.list || !isSamePath(field.list, list))]
     : fields;
   // The first field is the reply itself. A reference around it hides every output, live ones too.
   const removed = !isReference(fields[0]) && outputRemoved(c, operation, wanted);
+  // Another match could be behind a reference that cannot be followed. A notice says what became of
+  // the output, so it comes first.
+  if (!removed && fields.some(isReference)) throw unresolved(stage, target);
   const inScope = (field: Field) => context(c, operation, field) === wanted.scope;
   const named = candidates(
     stage,
@@ -392,19 +405,14 @@ export function outputs(
   const scoped = named.filter(({ item }) => context(c, operation, item) === wanted.scope);
   if (!scoped.length) {
     if (removed) throw gone(stage, target);
-    if (named.some(({ item }) => isReference(item))) throw unresolved(stage, target);
     throw new ReadError('incompatible_definition', stage, 'incompatible scope', { target });
   }
   // Only fields in the same number of lists compete: none for a single value, and one for a column.
   // This comes after the IDs of the whole reply are compared.
   const eligible = scoped.filter(({ item }) => item.lists === (rows ? 1 : 0))
-    // Only one list is searched for a key, but its ID must be unique in the whole reply.
-    .map(match => ({ ...match, repeated: isRepeated(match.item, fields, inScope) }));
+    .map(match => ({ ...match, repeated: isRepeated(match.item, compared, inScope) }));
   // If there is none, what was found cannot be read, but it still decides the refusal.
-  const rivals = eligible.length ? eligible : scoped.map(match => {
-    const { skipped = 'unsupported' } = match.item;
-    return { ...match, item: { ...match.item, skipped } };
-  });
+  const rivals = eligible.length ? eligible : scoped.map(match => ({ ...match, unreadable: true }));
   const reason = 'incompatible representation';
   const values = acceptedValues(wanted);
   if (!values) {

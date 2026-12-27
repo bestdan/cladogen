@@ -1,6 +1,6 @@
 import type { Alias } from './catalog';
 import type { Binding, Publication, SeriesBinding } from './contract';
-import { documentInfo, openOperation, type Operation } from './document';
+import { documentInfo, forOneRead, openOperation, type Operation } from './document';
 import { chooser, recorder, validateCall } from './engine';
 import { type FailureTarget, ReadError } from './errors';
 import {
@@ -22,6 +22,7 @@ export function propose(c: Requirement, doc: Publication, prior: Prior): Binding
   if (!c.allowedProviders.includes(documentInfo('propose', doc).title)) {
     throw new ReadError('permission_denied', 'propose', 'unauthorized provider');
   }
+  doc = forOneRead(doc);
   const { operation, call } = proposeCall(c, doc, prior);
   try {
     return { ...call, outputs: proposeOutputs(c, doc, operation, prior) as Binding['outputs'] };
@@ -33,6 +34,7 @@ export function propose(c: Requirement, doc: Publication, prior: Prior): Binding
   }
 }
 export function assemble(c: Capability, doc: Publication, prior: Prior, facts?: Alias[]): Binding {
+  doc = forOneRead(doc);
   const { operation, call } = proposeCall(c, doc, prior, facts);
   const outputs = proposeOutputs(c, doc, operation, prior, facts) as Binding['outputs'];
   return { ...call, outputs };
@@ -53,6 +55,7 @@ function proposeCall(c: MixedCapability, doc: Publication, prior: Prior, facts?:
   const operation = openOperation(
     'propose',
     select(operations('propose', c, doc, prior, facts), { kind: 'operation' }, facts).item,
+    doc,
   );
   const inputs = Object.fromEntries(
     Object.keys(c.inputs).map(role => {

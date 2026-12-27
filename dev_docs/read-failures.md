@@ -25,9 +25,10 @@ condition to its code and gives the rules to follow when changing the read path.
 | One eligible operation or output, and a part that cannot be read, with the same label and in the same number of lists                                     | `validate`                                     | `ambiguous_match`         | Ask for disambiguation                                        |
 | The only match cannot be read, such as an operation that is not a GET or whose path lists parameters, or a value in a list                                | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                               |
 | The columns of a series are in different lists                                                                                                            | `validate`                                     | `incompatible_definition` | Ask for each list as a series of its own                      |
-| Malformed parameter, no `paths` or `operationId`, or a `$ref` in what is read                                                                             | `propose` or `validate`                        | `invalid_publication`     | Publisher fixes the contract                                  |
-| Nothing matches, and one of the parts compared is a `$ref`                                                                                                | `propose` or `validate`                        | `invalid_publication`     | Check the caller's wording, then publisher fixes the contract |
-| A series, and a `$ref`, `$dynamicRef` or `$recursiveRef` in what is compared of the reply's schema, or a path or an operation that is a `$ref`            | `validate`                                     | `invalid_publication`     | Host fills it in, or publisher fixes the contract             |
+| Malformed parameter, no `paths` or `operationId`, or a `$ref` in a parameter that is read, or in place of the operation                                   | `propose` or `validate`                        | `invalid_publication`     | Publisher fixes the contract                                  |
+| No operation or input matches, and one of the parts compared is a `$ref`                                                                                  | `propose` or `validate`                        | `invalid_publication`     | Check the caller's wording, then publisher fixes the contract |
+| A reference in what is compared of the reply that cannot be followed, unless a removal notice describes the output and nothing live fits                  | `propose` or `validate`                        | `invalid_publication`     | Host fills it in, or publisher fixes the contract             |
+| A series, and a path or an operation that is a `$ref`                                                                                                     | `validate`                                     | `invalid_publication`     | Host fills it in, or publisher fixes the contract             |
 | Text that is not read, or whose list has none of the caller's values                                                                                      | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                               |
 | Scope, unit, format or meaning version differs, or the operation requires a parameter that the read does not fill                                         | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                               |
 | Malformed proposal, one that selects an ineligible element, or one for a series without exactly the wanted columns                                        | `validate`                                     | `invalid_proposal`        | Reject the proposal                                           |
@@ -70,6 +71,11 @@ They have two stages. `validate` covers the contract and what the caller asked f
   ask for does not affect the read. A fault in what it did ask for is refused with a code.
 - **Compare every part, even one that cannot be read.** Dropping it would
   [hide a tie or a repeated ID](decisions/2026-12-23-compare-what-is-not-read.md).
+- **Answer as if each shared definition in a reply were [written out in place](decisions/2026-12-27-answer-as-if-definitions-were-written-out.md).**
+  Go through a reply only with [`src/document.ts`](../src/document.ts), which also decides when to stop. Keep nothing it finds for
+  the next read, because a host can change its document in place.
+- **Never skip a reference that cannot be followed.** It could
+  [hide a match](decisions/2026-12-27-refuse-if-a-reference-could-hide-a-match.md).
 - **Let a field tie only with one in the same number of lists.** A list
   [never blocks a single value](decisions/2026-12-26-do-not-let-a-list-block-a-single-value.md), but its IDs still count. If a
   schema leaves room for anything but a list or null, treat it as a single value.

@@ -1,6 +1,6 @@
 import type { OpenApiDocument, Publication, SeriesBinding } from './contract';
 import type { Row } from './decode';
-import { documentInfo } from './document';
+import { documentInfo, forOneRead } from './document';
 import { validate, type ValidatedSeries } from './engine';
 import { ReadError } from './errors';
 import type { MixedRequirement, Prior, Requirement, SeriesRequirement } from './evidence';
@@ -131,8 +131,8 @@ export function session(
     // A failed discovery must leave the old document unusable. Keep its
     // entries quarantined until a later discovery can revalidate them.
     state.doc = undefined;
-    const doc = discover(name, source, stage);
-    state.doc = doc;
+    state.doc = discover(name, source, stage);
+    const doc = forOneRead(state.doc);
     state.rejected.clear();
     state.entries = new Map();
     for (const [key, entry] of entries) {
@@ -186,7 +186,7 @@ export function session(
     // discovery. So does a full set. Dropping old attempts instead could leave a
     // caller that cycles through many values refused forever.
     const doc = state.doc && state.rejected.size < maxRejected && !state.rejected.has(lookup)
-      ? state.doc
+      ? forOneRead(state.doc)
       : refresh(name, state, source, 'discover');
     const { prior, entries } = state;
     function select(reuse: boolean): Selection {
@@ -216,7 +216,8 @@ export function session(
           const binding = proposer(
             // A proposer is given requests for text and series too, if the host makes any.
             copyJson(single) as Requirement,
-            copyJson(doc),
+            // Another one could change what it is given. The built-in one does not.
+            proposer === propose ? doc : copyJson(doc),
             copyPrior(prior),
           );
           const checked = validate(single, doc, prior, binding);

@@ -99,8 +99,9 @@ path and query parameters, JSON object paths, finite numbers, integers or a decl
 [skips it](dev_docs/publisher-contract.md#everything-else-in-the-document). A list is read
 [as a whole](#read-a-whole-list), and it
 [doesn't block](dev_docs/publisher-contract.md#a-list-with-the-label-of-a-single-value) a single value that has its label.
-Callers supply trusted contracts and adapters. Cladogen does not authenticate publishers or resolve
-references, so a `$ref` in what it reads refuses the read.
+In a reply, Cladogen [follows each `$ref`](dev_docs/publisher-contract.md#a-shared-definition) to a definition in the same document.
+It does not follow one in a parameter or in place of a path yet, so a `$ref` in an input that it fills refuses the read.
+Callers supply trusted contracts and adapters. Cladogen does not authenticate publishers.
 See the [migration inventory](dev_docs/migration.md) for evidence and limits.
 
 ## Send every value you rely on
@@ -226,8 +227,8 @@ the reply.
   "Month". If two lists have the same labels, tell them apart by name, with `contexts: { Typical: ['median'] }` and the scope
   `Typical` on each column.
 - **Ask for each list once,** with all the columns that you want. To read another list too, add another output.
-- **A `$ref` in what Cladogen compares of the reply's schema, or in place of a path or an operation, refuses a series**
-  as `invalid_publication`, because it could hide a second match. Fill each one in first.
+- **A `$ref` in place of a path or an operation refuses a series** as `invalid_publication`, because it is not followed yet and
+  could hide a second match. Fill each one in first.
 - **A request for a series has its own type:** `SeriesRequirement`, or `HeldSeriesRequirement` if you make the call. Each output
   of its result can then be `Row[]`, so check which you have. The types of other requests stay as they are.
 - **`validate()` reports how each column matched,** such as `{ median: { month: 'label', rain: 'id' } }` in `proof.outputs`.

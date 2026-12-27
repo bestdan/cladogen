@@ -117,6 +117,7 @@ const contract = fc.record({
     'shared',
     'series',
   ),
+  shared: pick<Contract['shared'][]>('none', 'all', 'all', 'beside'),
   release: pick<Contract['release'][]>(1, 2),
 }).map(({ removal, ...c }): Contract => ({ ...c, ...removal }));
 const healthy = contract.map((c): Contract => ({
@@ -200,6 +201,7 @@ const worlds: fc.Arbitrary<World> = fc.record<World>({
         ['inches'],
         ['correction'],
         ['correction'],
+        ['correction'],
         ['Observed', 'correction'],
         ['Observed', 'correction'],
         ['Observed', 'correction'],
@@ -228,7 +230,6 @@ const worlds: fc.Arbitrary<World> = fc.record<World>({
   const publishing = (c: Contract): Contract => ({
     ...c,
     list: c.list === 'none' ? 'series' : c.list,
-    extra: c.extra === 'clutter' ? 'none' : c.extra,
     inputs: c.inputs === 'rival' ? 'required' : c.inputs,
     ...(c.notice === 'operation' || c.notice === 'Observed') && { notice: 'none', dropped: false },
   });
@@ -302,6 +303,7 @@ function propound(c: SeriesRequirement, doc: Publication, history: Prior) {
 // Fill a reply with numbers never used before, so a value names the reply and field it came from.
 // Text has few values, so it names only its field.
 type Node = {
+  $ref?: string;
   type?: unknown;
   enum?: string[];
   const?: string;
@@ -313,13 +315,16 @@ type Path = [string, ...string[]];
 let serial = 0;
 function reply(doc: Publication, trouble: Trouble | HeldTrouble) {
   const fields = new Map<unknown, Path>();
-  const fill = (node: Node, path: string[]): unknown => {
+  const { schemas } = (doc as { components?: { schemas: Record<string, Node> } }).components ?? {};
+  const follow = (node: Node): Node => node?.$ref ? schemas![node.$ref.split('/').pop()!] : node;
+  const fill = (written: Node, path: string[]): unknown => {
+    const node = follow(written);
     if (node?.properties) {
       return Object.fromEntries(
         Object.entries(node.properties).map(([key, child]) => [key, fill(child, [...path, key])]),
       );
     }
-    const list = [node, ...node?.anyOf ?? []].find(part => part?.items);
+    const list = [node, ...node?.anyOf ?? []].map(follow).find(part => part?.items);
     if (list) return ['0', '1'].map(row => fill(list.items!, [...path, row]));
     const [text] = trouble === 'corrected'
       ? ['wind_corrected']
@@ -425,8 +430,8 @@ function known(c: SeriesRequirement, measures: Record<string, Measure[]>, taught
 
 // Whether a list in this contract is the series that the host asks for. `taught` is the meaning version
 // that an earlier series taught, if any.
-function holdsSeries({ list, extra, notice, ids, title, version }: Contract, taught?: string) {
-  if (list !== 'series' || extra === 'clutter') return false;
+function holdsSeries({ list, notice, ids, title, version }: Contract, taught?: string) {
+  if (list !== 'series') return false;
   if (notice === 'operation' || notice === 'Observed') return false;
   const known = taught !== undefined && ids !== 'none';
   return known ? version === taught : title === 'Precipitation amount';
@@ -507,6 +512,9 @@ const states = [
   'refused an undeclared null',
   'refused a fraction for an integer',
   'reused a binding for another published form',
+  'reused a binding after a definition became shared',
+  'read a shared definition',
+  'read a shared definition with its label beside the reference',
   'permission withdrawn between reads',
   'revoked during a read',
   'mutated during a read',
@@ -556,7 +564,7 @@ function run(
     seriesMoved?: boolean;
     // The keys of the evidence that an ordinary read has confirmed.
     own: Set<string>;
-    reads: (Pick<Contract, 'form' | 'inputs' | 'correction'> & {
+    reads: (Pick<Contract, 'form' | 'inputs' | 'correction' | 'shared'> & {
       contractVersion: string;
       shape: number;
       station: string;
@@ -922,6 +930,9 @@ function run(
       reach('reused a binding');
       if (last && last.contractVersion !== contractVersion) reach('reused a binding after drift');
       if (last && last.form !== live.form) reach('reused a binding for another published form');
+      if (last?.shared === 'none' && live.shared !== 'none') {
+        reach('reused a binding after a definition became shared');
+      }
       if (reads.length && reads.every(r => r.station !== station)) {
         reach('reused a binding for a new input value');
       }
@@ -940,6 +951,10 @@ function run(
       reach('returned to an earlier contract version');
     }
     if (live.moved) reach('read a moved contract');
+    if (live.shared === 'all') reach('read a shared definition');
+    if (live.shared === 'beside') {
+      reach('read a shared definition with its label beside the reference');
+    }
     if (live.notice !== 'none') reach('read beside a notice for something else');
     if (providers[step.name === 'A' ? 'B' : 'A'].reads.length) {
       reach('read one provider after learning another');
@@ -970,8 +985,8 @@ function run(
         reach('read text after its list changed');
       }
     }
-    const { form, inputs, correction } = live;
-    reads.push({ contractVersion, form, inputs, correction, shape, station });
+    const { form, inputs, correction, shared } = live;
+    reads.push({ contractVersion, form, inputs, correction, shared, shape, station });
   }
 }
 
@@ -988,6 +1003,7 @@ const plain: Contract = {
   inputs: 'required',
   correction: 'none',
   list: 'none',
+  shared: 'none',
   release: 1,
 };
 function world(first: Contract, second: Contract, kinds: Kind[], steps: Step[]): [World] {
