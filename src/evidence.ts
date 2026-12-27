@@ -36,6 +36,8 @@ type TextOutput = Label & {
   unit?: undefined;
 };
 export type Wanted = Requirement['outputs'][number] | TextOutput;
+// Every row of one list. `key` names the column that tells the rows apart, or is null if nothing does.
+export type SeriesOutput = { name: string; key: string | null; columns: Wanted[] };
 // Wider than `Requirement`, so that a caller of numbers alone is never given text.
 export type MixedRequirement = Omit<Requirement, 'outputs'> & { outputs: Wanted[] };
 export type MixedCapability = Omit<Capability, 'outputs'> & { outputs: Wanted[] };
@@ -50,6 +52,12 @@ export function normalize(label: string) {
 function accepts({ label, aliases }: Label, published: string[]) {
   const labels = [label, ...aliases ?? []].map(normalize);
   return published.some(name => labels.includes(normalize(name)));
+}
+
+function isRepeated<T extends Element>(item: T, items: T[], inScope: (item: T) => boolean) {
+  const { identity } = item;
+  return identity !== undefined
+    && items.some(other => other !== item && inScope(other) && other.identity?.id === identity.id);
 }
 
 // A known ID belongs to one role within its provider and element kind.
@@ -69,13 +77,15 @@ function candidates<T extends Element>(
   scope?: string | null,
 ) {
   const { kind } = target;
+  // A series learns apart from single values, so that neither can change what the other returns.
+  const learned = kind === 'output' && target.column !== undefined ? 'column' : kind;
   const labels = [wanted.label, ...wanted.aliases ?? []].map(normalize);
   const matches = items.flatMap(item => {
     const { identity } = item;
     // An element with no wording matches none. Its ID still counts.
     const current = item.label === undefined ? undefined : normalize(item.label);
     const named = current !== undefined && labels.includes(current);
-    const key = identity && JSON.stringify([kind, identity.id]);
+    const key = identity && JSON.stringify([learned, identity.id]);
     const known = key ? prior.get(key) : undefined;
     const supported = identity?.id && identity.version
       && facts.some(f =>
@@ -129,10 +139,7 @@ function candidates<T extends Element>(
       item,
       // Compare every element, whatever its label. Learning an ID that two of them
       // share would let a later contract version return the other one.
-      repeated: identity !== undefined
-        && items.some(other =>
-          other !== item && inScope(other) && other.identity?.id === identity.id
-        ),
+      repeated: isRepeated(item, items, inScope),
       basis: trusted ? 'id' : named ? 'label' : 'catalog',
       key,
       identity,
@@ -294,13 +301,27 @@ function context(c: MixedCapability, operation: Operation, field: Declaration) {
   return typeof scope === 'string' && !others.length ? scope : undefined;
 }
 
-// A caller without type checking can leave the scope out. That would match an output whose scopes
-// disagree, because `context` gives both as undefined.
-export function requireScope(stage: FailureStage, { name, scope }: Wanted) {
+export function isSamePath(path: string[], other: string[]) {
+  return path.length === other.length && path.every((name, i) => name === other[i]);
+}
+export function isSeries(wanted: Wanted | SeriesOutput): wanted is SeriesOutput {
+  return 'columns' in wanted;
+}
+
+// What a caller without type checking can get wrong. A missing scope would match an output whose
+// scopes disagree, because `context` gives both as undefined. A series can be read only from a reply
+// that the host has, and a column holds one value for each row.
+export function requireValue(
+  stage: FailureStage,
+  wanted: Wanted,
+  target: FailureTarget = { kind: 'output', name: wanted.name },
+) {
+  if (isSeries(wanted)) {
+    throw new ReadError('invalid_request', stage, 'a series cannot be read here', { target });
+  }
+  const { scope } = wanted;
   if (scope === null || typeof scope === 'string') return;
-  throw new ReadError('invalid_request', stage, 'scope is neither text nor null', {
-    target: { kind: 'output', name },
-  });
+  throw new ReadError('invalid_request', stage, 'scope is neither text nor null', { target });
 }
 
 // The values a caller accepts, if it asks for text.
@@ -323,6 +344,9 @@ export function outputRemoved(c: MixedCapability, operation: Operation, wanted: 
   );
 }
 
+// Where a column is looked for. A key is looked for only in the list that holds the other columns.
+type Rows = { target: FailureTarget; fields: Field[]; list?: string[] };
+
 export function outputs(
   stage: FailureStage,
   c: MixedCapability,
@@ -330,23 +354,29 @@ export function outputs(
   wanted: Wanted,
   prior: Prior,
   facts: Alias[] = [],
+  rows?: Rows,
 ) {
-  const target: FailureTarget = { kind: 'output', name: wanted.name };
+  const target: FailureTarget = rows?.target ?? { kind: 'output', name: wanted.name };
   if (c.mediaType !== 'application/json' || !representable(wanted)) {
     throw new ReadError('invalid_request', stage, 'unsupported representation', { target });
   }
-  const fields = replyFields(stage, target, operation);
+  const fields = rows?.fields ?? replyFields(stage, target, operation);
+  const list = rows?.list;
+  const searched = list
+    ? fields.filter(field => field.list && isSamePath(field.list, list))
+    : fields;
   // The first field is the reply itself. A reference around it hides every output, live ones too.
   const removed = !isReference(fields[0]) && outputRemoved(c, operation, wanted);
+  const inScope = (field: Field) => context(c, operation, field) === wanted.scope;
   const named = candidates(
     stage,
     target,
     prior,
     normalize(wanted.label),
     wanted,
-    fields,
+    searched,
     removed,
-    field => context(c, operation, field) === wanted.scope,
+    inScope,
     facts,
     () => operation.operationId,
     wanted.scope,
@@ -357,10 +387,16 @@ export function outputs(
     if (named.some(({ item }) => isReference(item))) throw unresolved(stage, target);
     throw new ReadError('incompatible_definition', stage, 'incompatible scope', { target });
   }
-  // A value in a list is never the single value asked for, so the two do not compete. This comes after
-  // the IDs of the whole reply are compared.
-  const single = scoped.filter(({ item }) => !item.inList);
-  const rivals = single.length ? single : scoped;
+  // Only fields in the same number of lists compete: none for a single value, and one for a column.
+  // This comes after the IDs of the whole reply are compared.
+  const eligible = scoped.filter(({ item }) => item.lists === (rows ? 1 : 0))
+    // Only one list is searched for a key, but its ID must be unique in the whole reply.
+    .map(match => ({ ...match, repeated: isRepeated(match.item, fields, inScope) }));
+  // If there is none, what was found cannot be read, but it still decides the refusal.
+  const rivals = eligible.length ? eligible : scoped.map(match => {
+    const { skipped = 'unsupported' } = match.item;
+    return { ...match, item: { ...match.item, skipped } };
+  });
   const reason = 'incompatible representation';
   const values = acceptedValues(wanted);
   if (!values) {
@@ -374,7 +410,8 @@ export function outputs(
     );
   }
   // Text that is still there contradicts its notice, even if it cannot be read. Validation refuses it.
-  const live = scoped.filter(({ item }) => item.textual && !isReference(item));
+  const live = (rows ? eligible : scoped)
+    .filter(({ item }) => item.textual && !isReference(item));
   if (removed && live.length) return live;
   // All text competes, whatever it lists. A list changes more often than a unit, so choosing by it
   // could switch to another field without warning.

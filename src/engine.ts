@@ -10,6 +10,7 @@ import {
 import { type FailureCode, type FailureStage, type FailureTarget, ReadError } from './errors';
 import {
   acceptedValues,
+  isSamePath,
   type MixedCapability,
   type MixedRequirement,
   namedParameters,
@@ -19,7 +20,8 @@ import {
   parameters,
   type Prior,
   type Requirement,
-  requireScope,
+  requireValue,
+  type Wanted,
 } from './evidence';
 
 type Request = { method: 'GET'; path: string; query: Record<string, string> };
@@ -96,6 +98,8 @@ export function recorder(prior: Prior) {
 }
 
 type Value = number | string | null;
+// One row of a series, with each column under the name that the caller gave it.
+export type Row = Record<string, Value>;
 type Decoder<T> = (body: unknown, stage?: FailureStage) => Record<string, T>;
 type Validated = Pick<ReturnType<typeof validateCall>, 'request' | 'identities' | 'usedCatalog'> & {
   proof: ReturnType<typeof validateCall>['proof'] & { outputs: Record<string, string> };
@@ -245,45 +249,34 @@ export function validateCall(
   };
 }
 
-// Check the supplied output paths, whether Cladogen or the host makes the call.
-export function validateOutputs(
-  c: MixedCapability,
-  operation: Operation,
-  prior: Prior,
-  proposed: Binding['outputs'][number][],
-  record: ReturnType<typeof recorder>['record'],
-  facts: Alias[] = [],
-) {
-  if (!c.outputs.length || new Set(c.outputs.map(w => w.name)).size !== c.outputs.length) {
+type Candidate = ReturnType<typeof outputs>[number];
+export type Selection = Pick<Candidate['item'], 'type' | 'nullable' | 'values'> & {
+  name: string;
+  path: string[];
+  accepted?: string[];
+  basis: string;
+};
+
+export function requireNames(outputs: { name: string }[]) {
+  if (!outputs.length || new Set(outputs.map(w => w.name)).size !== outputs.length) {
     refuse('invalid_request', 'missing or repeated output names');
   }
-  if (!Array.isArray(proposed) || proposed.length !== c.outputs.length) {
-    refuse('invalid_proposal', 'malformed outputs');
-  }
-  exact(proposed, c.outputs.map((_, i) => String(i)), 'malformed outputs');
+}
+
+// Settles each output or column of one read on its only match, whether Cladogen or the host makes the
+// call, and records what that teaches.
+export function chooser(
+  c: MixedCapability,
+  operation: Operation,
+  record: ReturnType<typeof recorder>['record'],
+) {
   const measured = new Set<string>();
-  const selections = c.outputs.map(w => {
-    // First, because a proposal cannot name a scope that the caller left out.
-    requireScope('validate', w);
-    const target: FailureTarget = { kind: 'output', name: w.name };
-    const [selected, ...repeated] = proposed.filter(o => o?.name === w.name);
-    if (repeated.length) refuse('invalid_proposal', 'malformed output', target);
-    exact(selected, ['name', 'scope', 'path'], 'malformed output', target);
-    const path = selected.path;
-    if (!Array.isArray(path) || selected.scope !== w.scope) {
-      refuse('invalid_proposal', 'malformed output', target);
-    }
-    exact(path, Array.from(path.keys(), String), 'malformed output', target);
-    const live = outputs('validate', c, operation, w, prior, facts);
+  return (w: Wanted, live: Candidate[], path: string[], target: FailureTarget) => {
     // Only the publisher knows whether the output came back or another one took its label.
     if (outputRemoved(c, operation, w)) {
       refuse('invalid_publication', 'removal notice for a live output', target);
     }
-    const choice = authorize(
-      live,
-      ({ item }) => item.path.length === path.length && item.path.every((k, i) => k === path[i]),
-      target,
-    );
+    const choice = authorize(live, ({ item }) => isSamePath(item.path, path), target);
     // An authorized path is the publication's own, so the publisher owns this name.
     if (path.some(k => !k || ['__proto__', 'constructor', 'prototype'].includes(k))) {
       refuse('invalid_publication', 'unsafe output path', target);
@@ -294,58 +287,100 @@ export function validateOutputs(
     }
     measured.add(place);
     record(target, choice, w.scope);
-    const { type, nullable, values } = choice.item;
-    // Copies, because either list can change before a reply arrives.
-    const accepted = acceptedValues(w)?.slice();
-    return {
+    const { list, type, nullable, values } = choice.item;
+    const selection: Selection = {
       name: w.name,
-      path: choice.item.path,
+      path,
       type,
       nullable,
+      // Copies, because either list can change before a reply arrives.
       values: values?.slice(),
-      accepted,
+      accepted: acceptedValues(w)?.slice(),
       basis: choice.basis,
     };
+    return { selection, list };
+  };
+}
+
+// Check the supplied output paths.
+export function validateOutputs(
+  c: MixedCapability,
+  operation: Operation,
+  prior: Prior,
+  proposed: Binding['outputs'][number][],
+  record: ReturnType<typeof recorder>['record'],
+  facts: Alias[] = [],
+) {
+  requireNames(c.outputs);
+  if (!Array.isArray(proposed) || proposed.length !== c.outputs.length) {
+    refuse('invalid_proposal', 'malformed outputs');
+  }
+  exact(proposed, c.outputs.map((_, i) => String(i)), 'malformed outputs');
+  const choose = chooser(c, operation, record);
+  const selections = c.outputs.map(w => {
+    // First, because a proposal cannot name a scope that the caller left out.
+    requireValue('validate', w);
+    const target: FailureTarget = { kind: 'output', name: w.name };
+    const [selected, ...repeated] = proposed.filter(o => o?.name === w.name);
+    if (repeated.length) refuse('invalid_proposal', 'malformed output', target);
+    exact(selected, ['name', 'scope', 'path'], 'malformed output', target);
+    const path = selected.path;
+    if (!Array.isArray(path) || selected.scope !== w.scope) {
+      refuse('invalid_proposal', 'malformed output', target);
+    }
+    exact(path, Array.from(path.keys(), String), 'malformed output', target);
+    const live = outputs('validate', c, operation, w, prior, facts);
+    return choose(w, live, path, target).selection;
   });
   return {
     selections,
     decode(body: unknown, stage: FailureStage = 'decode'): Record<string, Value> {
       return Object.fromEntries(selections.map(selection => {
-        const { name, path, type, nullable, values, accepted } = selection;
-        let value = body;
-        for (const k of path) {
-          if (
-            !value || typeof value !== 'object' || Array.isArray(value) || !Object.hasOwn(value, k)
-          ) {
-            throw new ReadError('invalid_reply', stage, 'missing output', {
-              target: { kind: 'output', name },
-            });
-          }
-          value = (value as Record<string, unknown>)[k];
-        }
-        if (accepted) {
-          const listed = values?.find(item => item === value);
-          if (listed === undefined) {
-            throw new ReadError('invalid_reply', stage, 'unlisted value', {
-              target: { kind: 'output', name },
-            });
-          }
-          // The publisher and its reply are right. The caller does not know this value.
-          if (!accepted.includes(listed)) {
-            throw new ReadError('incompatible_definition', stage, 'value not accepted', {
-              target: { kind: 'output', name },
-            });
-          }
-          return [name, listed];
-        }
-        const fits = type === 'integer' ? Number.isInteger(value) : Number.isFinite(value);
-        if (!fits && !(value === null && nullable)) {
-          throw new ReadError('invalid_reply', stage, 'invalid scalar', {
-            target: { kind: 'output', name },
-          });
-        }
-        return [name, value as number | null];
+        const { name } = selection;
+        return [name, decodeValue(body, selection, stage, { kind: 'output', name })];
       }));
     },
   };
+}
+
+// What a reply holds at a path of the contract.
+export function lookUp(
+  body: unknown,
+  path: string[],
+  stage: FailureStage,
+  target: FailureTarget,
+): unknown {
+  let value = body;
+  for (const k of path) {
+    if (
+      !value || typeof value !== 'object' || Array.isArray(value) || !Object.hasOwn(value, k)
+    ) throw new ReadError('invalid_reply', stage, 'missing output', { target });
+    value = (value as Record<string, unknown>)[k];
+  }
+  return value;
+}
+
+export function decodeValue(
+  body: unknown,
+  { path, type, nullable, values, accepted }: Selection,
+  stage: FailureStage,
+  target: FailureTarget,
+): Value {
+  const value = lookUp(body, path, stage, target);
+  if (accepted) {
+    const listed = values?.find(item => item === value);
+    if (listed === undefined) {
+      throw new ReadError('invalid_reply', stage, 'unlisted value', { target });
+    }
+    // The publisher and its reply are right. The caller does not know this value.
+    if (!accepted.includes(listed)) {
+      throw new ReadError('incompatible_definition', stage, 'value not accepted', { target });
+    }
+    return listed;
+  }
+  const fits = type === 'integer' ? Number.isInteger(value) : Number.isFinite(value);
+  if (!fits && !(value === null && nullable)) {
+    throw new ReadError('invalid_reply', stage, 'invalid scalar', { target });
+  }
+  return value as number | null;
 }

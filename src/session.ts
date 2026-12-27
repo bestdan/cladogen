@@ -1,10 +1,15 @@
 import type { Binding, OpenApiDocument, Publication } from './contract';
 import { documentInfo } from './document';
-import { validate } from './engine';
+import { type Row, validate } from './engine';
 import { ReadError } from './errors';
 import type { MixedRequirement, Prior, Requirement } from './evidence';
 import { propose } from './propose';
-import { type HeldMixedRequirement, type HeldRequirement, selectOutputs } from './reply';
+import {
+  type HeldMixedRequirement,
+  type HeldRequirement,
+  type HeldSeriesRequirement,
+  selectOutputs,
+} from './reply';
 
 // Publications, requirements and bindings are plain JSON. Evidence also owns sets.
 function copyJson<T>(data: T): T {
@@ -272,7 +277,7 @@ export function session(proposer = propose) {
 
   // For a host that makes the call itself. Refuses what `readReply` would refuse with this contract,
   // so that the host can find out before it calls. It teaches nothing.
-  function checkOutputs(name: string, doc: OpenApiDocument, wanted: HeldMixedRequirement) {
+  function checkOutputs(name: string, doc: OpenApiDocument, wanted: HeldSeriesRequirement) {
     requireProvider(name, doc);
     selectOutputs(wanted, doc, stateOf(name).prior);
   }
@@ -294,7 +299,20 @@ export function session(proposer = propose) {
   function readReply(
     name: string,
     doc: OpenApiDocument,
+    wanted: HeldSeriesRequirement,
+    reply: HeldReply,
+  ): Record<string, number | string | null | Row[]>;
+  // Again, because `ReturnType` takes the last one, and hosts wrote types from it before series.
+  function readReply(
+    name: string,
+    doc: OpenApiDocument,
     wanted: HeldMixedRequirement,
+    reply: HeldReply,
+  ): Record<string, number | string | null>;
+  function readReply(
+    name: string,
+    doc: OpenApiDocument,
+    wanted: HeldSeriesRequirement,
     reply: HeldReply,
   ) {
     // Compared first, because the wrong contract's other faults say nothing about this reply.

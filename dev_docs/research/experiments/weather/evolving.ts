@@ -24,8 +24,9 @@ export type Contract = {
   // beside it.
   correction: 'none' | 'listed' | 'grown' | 'narrowed' | 'open' | 'another' | 'twin';
   // Whether a list beside the amount has its label: a list of amounts, one that may be null, a list
-  // of rows that also have the text, or a list whose amounts share its ID.
-  list: 'none' | 'amounts' | 'optional' | 'rows' | 'shared';
+  // of rows that also have the text, a list whose amounts share its ID, or a series: rows with an hour,
+  // whose amounts have an ID of their own.
+  list: 'none' | 'amounts' | 'optional' | 'rows' | 'shared' | 'series';
   release: 1 | 2;
 };
 
@@ -80,7 +81,7 @@ function corrections({ moved, ids, correction }: Contract): Record<string, TextS
 }
 
 function hours({ list }: Contract, amount: OutputSchema, text: TextSchema) {
-  const { 'x-identity': _, ...unidentified } = amount;
+  const { 'x-identity': identity, ...unidentified } = amount;
   const { 'x-identity': __, ...correction } = text;
   const amounts = { type: 'array', items: unidentified };
   const { title, 'x-scope': scope } = amount;
@@ -92,6 +93,19 @@ function hours({ list }: Contract, amount: OutputSchema, text: TextSchema) {
       items: { type: 'object', properties: { depth: unidentified, correction } },
     },
     shared: { type: 'array', items: amount },
+    series: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          hour: { title: 'Hour', type: 'integer', 'x-unit': 'h' },
+          depth: {
+            ...unidentified,
+            ...(identity && { 'x-identity': { id: 'hourly', version: identity.version } }),
+          },
+        },
+      },
+    },
   };
   return list === 'none' ? {} : { hours: lists[list] };
 }

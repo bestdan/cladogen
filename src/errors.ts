@@ -26,7 +26,17 @@ export type FailureStage =
   | 'refresh'
   | 'decode'
   | 'reply';
-export type FailureTarget = { kind: 'operation' } | { kind: 'input' | 'output'; name: string };
+// `column` names one column of a series.
+export type FailureTarget =
+  | { kind: 'operation' }
+  | { kind: 'input'; name: string }
+  | { kind: 'output'; name: string; column?: string };
+
+function namesOf(target?: FailureTarget) {
+  if (!target || target.kind === 'operation') return [];
+  const column = target.kind === 'output' ? target.column : undefined;
+  return [column === undefined ? target.name : `${target.name}.${column}`];
+}
 
 // Reasons are fixed text. Only names chosen by the caller may be added, so an
 // error never repeats an input value, a reply or publication prose.
@@ -43,7 +53,7 @@ export class ReadError extends Error {
     reason: string,
     { target, ...fault }: { target?: FailureTarget; cause?: unknown } = {},
   ) {
-    super(target && target.kind !== 'operation' ? `${reason}: ${target.name}` : reason);
+    super([reason, ...namesOf(target)].join(': '));
     this.name = 'ReadError';
     this.code = code;
     this.stage = stage;

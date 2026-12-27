@@ -1,15 +1,19 @@
 import type { OpenApiDocument } from './contract';
 import { type Operation, operationElements, removedOperations, replySource } from './document';
-import { recorder, validateOutputs } from './engine';
-import { type FailureCode, type FailureTarget, ReadError } from './errors';
+import { chooser, decodeValue, recorder, requireNames, type Row } from './engine';
+import { type FailureCode, type FailureStage, type FailureTarget, ReadError } from './errors';
 import {
+  isSeries,
   type MixedCapability,
   type MixedRequirement,
   outputs,
   type Prior,
   type Requirement,
-  requireScope,
+  requireValue,
+  type SeriesOutput,
+  type Wanted,
 } from './evidence';
+import { decodeSeries, selectSeries } from './series';
 
 // What a host wants from an operation that it calls itself. It names the operation, because it has
 // already chosen what to call, and Cladogen never sees the inputs.
@@ -17,6 +21,10 @@ export type HeldRequirement = Pick<Requirement, 'contexts' | 'outputs'> & { oper
 export type HeldMixedRequirement =
   & Pick<MixedRequirement, 'contexts' | 'outputs'>
   & { operationId: string };
+// Wider again, so that only a caller that may ask for a series has to expect rows.
+export type HeldSeriesRequirement =
+  & Omit<HeldMixedRequirement, 'outputs'>
+  & { outputs: (Wanted | SeriesOutput)[] };
 
 const target: FailureTarget = { kind: 'operation' };
 function refuse(code: FailureCode, reason: string): never {
@@ -49,7 +57,7 @@ function calledOperation(operationId: string, doc: OpenApiDocument) {
 }
 
 // The output checks of an ordinary read, for an operation that Cladogen does not call.
-export function selectOutputs(wanted: HeldMixedRequirement, doc: OpenApiDocument, prior: Prior) {
+export function selectOutputs(wanted: HeldSeriesRequirement, doc: OpenApiDocument, prior: Prior) {
   const { operation, identity } = calledOperation(wanted.operationId, doc);
   const { identities, record } = recorder(prior);
   if (identity) {
@@ -68,13 +76,31 @@ export function selectOutputs(wanted: HeldMixedRequirement, doc: OpenApiDocument
     contexts: wanted.contexts,
     inputs: {},
     mediaType: 'application/json',
-    outputs: wanted.outputs,
+    outputs: [],
   };
-  // As in a proposal, take the first candidate. Validation refuses a tie.
-  const proposed = c.outputs.map(output => {
-    requireScope('validate', output);
-    const [{ item }] = outputs('validate', c, operation, output, prior);
-    return { name: output.name, scope: output.scope, path: item.path };
+  // Every single value is found before any is settled, as in a proposal.
+  const matched = wanted.outputs.map(output => {
+    if (isSeries(output)) return { output };
+    requireValue('validate', output);
+    return { output, live: outputs('validate', c, operation, output, prior) };
   });
-  return { identities, ...validateOutputs(c, operation, prior, proposed, record) };
+  requireNames(wanted.outputs);
+  const choose = chooser(c, operation, record);
+  const selections = matched.map(({ output, live }) => {
+    const { name } = output;
+    if (!live) return { name, series: selectSeries(c, doc, operation, output, prior, choose) };
+    // Take the first match. A tie is refused.
+    const target: FailureTarget = { kind: 'output', name };
+    return { name, target, ...choose(output, live, live[0].item.path, target) };
+  });
+  return {
+    identities,
+    decode: (body: unknown, stage: FailureStage): Record<string, Row[string] | Row[]> =>
+      Object.fromEntries(selections.map(selected => [
+        selected.name,
+        selected.series
+          ? decodeSeries(body, selected.series, stage)
+          : decodeValue(body, selected.selection, stage, selected.target),
+      ])),
+  };
 }

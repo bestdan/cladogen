@@ -41,6 +41,7 @@ type HeldTrouble = 'none' | 'garbled' | 'empty' | 'fractional' | 'corrected' | '
 type Step =
   | { act: 'publish'; name: Name; contract: number }
   | { act: 'held'; name: Name; shape: number; trouble: HeldTrouble }
+  | { act: 'series'; name: Name; repeated: boolean }
   | { act: 'read'; name: Name; shape: number; station: string; trouble: Trouble };
 type World = {
   contracts: Record<Name, Contract[]>;
@@ -113,6 +114,7 @@ const contract = fc.record({
     'optional',
     'rows',
     'shared',
+    'series',
   ),
   release: pick<Contract['release'][]>(1, 2),
 }).map(({ removal, ...c }): Contract => ({ ...c, ...removal }));
@@ -172,6 +174,12 @@ const held = fc.record({
     'drifted',
   ),
 });
+// The same, but it asks for the rows of a list.
+const series = fc.record({
+  act: fc.constant('series' as const),
+  name,
+  repeated: pick(false, false, false, true),
+});
 const publish = fc.record({ act: fc.constant('publish' as const), name, contract: fc.nat(2) });
 const worlds: fc.Arbitrary<World> = fc.record({
   contracts: fc.record({ A: contracts, B: contracts }),
@@ -200,6 +208,7 @@ const worlds: fc.Arbitrary<World> = fc.record({
       { weight: 8, arbitrary: read },
       { weight: 2, arbitrary: publish },
       { weight: 4, arbitrary: held },
+      { weight: 1, arbitrary: series },
     ),
     { minLength: 1, maxLength: 35, size: 'max' },
   ),
@@ -264,7 +273,7 @@ function reply(doc: Publication, trouble: Trouble | HeldTrouble) {
       );
     }
     const list = [node, ...node?.anyOf ?? []].find(part => part?.items);
-    if (list) return [fill(list.items!, [...path, '0'])];
+    if (list) return ['0', '1'].map(row => fill(list.items!, [...path, row]));
     const [text] = trouble === 'corrected'
       ? ['wind_corrected']
       : [node?.const ?? node?.enum].flat();
@@ -362,6 +371,15 @@ function known({ outputs }: MixedRequirement, measures: Record<string, Measure[]
   return { right, accepted };
 }
 
+// Whether a list in this contract is the series that the host asks for. `taught` is the meaning version
+// that an earlier series taught, if any.
+function holdsSeries({ list, extra, notice, ids, title, version }: Contract, taught?: string) {
+  if (list !== 'series' || extra === 'clutter') return false;
+  if (notice === 'operation' || notice === 'Observed') return false;
+  const known = taught !== undefined && ids !== 'none';
+  return known ? version === taught : title === 'Precipitation amount';
+}
+
 // Whether a notice covers something the caller asks for. Its labels are always accepted.
 function noticed({ outputs }: MixedRequirement, { notice }: Contract) {
   return notice === 'operation' || outputs.some(o => o.name === notice);
@@ -404,6 +422,10 @@ const states = [
   'refused a held reply',
   'refused a held reply for a removal',
   'refused a held value that was not declared',
+  'read a series',
+  'refused a series',
+  'refused a series that repeats an hour',
+  'read one amount after a series taught another with its label',
   'refused a tie between known measures',
   'drift withheld a reply',
   'refresh failed after drift',
@@ -454,6 +476,8 @@ function run(
     history: Prior;
     // The evaluator's own record of the IDs that decoded reads returned, and their labels.
     taught: Taught;
+    // The meaning version of the amounts in a series, once one has been read.
+    series?: string;
     // The keys of the evidence that an ordinary read has confirmed.
     own: Set<string>;
     reads: (Pick<Contract, 'form' | 'inputs' | 'correction'> & {
@@ -558,6 +582,43 @@ function run(
       if ('code' in propound(asked, bare, new Map())) {
         reach('only history allowed reading a held reply');
       }
+      continue;
+    }
+    if (step.act === 'series') {
+      const { live } = provider;
+      const doc = evolve(step.name, live);
+      const { contractVersion, body, fields } = reply(doc, 'none');
+      const rows: Record<string, unknown>[] = (body as any).observed.hours;
+      if (step.repeated && live.list === 'series') rows[1].hour = rows[0].hour;
+      const intended = evolve(step.name, { ...live, notice: 'none' });
+      const [{ get: { operationId } }] = Object.values(intended.paths);
+      const [wanted] = requirement.outputs;
+      const hour = { name: 'hour', label: 'Hour', scope: null, type: 'number', unit: 'h' };
+      const columns = [hour, { ...wanted, name: 'depth' }];
+      const outputs = [{ name: 'hours', key: 'hour', columns }];
+      const outcome = attempt(() =>
+        client.readReply(step.name, doc, { operationId, outputs }, { contractVersion, body })
+      );
+      if (!holdsSeries(live, provider.series)) {
+        expect(outcome).not.toHaveProperty('value');
+        expect(outcome).not.toEqual({ code: 'unexpected' });
+        reach('refused a series');
+        continue;
+      }
+      if (step.repeated) {
+        expect(outcome).toEqual({ code: 'invalid_reply' });
+        reach('refused a series that repeats an hour');
+        continue;
+      }
+      if (!('value' in outcome)) throw Error('refused a good series as ' + outcome.code);
+      const read = outcome.value.hours as Record<string, unknown>[];
+      expect(read.map(row => [fields.get(row.hour), fields.get(row.depth)])).toEqual(
+        ['0', '1'].map(row => ['hour', 'depth'].map(field => ['observed', 'hours', row, field])),
+      );
+      reach('read a series');
+      // The history of the other reads stays as it is, so each one below checks that a series cannot
+      // change what it returns.
+      if (live.ids !== 'none') provider.series = live.version;
       continue;
     }
     const { trouble, station, shape } = step;
@@ -784,6 +845,9 @@ function run(
     if (asked.outputs.some(o => o.scope === null)) reach('read an output that declares no scope');
     if (live.list !== 'none' && asked.outputs.some(o => o.name === 'Observed')) {
       reach('read one amount beside a list with its label');
+      if (live.list === 'series' && provider.series) {
+        reach('read one amount after a series taught another with its label');
+      }
     }
     if (asked.outputs.some(o => o.name === 'correction')) {
       reach('read listed text');
@@ -862,7 +926,7 @@ it.each(Object.keys(proposers) as Proposer[])(
         run(world, proposer, state => {
           reached[state] = (reached[state] ?? 0) + 1;
         })),
-      { seed: Number(seed ?? 1), numRuns: Number(runs ?? 400), path, examples },
+      { seed: Number(seed ?? 1), numRuns: Number(runs ?? 800), path, examples },
     );
     if (runs) console.log(proposer, reached);
     // A state the search stops reaching is one the property no longer checks.

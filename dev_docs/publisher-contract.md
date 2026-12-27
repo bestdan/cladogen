@@ -114,27 +114,58 @@ A document can hold anything beside what a caller reads, so a host does not have
 those parts. It still compares the labels and IDs published by every operation under `paths`, and by the wanted
 operation's own parameters and the schema of its JSON reply.
 
-| Part                                                                                                                                 | What Cladogen does                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| An operation on a path that lists parameters, or under another method, including `query` and `additionalOperations` from OpenAPI 3.2 | Never selects it. Refuses the read if it shares the wanted label, ID or `operationId`                     |
-| A list, and anything in one                                                                                                          | Never selects it. Refuses the read if it shares the ID in the same scope, but not if it shares the label  |
-| A map, any other `anyOf`, any other field that is not a plain value, or a schema nested inside a plain value                         | Never selects it. Refuses the read if it, or a schema inside it, shares the label or ID in the same scope |
-| A number whose units disagree, or that has both a `type` and an `anyOf`                                                              | Never selects it. Refuses the read if it shares the label or ID in the same scope, whatever the units     |
-| Text with no usable list                                                                                                             | Never selects it. Refuses a read of text if it shares the label or ID in the same scope                   |
-| An object that lists its fields                                                                                                      | Never selects it. Refuses the read if it shares the ID in the same scope. Its own `title` labels no value |
-| An operation, input or field with no label                                                                                           | Matches it to no wording. A known ID still finds it                                                       |
-| An optional parameter of the wanted operation that no input names, even one with a `$ref` as its schema                              | Leaves it out of the request. Refuses the read if it shares an input's label, ID or query name            |
-| Any other `$ref` in the wanted operation's parameters, or one in its response or around the wanted output                            | Refuses the read. References are not resolved                                                             |
-| A `$ref` anywhere else                                                                                                               | Skips it. **It cannot see a shared label or ID behind it**                                                |
-| Anything else, such as `webhooks`, `callbacks`, request bodies, other responses or a schema under `not`                              | Skips it and compares nothing in it. A caller cannot request it, or it does not describe the reply        |
+| Part                                                                                                                                 | What Cladogen does                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An operation on a path that lists parameters, or under another method, including `query` and `additionalOperations` from OpenAPI 3.2 | Never selects it. Refuses the read if it shares the wanted label, ID or `operationId`                                                                                                 |
+| A list, and anything in one                                                                                                          | Never selects it for a single value. Refuses the read if it shares the ID in the same scope, but not if it shares the label. [Rows](#a-list-that-can-be-read) can be read as a series |
+| A map, any other `anyOf`, any other field that is not a plain value, or a schema nested inside a plain value                         | Never selects it. Refuses the read if it, or a schema inside it, shares the label or ID in the same scope                                                                             |
+| A number whose units disagree, or that has both a `type` and an `anyOf`                                                              | Never selects it. Refuses the read if it shares the label or ID in the same scope, whatever the units                                                                                 |
+| Text with no usable list                                                                                                             | Never selects it. Refuses a read of text if it shares the label or ID in the same scope                                                                                               |
+| An object that lists its fields                                                                                                      | Never selects it. Refuses the read if it shares the ID in the same scope. Its own `title` labels no value                                                                             |
+| An operation, input or field with no label                                                                                           | Matches it to no wording. A known ID still finds it                                                                                                                                   |
+| An optional parameter of the wanted operation that no input names, even one with a `$ref` as its schema                              | Leaves it out of the request. Refuses the read if it shares an input's label, ID or query name                                                                                        |
+| Any other `$ref` in the wanted operation's parameters, or one in its response or around the wanted output                            | Refuses the read. References are not resolved                                                                                                                                         |
+| A `$ref` anywhere else                                                                                                               | Skips it, unless the read asks for a series. **It cannot see a shared label or ID behind it**                                                                                         |
+| Anything else, such as `webhooks`, `callbacks`, request bodies, other responses or a schema under `not`                              | Skips it and compares nothing in it. A caller cannot request it, or it does not describe the reply                                                                                    |
 
 If nothing matches and one of the parts compared was a `$ref`, the refusal is `invalid_publication`, because the wanted
 part may be behind it. A publisher or host that resolves references first avoids both limits.
 
+### A list that can be read
+
+A host can read [every row of a list](../README.md#read-a-whole-list) from a reply that it already has. The schema needs nothing
+that is only for Cladogen:
+
+```json
+"median": {
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "month": { "title": "Month", "type": "integer", "x-unit": "months" },
+      "amount": { "title": "Rainfall (median)", "type": "number", "x-unit": "mm" }
+    }
+  }
+}
+```
+
+- **The list** says `type: array`, and its `items` say `type: object` and list `properties`. It is the whole reply, or is reached
+  through objects that list their fields. A column can also be in an object inside the row.
+- **A column** needs what any other output needs, and can be null if it says so. A list in a list can't be read. Nor can one that
+  holds plain values, may be null, uses `prefixItems`, or has rows that are only described by a `oneOf`.
+- **Give each list's columns their own labels,** such as "Rainfall (median)". The key can have the same label in every list.
+- **Never repeat a key in a list, or leave it null.** Either refuses the reply.
+- **Give the values a new label if the rows start to be about something else,** such as when a list of months becomes a list of
+  months for each station. **Cladogen cannot detect this.** If the months then repeat, the key refuses the reply.
+- **An ID must be unique in the whole reply,** even on a key. Six lists with a "Month" need six IDs, or none.
+- **A [removal notice](#removing-something-on-purpose) for a key covers every list with that key.** If you remove one list, leave
+  its key out of the notices.
+- **Any `$ref`, `$dynamicRef` or `$recursiveRef` in the reply's schema refuses the read,** and so does a path that is a `$ref`.
+
 ### A list with the label of a single value
 
-A station has `rainfall: 13`, and `nearby: [{ "rainfall": 99 }]` has the same label. An app that asks for "Rainfall" gets 13. A
-value that is only in a list can't be read, and is refused as `incompatible_definition`.
+A station has `rainfall: 13`, and `nearby: [{ "rainfall": 99 }]` has the same label. An app that asks for "Rainfall" gets 13. If
+the value is only in a list, asking for it as a single value is refused as `incompatible_definition`.
 
 - **State `type: array`.** A list may also be null, as `["array", "null"]` or as an `anyOf` of a list and `{"type": "null"}`. If the
   field could hold anything else, or a `$ref` hides what it is, it still ties.

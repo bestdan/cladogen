@@ -197,8 +197,12 @@ export type Field = Element & {
   textual: boolean;
   // Every value it can hold. Set only for text that can be read.
   values?: string[];
-  // Whether it is a list or sits in one, so that it can never be a single value.
-  inList: boolean;
+  // How many lists it sits in. A list counts itself too, because its title names what it holds.
+  lists: number;
+  // The path of the outermost of those lists. `path` starts with it, and the rest is the way from the row.
+  list?: string[];
+  // Whether it refers to a schema that is not followed, which could hide another field.
+  refers: boolean;
 };
 const numbers: unknown[] = ['number', 'integer'] satisfies Numeric[];
 const scalars: unknown[] = [...numbers, 'string', 'boolean', 'null'];
@@ -209,6 +213,7 @@ const mapContents = ['additionalProperties', 'unevaluatedProperties'];
 const listContents = ['items', 'prefixItems', 'unevaluatedItems', 'contains'];
 const refinementMaps = ['dependentSchemas'];
 const refinements = ['allOf', 'anyOf', 'oneOf', 'if', 'then', 'else'];
+const references = ['$ref', '$dynamicRef', '$recursiveRef'];
 
 // The number in an `anyOf` that offers only a number or null. A label, scope or ID of its own could
 // contradict the ones beside the `anyOf`, so a schema that has any is not this form.
@@ -305,12 +310,16 @@ function declaredUnits(schema: Json | undefined) {
   ];
 }
 
+// The lists around a schema, and whether a schema around it already says that its value is a list.
+type Place = Pick<Field, 'lists' | 'list'> & { isList?: boolean };
+
+// A field in the rows of a list can be read, but only as a column. `lists` tells the two apart.
 function walk(
   value: unknown,
   path: string[],
   holder?: string,
   inherited?: Element['skipped'],
-  within = false,
+  place: Place = { lists: 0 },
 ): Field[] {
   const schema = record(value);
   if (!schema) return [];
@@ -329,10 +338,17 @@ function walk(
   // An object that lists its fields is only their container, so its own title labels no value.
   // It can still publish an ID, which must not also belong to a field. So can a list of such objects.
   const container = listsFields && !isReference(schema);
-  const list = isList(schema);
-  const group = container || (list && holdsRows(schema));
-  const inList = within || list;
+  const listed = isList(schema);
+  const group = container || (listed && holdsRows(schema));
   const beyond = skipped ?? 'unsupported';
+  // The same value, what an object in it holds, and what a list in it holds.
+  const same = { ...place, isList: place.isList || listed };
+  const inRow = { lists: place.lists + 1, list: place.list ?? path };
+  const inside = same.isList ? inRow : { lists: place.lists, list: place.list };
+  // The first rows can have another shape. A list that may be null is not read either.
+  const item = record(schema.items);
+  const readsRows = type === 'array' && item !== undefined && hasFields(item)
+    && schema.prefixItems === undefined;
   const own: Field = {
     path: path as Field['path'],
     holder,
@@ -344,7 +360,8 @@ function walk(
     ...number,
     textual: declaresText(schema),
     values: listedValues(schema, units),
-    inList,
+    ...inside,
+    refers: references.some(key => Object.hasOwn(schema, key)),
   };
   const name = path.at(-1);
   const map = (key: string) => Object.entries(record(schema[key]) ?? {});
@@ -353,12 +370,15 @@ function walk(
     own,
     ...contentMaps.flatMap(key => {
       const state = listsFields && key === 'properties' ? skipped : beyond;
-      return map(key).flatMap(([field, node]) => walk(node, [...path, field], name, state, inList));
+      return map(key).flatMap(([field, node]) => walk(node, [...path, field], name, state, inside));
     }),
-    ...mapContents.flatMap(each).flatMap(node => walk(node, path, name, beyond, inList)),
-    ...listContents.flatMap(each).flatMap(node => walk(node, path, name, beyond, true)),
-    ...refinementMaps.flatMap(map).flatMap(([, node]) => walk(node, path, holder, beyond, inList)),
-    ...refinements.flatMap(each).flatMap(node => walk(node, path, holder, beyond, inList)),
+    ...mapContents.flatMap(each).flatMap(node => walk(node, path, name, beyond, inside)),
+    ...listContents.flatMap(key => {
+      const state = readsRows && key === 'items' ? context : beyond;
+      return each(key).flatMap(node => walk(node, path, name, state, inRow));
+    }),
+    ...refinementMaps.flatMap(map).flatMap(([, node]) => walk(node, path, holder, beyond, same)),
+    ...refinements.flatMap(each).flatMap(node => walk(node, path, holder, beyond, same)),
   ];
 }
 
