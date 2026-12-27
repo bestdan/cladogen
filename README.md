@@ -201,7 +201,7 @@ const { median } = client.read('A', source, wanted);
 ```
 
 If you [make the call yourself](#when-the-host-makes-the-call), pass the same `outputs` to `checkOutputs` and `readReply`. They
-give the same rows, or the same refusal.
+give the same rows, or the same refusal. If several outputs are at fault, the refusal can name another one of them.
 
 A column is asked for like any other output, as a number or as listed text. The values in a row always come from one row of
 the reply.

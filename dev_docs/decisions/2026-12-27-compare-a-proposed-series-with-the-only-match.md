@@ -27,7 +27,8 @@ A custom proposer can also answer anything, such as one list for the month and a
 
 ## Consequences
 
-- Good, because `read` and `readReply` give the same rows, or the same refusal, for one contract and reply.
+- Good, because `read` and `readReply` give the same rows, or the same refusal, for one contract and reply. If several outputs are
+  at fault, they can name different ones, as they can for single values.
 - Good, because a wrong proposal, or a remembered one for a list that moved, can only be refused. It never decides what is read.
 - Bad, because if a read has both a tie and a wrong proposal, the refusal names the tie. For a single value it can be the other
   way round.
