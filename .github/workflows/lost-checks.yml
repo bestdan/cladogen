@@ -1,0 +1,125 @@
+name: Lost checks
+on:
+  pull_request:
+    # GitHub reports a move to another base branch as `edited`, and also a new title or text.
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+concurrency:
+  # A new push or base makes the older run useless. A new title or text gets a group of its own, so that it
+  # stops nothing.
+  group: >-
+    lost-checks-${{ github.event.pull_request.number }}-${{
+    github.event.action == 'edited' && !github.event.changes.base && github.run_id || 'compare' }}
+  cancel-in-progress: true
+jobs:
+  plan:
+    name: What to compare
+    if: github.event.action != 'edited' || github.event.changes.base
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      base: ${{ steps.base.outputs.base }}
+      compare: ${{ steps.plan.outputs.compare }}
+      itself: ${{ steps.plan.outputs.itself }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      # Right after a move to another base, GitHub may still give the merge with the earlier one. This base is
+      # right for both.
+      - id: base
+        run: echo "base=$(git merge-base HEAD "origin/$GITHUB_BASE_REF")" >> "$GITHUB_OUTPUT"
+      - id: plan
+        run: node scripts/lost-checks.mjs plan --base "$BASE" --out lost-checks.json
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.plan.outputs.compare == 'false'
+        with:
+          name: lost-checks
+          path: lost-checks.json
+          if-no-files-found: error
+  compare:
+    name: Compare, part ${{ matrix.part }}
+    needs: plan
+    if: needs.plan.outputs.compare == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+      - run: pnpm install --frozen-lockfile
+      - run: >-
+          node scripts/lost-checks.mjs part --base "$BASE"
+          --part ${{ matrix.part }}/${{ strategy.job-total }} --out part-${{ matrix.part }}.json
+        env:
+          BASE: ${{ needs.plan.outputs.base }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lost-checks-part-${{ matrix.part }}
+          path: part-${{ matrix.part }}.json
+          if-no-files-found: error
+  itself:
+    name: Tests of this check
+    needs: plan
+    if: needs.plan.outputs.itself == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+      - run: pnpm install --frozen-lockfile
+      - run: just test-lost-checks
+  finish:
+    # GitHub counts a skipped check as passed, so this always runs. A run for a new title or text compares
+    # nothing, so it gets another name and cannot stand in for the full check.
+    name: >-
+      ${{ github.event.action == 'edited' && !github.event.changes.base
+      && 'nothing new to compare' || 'lost-checks' }}
+    needs: [plan, compare, itself]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Did every part finish?
+        if: github.event.action != 'edited' || github.event.changes.base
+        run: |
+          echo "plan: $PLAN, compare ($WANTED): $COMPARE, tests of this check ($CHANGED): $ITSELF"
+          [ "$PLAN" = success ] || unfinished=1
+          [ "$WANTED/$COMPARE" = true/success ] || [ "$WANTED/$COMPARE" = false/skipped ] || unfinished=1
+          [ "$CHANGED/$ITSELF" = true/success ] || [ "$CHANGED/$ITSELF" = false/skipped ] || unfinished=1
+          if [ -n "$unfinished" ]; then
+            echo '::error::A part of this check did not finish, so it cannot pass. Its log says why.'
+            exit 1
+          fi
+        env:
+          PLAN: ${{ needs.plan.result }}
+          WANTED: ${{ needs.plan.outputs.compare }}
+          COMPARE: ${{ needs.compare.result }}
+          CHANGED: ${{ needs.plan.outputs.itself }}
+          ITSELF: ${{ needs.itself.result }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: needs.plan.outputs.compare == 'true'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.plan.outputs.compare == 'true'
+        with:
+          pattern: lost-checks-part-*
+          merge-multiple: true
+      - run: node scripts/lost-checks.mjs finish --out lost-checks.json part-*.json
+        if: needs.plan.outputs.compare == 'true'
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      # With a lost check too, because the review of the tests needs the lists.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && needs.plan.outputs.compare == 'true' && hashFiles('lost-checks.json') != ''
+        with:
+          name: lost-checks
+          path: lost-checks.json
