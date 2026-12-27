@@ -26,10 +26,10 @@ import {
 export type Element = {
   // Absent when the publisher gives no wording. Such an element matches none.
   label?: string;
-  // Titles that a nearer one replaces. The caller may mean this element by one, but cannot read it so.
+  // Labels that a nearer one replaces. The caller may mean this element by one, but cannot read it so.
   replaced?: string[];
   identity?: Identity;
-  // Why this element cannot be selected. If a reference is not followed, its content is unknown.
+  // Why this element cannot be selected. If a reference cannot be followed, its content is unknown.
   skipped?: 'reference' | 'unsupported';
 };
 
@@ -37,6 +37,21 @@ function identity(node: Json) {
   const published = record(node['x-identity']);
   // Without a usable ID of its own, it would share one with every other such element.
   return text(published?.id) ? published as Identity : undefined;
+}
+// The nearest ID that describes one place, and any other that differs from it.
+function identities(parts: Json[]) {
+  const [nearest, ...others] = parts.map(identity).filter(found => found !== undefined);
+  const conflicting = others.filter(({ id, version }) =>
+    id !== nearest.id || version !== nearest.version
+  );
+  return { nearest, conflicting };
+}
+// The nearest wording for one place, and any that it replaces.
+function wording(parts: Json[], key: 'title' | 'description') {
+  const [label, ...replaced] = new Set(
+    parts.map(part => text(part[key])).filter(words => words !== undefined),
+  );
+  return { label, replaced };
 }
 
 export function documentInfo(stage: FailureStage, doc: OpenApiDocument): OpenApiDocument['info'] {
@@ -85,9 +100,15 @@ export function operationElements(stage: FailureStage, doc: OpenApiDocument): Op
       target: { kind: 'operation' },
     });
   }
+  const follow = follower(doc);
+  // Whatever is behind it can have any label or ID.
+  const unknown = (route: string): OperationElement => ({ route, skipped: 'reference', body: {} });
   return Object.entries(paths).flatMap(([route, value]): OperationElement[] => {
-    const item = record(value);
-    if (!item) return [];
+    const written = record(value);
+    // OpenAPI allows other keys here, such as `x-notes`. They are not paths.
+    if (!written || !route.startsWith('/')) return [];
+    const { last: item, broken, limited } = follow(written);
+    if (broken || limited) return [unknown(route)];
     // Parameters published for every method on the path. No role can select one.
     const { parameters } = item;
     const shared = parameters !== undefined && !(Array.isArray(parameters) && !parameters.length);
@@ -96,26 +117,23 @@ export function operationElements(stage: FailureStage, doc: OpenApiDocument): Op
       readable: method === 'get' && !shared,
     }));
     const additional = Object.values(record(item.additionalOperations) ?? {});
-    const found = [
+    return [
       ...listed,
       ...additional.map(value => ({ value, readable: false })),
     ].flatMap(({ value, readable }): OperationElement[] => {
       const body = record(value);
       if (!body) return [];
+      // OpenAPI has no reference in place of an operation, so it is not followed.
+      if (isReference(body)) return [unknown(route)];
       return [{
         route,
         operationId: text(body.operationId),
         label: text(body.summary),
         identity: identity(body),
-        skipped: isReference(item) || isReference(body)
-          ? 'reference'
-          : readable
-          ? undefined
-          : 'unsupported',
+        skipped: readable ? undefined : 'unsupported',
         body,
       }];
     });
-    return isReference(item) ? [{ route, skipped: 'reference', body: {} }, ...found] : found;
   });
 }
 
@@ -158,31 +176,43 @@ export function openOperation(
   if (operationId === undefined) throw fault('missing operation ID');
   const listed = body.parameters === undefined ? [] : body.parameters;
   if (!Array.isArray(listed)) throw fault('malformed parameters');
-  const parameters = listed.map((value): ParameterElement => {
-    const p = record(value);
-    const schema = record(p?.schema);
-    // Whatever is behind a reference may be required, or be what an input names.
-    if (isReference(p)) throw fault('unresolved parameter reference');
-    const name = text(p?.name);
-    const place = text(p?.in);
-    if (!p || name === undefined || place === undefined) throw fault('malformed parameter');
+  const follow = follower(doc);
+  const parameters = listed.flatMap((value): ParameterElement[] => {
+    const written = record(value);
+    if (!written) throw fault('malformed parameter');
+    const { parts, counted, last: p, broken, limited } = follow(written);
+    // Whatever is behind it may be required, or be what an input names.
+    if (broken || limited) throw fault('unresolved parameter reference');
+    const name = text(p.name);
+    const place = text(p.in);
+    if (name === undefined || place === undefined) throw fault('malformed parameter');
     const optional = optionalPlaces.includes(place)
       && (p.required === undefined || p.required === false);
-    if (isReference(schema) && !optional) throw fault('unresolved parameter reference');
-    return {
+    const described = record(p.schema);
+    const schema = described && follow(described);
+    if (schema?.broken && !optional) throw fault('unresolved parameter reference');
+    // No version of OpenAPI lets an ID be beside a reference to a parameter. A label can be, from 3.1 on.
+    const overlooked = parts.some(part =>
+      part !== p && part['x-identity'] !== undefined
+      || !counted.includes(part) && part.description !== undefined
+    );
+    const readable = !overlooked && !schema?.limited && (place === 'path' || place === 'query');
+    const { nearest, conflicting } = identities(parts);
+    const own: ParameterElement = {
       name,
       in: place as Location['in'],
-      label: text(p.description),
-      identity: identity(p),
-      skipped: isReference(schema)
-        ? 'reference'
-        : place === 'path' || place === 'query'
-        ? undefined
-        : 'unsupported',
+      ...wording(parts, 'description'),
+      identity: nearest,
+      skipped: schema?.broken ? 'reference' : readable ? undefined : 'unsupported',
       required: !optional,
-      type: schema?.type,
-      format: schema?.format,
+      type: schema?.last.type,
+      format: schema?.last.format,
     };
+    // Another ID can only be compared.
+    const others = conflicting.map((identity): ParameterElement => (
+      { ...own, label: undefined, replaced: [], identity, skipped: 'unsupported', required: false }
+    ));
+    return [own, ...others];
   });
   return { doc, route, operationId, parameters, ...replySource(body) };
 }
@@ -390,19 +420,13 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
   const isList = allows(schema, 'list', outer) && !allows(schema, 'other', outer);
   const group = listsFields || (isList && holdsRows(chain, follow));
   const say = (schemas: Json[]) => {
-    const [label, ...replaced] = new Set(
-      group ? [] : schemas.map(({ title }) => text(title)).filter(title => title !== undefined),
-    );
     const scopes = schemas.map(part => part['x-scope']).filter(scope => scope !== undefined);
-    return { label, replaced, scopes, units: unitsOf(schemas) };
+    return { ...wording(group ? [] : schemas, 'title'), scopes, units: unitsOf(schemas) };
   };
-  const [published, ...others] = parts.map(identity).filter(found => found !== undefined);
-  const conflicting = others.filter(({ id, version }) =>
-    id !== published.id || version !== published.version
-  );
+  const { nearest, conflicting } = identities(parts);
   const own: Facts = {
     ...say(parts),
-    identity: published,
+    identity: nearest,
     ...number,
     textual: declaresText(parts, inner),
     values: listedValues(last, units),

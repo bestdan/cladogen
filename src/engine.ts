@@ -1,11 +1,5 @@
 import type { Alias } from './catalog';
-import type {
-  Binding,
-  OpenApiDocument,
-  Publication,
-  SeriesBinding,
-  SeriesLocation,
-} from './contract';
+import type { Binding, Publication, SeriesBinding, SeriesLocation } from './contract';
 import { decodeValue, type Row, type Selection, type Value } from './decode';
 import {
   documentInfo,
@@ -181,7 +175,7 @@ export function validate(
     b,
     facts,
   );
-  const { proofs, decode } = validateOutputs(c, doc, operation, prior, b.outputs, record, facts);
+  const { proofs, decode } = validateOutputs(c, operation, prior, b.outputs, record, facts);
   return {
     request,
     identities,
@@ -369,7 +363,6 @@ function requireLocation(
 // Check the supplied output paths.
 export function validateOutputs(
   c: MixedCapability,
-  doc: OpenApiDocument,
   operation: Operation,
   prior: Prior,
   proposed: SeriesBinding['outputs'][number][],
@@ -386,7 +379,7 @@ export function validateOutputs(
     const { name } = w;
     const target: OutputTarget = { kind: 'output', name };
     if (isSeries(w)) {
-      const series = selectSeries(c, doc, operation, w, prior, choose);
+      const series = selectSeries(c, operation, w, prior, choose);
       const keys = ['name', 'list', 'columns'];
       requireLocation(
         proposedFor(proposed as SeriesLocation[], name, keys, target),

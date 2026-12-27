@@ -368,17 +368,13 @@ export const plantedBugs = [
         '\n    edges,\n',
         '\n    edges: plain ? [] : edges,\n',
       ]],
-      ['a match hidden by a reference is reported as no match', 'evidence.ts', [
-        'if (items.some(isReference)) throw unresolved(stage, target);',
-        '',
-      ]],
       ['parameters shared by a whole path are ignored', 'document.ts', [
         "method === 'get' && !shared",
         "method === 'get'",
       ]],
       ['the ID of an object that lists its fields is not compared', 'document.ts', [
-        'identity: published,',
-        'identity: listsFields ? undefined : published,',
+        'identity: nearest,\n    ...number,',
+        'identity: listsFields ? undefined : nearest,\n    ...number,',
       ]],
       ['the title of an object that lists its fields is a label', 'document.ts', [
         'group ? []',
@@ -498,15 +494,6 @@ export const plantedBugs = [
       ['rows are sorted by their key', 'series.ts', [
         'return Array.from(items, item => {',
         'return Array.from([...items].sort((a, b) => a?.month - b?.month), item => {',
-      ]],
-    ],
-  },
-  {
-    rule: 'dev_docs/decisions/2026-12-26-refuse-a-series-that-a-reference-could-hide.md',
-    bugs: [
-      ['a path that is a reference is skipped', 'series.ts', [
-        "operationElements(stage, doc).some(({ skipped }) => skipped === 'reference')",
-        'false',
       ]],
     ],
   },
@@ -734,16 +721,16 @@ export const plantedBugs = [
     rule: 'dev_docs/decisions/2026-12-25-report-a-removal-with-its-own-code.md',
     bugs: [
       ['a removed output is reported as no match', 'evidence.ts', [
-        'if (removed) throw gone(stage, target);\n    // What the caller',
-        '// What the caller',
+        "if (removed) throw gone(stage, target);\n    throw new ReadError('no_match'",
+        "throw new ReadError('no_match'",
       ]],
       ['a removal is hidden by the same label in another scope', 'evidence.ts', [
-        'if (removed) throw gone(stage, target);\n    throw new',
-        'throw new',
+        "if (removed) throw gone(stage, target);\n    throw new ReadError('incompatible_definition'",
+        "throw new ReadError('incompatible_definition'",
       ]],
       ['a removal is hidden by a part that cannot be read', 'evidence.ts', [
-        'if (removed) throw gone(stage, target);\n  if (found.some(',
-        'if (found.some(',
+        'if (removed) throw gone(stage, target);\n  throw new',
+        'throw new',
       ]],
       ['a reference around the whole reply is reported as a removal', 'evidence.ts', [
         '!isReference(fields[0]) && ',
@@ -771,8 +758,8 @@ export const plantedBugs = [
         'if (false) {',
       ]],
       ['a live operation that the host calls is reported as removed', 'reply.ts', [
-        "if (found && found.skipped !== 'reference') {",
-        'if (false) {',
+        "if (found) refuse('invalid_publication', 'removal notice for a live operation');",
+        '',
       ]],
     ],
   },
@@ -907,6 +894,18 @@ export const plantedBugs = [
       ['a use below an ID counts as one that is not', 'document.ts', [
         'Number(shape.rebased) * 2',
         '0',
+      ]],
+      ['an operation behind a followed path is missed', 'document.ts', [
+        '{ last: item, broken, limited } = follow(written);\n    if (broken',
+        '{ broken, limited } = follow(written), item = written;\n    if (broken',
+      ]],
+      ['a parameter behind a followed reference is left out', 'document.ts', [
+        'return [own, ...others];',
+        'return parts.length > 1 ? others : [own, ...others];',
+      ]],
+      ['the format of a shared schema of a parameter is ignored', 'document.ts', [
+        'format: schema?.last.format,',
+        'format: described?.format,',
       ]],
       ['a definition that allows nothing allows everything', 'references.ts', [
         'return node ? {} : { enum: [] };',
@@ -1045,6 +1044,92 @@ export const plantedBugs = [
       ['what is beside a reference to a whole response is ignored', 'document.ts', [
         'chain?.broken || chain?.limited',
         'chain?.broken',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-27-refuse-if-a-path-cannot-be-followed.md',
+    bugs: [
+      ['a path that cannot be followed is skipped', 'evidence.ts', [
+        'if (!removed && elements.some(isReference)) throw unresolved(stage, target);',
+        '',
+      ]],
+      ['a path that cannot be followed is skipped if the host makes the call', 'reply.ts', [
+        "if (elements.some(o => o.skipped === 'reference')) {",
+        'if (false) {',
+      ]],
+      ['such a path refuses only a call to an operation that is not found', 'reply.ts', [
+        "if (elements.some(o => o.skipped === 'reference')) {",
+        "if (!found && elements.some(o => o.skipped === 'reference')) {",
+      ]],
+      ['a removal is hidden by a path that cannot be followed', 'evidence.ts', [
+        'if (!removed && elements.some(isReference))',
+        'if (elements.some(isReference))',
+      ]],
+      ['what is beside a reference to a path is ignored', 'document.ts', [
+        'if (broken || limited) return [unknown(route)];',
+        'if (broken) return [unknown(route)];',
+      ]],
+      ['a key that is not a path is read as one', 'document.ts', [
+        "if (!written || !route.startsWith('/')) return [];",
+        'if (!written) return [];',
+      ]],
+      ['a reference in place of an operation is skipped', 'document.ts', [
+        'if (isReference(body)) return [unknown(route)];',
+        'if (isReference(body)) return [];',
+      ]],
+    ],
+  },
+  {
+    rule: 'dev_docs/decisions/2026-12-27-read-a-shared-parameter-by-its-nearest-description.md',
+    bugs: [
+      ['a parameter is read by a description that is replaced', 'evidence.ts', [
+        '!unreadable && (',
+        '!p.skipped && (',
+      ]],
+      ['a description beside a reference is read in every version', 'document.ts', [
+        '!counted.includes(part) && part.description !== undefined',
+        'false',
+      ]],
+      ['a description beside a reference is read in no version', 'document.ts', [
+        '!counted.includes(part) && part.description !== undefined',
+        'part !== p && part.description !== undefined',
+      ]],
+      ['a description beside a reference is ignored', 'document.ts', [
+        "...wording(parts, 'description'),",
+        "...wording([p], 'description'),",
+      ]],
+      ['an ID beside a reference to a parameter is read', 'document.ts', [
+        "part !== p && part['x-identity'] !== undefined",
+        'false',
+      ]],
+      ['only the nearest ID of a parameter is compared', 'document.ts', [
+        'return [own, ...others];',
+        'return [own];',
+      ]],
+      ['what is beside a reference to a parameter is ignored', 'document.ts', [
+        "if (broken || limited) throw fault('unresolved parameter reference');",
+        "if (broken) throw fault('unresolved parameter reference');",
+      ]],
+      ['a limit beside the schema of a parameter is ignored', 'document.ts', [
+        '!overlooked && !schema?.limited && ',
+        '!overlooked && ',
+      ]],
+      [
+        'a required parameter with an unreadable schema is left for the caller to fill',
+        'document.ts',
+        [
+          "if (schema?.broken && !optional) throw fault('unresolved parameter reference');",
+          '',
+        ],
+      ],
+      ['an optional parameter with an unreadable schema refuses every read', 'document.ts', [
+        'if (schema?.broken && !optional)',
+        'if (schema?.broken)',
+      ]],
+      ['an unreadable schema is blamed for an input that matches nothing', 'evidence.ts', [
+        "throw new ReadError('no_match'",
+        "if (items.some(isReference)) throw unresolved(stage, target);\n    throw new ReadError('no_match'",
       ]],
     ],
   },

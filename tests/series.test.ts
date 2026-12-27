@@ -396,12 +396,6 @@ const badContracts: [string, FailureCode, string | undefined, (f: Fixture) => vo
   ['a reference in a condition', 'invalid_publication', undefined, ({ media }) => {
     media.schema.if = reference;
   }],
-  ['an operation that is a reference', 'invalid_publication', undefined, ({ doc }) => {
-    doc.paths['/other'] = { get: reference };
-  }],
-  ['a path that is a reference', 'invalid_publication', undefined, ({ doc }) => {
-    doc.paths['/other'] = reference;
-  }],
 ];
 it.each(badContracts)('refuses %s as %s, before the call and after', (_, code, column, change) => {
   const f = fixture();
@@ -412,15 +406,6 @@ it.each(badContracts)('refuses %s as %s, before the call and after', (_, code, c
     expect(error).toMatchObject({ stage: 'validate', dispatched: false });
     expect(error.target).toEqual({ kind: 'output', name: 'median', ...(column && { column }) });
   }
-});
-
-it('still reads a single value beside a path that is a reference and refuses a series', () => {
-  const { doc, lists, wanted, body, read } = fixture();
-  lists.total = rain;
-  doc.paths['/other'] = reference;
-  body.total = 40;
-  wanted.outputs = [number('total', median)];
-  expect(read()).toEqual({ total: 40 });
 });
 
 it('follows a column by its ID after it is renamed, but not to another meaning version', () => {

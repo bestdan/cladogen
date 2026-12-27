@@ -25,7 +25,7 @@ export function propose(c: Requirement, doc: Publication, prior: Prior): Binding
   doc = forOneRead(doc);
   const { operation, call } = proposeCall(c, doc, prior);
   try {
-    return { ...call, outputs: proposeOutputs(c, doc, operation, prior) as Binding['outputs'] };
+    return { ...call, outputs: proposeOutputs(c, operation, prior) as Binding['outputs'] };
   } catch (error) {
     // The first candidate may be the wrong operation, and then its notice says nothing about this
     // read. Any fault that validation would find in the operation or inputs comes first.
@@ -36,7 +36,7 @@ export function propose(c: Requirement, doc: Publication, prior: Prior): Binding
 export function assemble(c: Capability, doc: Publication, prior: Prior, facts?: Alias[]): Binding {
   doc = forOneRead(doc);
   const { operation, call } = proposeCall(c, doc, prior, facts);
-  const outputs = proposeOutputs(c, doc, operation, prior, facts) as Binding['outputs'];
+  const outputs = proposeOutputs(c, operation, prior, facts) as Binding['outputs'];
   return { ...call, outputs };
 }
 
@@ -73,7 +73,6 @@ function proposeCall(c: MixedCapability, doc: Publication, prior: Prior, facts?:
 
 function proposeOutputs(
   c: MixedCapability,
-  doc: Publication,
   operation: Operation,
   prior: Prior,
   facts?: Alias[],
@@ -83,7 +82,7 @@ function proposeOutputs(
       // A tie can't wait for validation here, because the key is looked for only in the list with the
       // other columns. So this selects as validation does, and names that stage in a refusal.
       const choose = chooser(c, operation, recorder(prior).record);
-      return locate(wanted, selectSeries(c, doc, operation, wanted, prior, choose));
+      return locate(wanted, selectSeries(c, operation, wanted, prior, choose));
     }
     requireValue('propose', wanted);
     const { path } = select(outputs('propose', c, operation, wanted, prior, facts), {

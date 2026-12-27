@@ -6,6 +6,10 @@ convention: ../publisher-contract.md
 
 # Leave out an optional parameter that the caller did not ask for
 
+> [!NOTE]
+> 2026-12-27: A `$ref` in place of a parameter or its schema is [followed](2026-12-27-read-a-shared-parameter-by-its-nearest-description.md).
+> The rule below now covers only one that can't be.
+
 ## Context
 
 A read was refused unless the caller filled every parameter that the operation listed. When a weather service added an

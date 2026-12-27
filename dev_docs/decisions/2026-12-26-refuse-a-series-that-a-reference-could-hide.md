@@ -1,6 +1,7 @@
 ---
 created: 2026-12-26
-status: accepted
+status: superseded
+superseded_by: 2026-12-27-refuse-if-a-path-cannot-be-followed.md
 convention: ../publisher-contract.md
 ---
 

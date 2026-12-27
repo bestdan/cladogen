@@ -1,6 +1,6 @@
-import type { OpenApiDocument, SeriesLocation } from './contract';
+import type { SeriesLocation } from './contract';
 import { decodeValue, lookUp, type Row, type Selection } from './decode';
-import { isSamePath, type Operation, operationElements, replyOf } from './document';
+import { isSamePath, type Operation, replyOf } from './document';
 import type { chooser } from './engine';
 import { type FailureStage, type OutputTarget, ReadError } from './errors';
 import {
@@ -40,7 +40,6 @@ function requireColumns({ key, columns }: SeriesOutput, target: OutputTarget) {
 // Finds the list that holds every column. Each column except the key must match in one list alone.
 export function selectSeries(
   c: MixedCapability,
-  doc: OpenApiDocument,
   operation: Operation,
   wanted: SeriesOutput,
   prior: Prior,
@@ -58,16 +57,13 @@ export function selectSeries(
     const path = selection.path.slice(found!.length);
     return { list: found!, target: at, selection: { ...selection, path } };
   };
-  const unresolved = () =>
-    new ReadError('invalid_publication', stage, 'unresolved reference for a series', { target });
-  // Another operation with this ID, or another list, could be behind a reference.
-  if (operationElements(stage, doc).some(({ skipped }) => skipped === 'reference')) {
-    throw unresolved();
-  }
+  // Another list could be behind a reference.
   if (fields.some(({ skipped }) => skipped === 'reference')) {
     // As for a single value, a notice comes first. Looking for a column that has one always refuses.
     columns.filter(column => outputRemoved(c, operation, column)).forEach(column => find(column));
-    throw unresolved();
+    throw new ReadError('invalid_publication', stage, 'unresolved reference for a series', {
+      target,
+    });
   }
   const found = new Map(
     columns.filter(({ name }) => name !== key).map(column => [column.name, find(column)]),
