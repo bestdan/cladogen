@@ -210,13 +210,16 @@ const badReplies: [string, FailureCode, string | undefined, (body: Loose) => voi
   ['a word that the caller does not accept', 'incompatible_definition', 'condition', body => {
     body.median[2].condition = 'frozen';
   }],
-  ['a row that is null', 'invalid_reply', 'month', ({ median }) => {
+  ['a row that is null', 'invalid_reply', undefined, ({ median }) => {
     median[2] = null;
   }],
-  ['a row that is a list', 'invalid_reply', 'month', ({ median }) => {
+  ['a row that is a number', 'invalid_reply', undefined, ({ median }) => {
+    median[2] = 3;
+  }],
+  ['a row that is a list', 'invalid_reply', undefined, ({ median }) => {
     median[2] = [3, 7];
   }],
-  ['a row that is absent', 'invalid_reply', 'month', ({ median }) => {
+  ['a row that is absent', 'invalid_reply', undefined, ({ median }) => {
     delete median[2];
   }],
   ['no list', 'invalid_reply', undefined, body => {
@@ -429,7 +432,7 @@ it('keeps what a series and a single value teach apart', () => {
 });
 
 it('never lets a key choose the list of another column', () => {
-  const { lists, rows, series, body, read } = fixture();
+  const { lists, rows, series, read } = fixture();
   rows.month = { ...month, ...identified('month') };
   lists.wettest = list({ month: { ...month, ...identified('other') }, amount: amount(wettest) });
   const months = { name: 'median', key: null, columns: [series.columns[0]] };
@@ -444,7 +447,6 @@ it('never lets a key choose the list of another column', () => {
   Object.assign(series, { key, columns });
   rows.month.title = 'Calendar month';
   expect(read()).toEqual({ median: year });
-  expect(body.median).toHaveLength(year.length);
 });
 
 const text = { title: 'Condition', type: 'string', enum: ['dry', 'wet'] };

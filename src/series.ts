@@ -97,6 +97,9 @@ export function decodeSeries(
   const keys = new Set<unknown>();
   // Unlike `map`, this does not skip an item that is absent.
   return Array.from(items, item => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new ReadError('invalid_reply', stage, 'invalid row', { target });
+    }
     const row: Row = Object.fromEntries(
       columns.map(({ target, selection }) => [
         selection.name,
