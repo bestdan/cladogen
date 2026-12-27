@@ -90,7 +90,7 @@ function candidates<T extends Element>(
     // An element with no wording matches none. Its ID still counts.
     const current = item.label === undefined ? undefined : normalize(item.label);
     const named = current !== undefined && labels.includes(current);
-    // The caller may mean it by a title that a nearer one replaces, but it cannot be read that way.
+    // The caller may mean it by a label that a nearer one replaces, but it cannot be read that way.
     const overridden = !named && accepts(wanted, item.replaced ?? []);
     const key = identity && JSON.stringify([learned, identity.id]);
     const known = key ? prior.get(key) : undefined;
@@ -160,8 +160,6 @@ function candidates<T extends Element>(
   });
   if (!matches.length) {
     if (removed) throw gone(stage, target);
-    // What the caller wants may be behind the reference, and no caller evidence can reach it.
-    if (items.some(isReference)) throw unresolved(stage, target);
     throw new ReadError('no_match', stage, 'unresolved ' + kind, { target });
   }
   const stable = matches.filter(m => inScope(m.item) && m.basis === 'id');
@@ -193,7 +191,6 @@ function readable<T extends { item: Element; unreadable: boolean }>(
   const eligible = found.filter(m => !m.unreadable && fits(m));
   if (eligible.length) return [...eligible, ...found.filter(m => m.unreadable)];
   if (removed) throw gone(stage, target);
-  if (found.some(m => isReference(m.item))) throw unresolved(stage, target);
   throw new ReadError('incompatible_definition', stage, reason, { target });
 }
 
@@ -206,14 +203,17 @@ export function operations(
 ) {
   const target: FailureTarget = { kind: 'operation' };
   const wanted: Label = { label: c.operation, aliases: c.operationAliases };
+  const elements = operationElements(stage, doc);
   const removed = removedOperations(doc).some(({ labels }) => accepts(wanted, labels));
+  // As for an output, another match could be there, and a notice comes first.
+  if (!removed && elements.some(isReference)) throw unresolved(stage, target);
   const found = candidates(
     stage,
     target,
     prior,
     normalize(c.operation),
     wanted,
-    operationElements(stage, doc),
+    elements,
     removed,
     undefined,
     facts,
@@ -274,8 +274,8 @@ export function parameters(
   const input = c.inputs[role];
   const target: FailureTarget = { kind: 'input', name: role };
   const named = namedParameters(stage, c, operation, role, prior, facts);
-  const eligible = named.filter(({ item: p }) =>
-    !p.skipped && (!facts.length || (declaredRole(c, p) ?? role) === role)
+  const eligible = named.filter(({ item: p, unreadable }) =>
+    !unreadable && (!facts.length || (declaredRole(c, p) ?? role) === role)
     && p.type === input.type && p.format === input.format
   );
   if (!eligible.length) {

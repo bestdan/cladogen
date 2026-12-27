@@ -46,12 +46,11 @@ function calledOperation(operationId: string, doc: OpenApiDocument) {
   const [found, ...others] = elements.filter(o => o.operationId === operationId);
   if (others.length) refuse('invalid_publication', 'duplicate operation ID');
   if (removedOperations(doc).some(notice => notice.operationIds.includes(operationId))) {
-    if (found && found.skipped !== 'reference') {
-      refuse('invalid_publication', 'removal notice for a live operation');
-    }
+    if (found) refuse('invalid_publication', 'removal notice for a live operation');
     refuse('removed', 'removed operation');
   }
-  if (found ? found.skipped === 'reference' : elements.some(o => o.skipped === 'reference')) {
+  // Another operation with this ID could be there.
+  if (elements.some(o => o.skipped === 'reference')) {
     refuse('invalid_publication', 'unresolved reference for operation');
   }
   if (!found) refuse('no_match', 'unresolved operation');
@@ -96,7 +95,7 @@ export function selectOutputs(wanted: HeldSeriesRequirement, doc: OpenApiDocumen
   const choose = chooser(c, operation, record);
   const selections = matched.map(({ output, live }) => {
     const { name } = output;
-    if (!live) return { name, series: selectSeries(c, doc, operation, output, prior, choose) };
+    if (!live) return { name, series: selectSeries(c, operation, output, prior, choose) };
     // Take the first match. A tie is refused.
     const target: FailureTarget = { kind: 'output', name };
     return { name, target, ...choose(output, live, live[0].item.path, target) };

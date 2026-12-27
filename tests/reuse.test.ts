@@ -5,6 +5,7 @@ import {
   type Contract,
   evolve,
   type Name,
+  wantedOperation,
 } from '../dev_docs/research/experiments/weather/evolving';
 import {
   type Prior,
@@ -335,7 +336,7 @@ function reply(doc: Publication, trouble: Trouble | HeldTrouble) {
     fields.set(value, path as Path);
     return trouble === 'empty' ? null : value;
   };
-  const [{ get }] = Object.values(doc.paths);
+  const get = wantedOperation(doc);
   const body = fill(get.responses['200'].content['application/json'].schema, []);
   return { contractVersion: doc.info.version, body, fields };
 }
@@ -458,8 +459,9 @@ function noticed({ outputs }: SeriesRequirement, { notice }: Contract) {
 
 // The contract as if its operation took no inputs, because Cladogen is not told what the host sent.
 function withoutInputs(doc: Publication): Publication {
-  const [{ get }, ...others] = Object.values(doc.paths);
-  return { ...doc, paths: { '/held': { get: { ...get, parameters: [] } }, '/others': others[0] } };
+  const [, ...others] = Object.values(doc.paths);
+  const get = { ...wantedOperation(doc), parameters: [] };
+  return { ...doc, paths: { '/held': { get }, '/others': others[0] } };
 }
 
 const states = [
@@ -513,8 +515,8 @@ const states = [
   'refused a fraction for an integer',
   'reused a binding for another published form',
   'reused a binding after a definition became shared',
-  'read a shared definition',
-  'read a shared definition with its label beside the reference',
+  'read through a shared path, parameters and definitions',
+  'read shared definitions with their labels beside the references',
   'permission withdrawn between reads',
   'revoked during a read',
   'mutated during a read',
@@ -619,7 +621,7 @@ function run(
       const single = singles(asked);
       // The host still calls the operation it was written for, which may be gone.
       const intended = evolve(step.name, { ...live, notice: 'none' });
-      const [{ get: { operationId } }] = Object.values(intended.paths);
+      const { operationId } = wantedOperation(intended);
       const outcome = attempt(() =>
         client.readReply(
           step.name,
@@ -693,7 +695,7 @@ function run(
         (body as any).observed[live.moved ? 'hourly' : 'hours'];
       if (step.repeated && live.list === 'series') rows[1].hour = rows[0].hour;
       const intended = evolve(step.name, { ...live, notice: 'none' });
-      const [{ get: { operationId } }] = Object.values(intended.paths);
+      const { operationId } = wantedOperation(intended);
       const asked = { ...ask({ outputs: ['hours'], alias: false }, 'S17'), inputs: {} };
       const { outputs } = asked;
       const outcome = attempt(() =>
@@ -953,9 +955,9 @@ function run(
       reach('returned to an earlier contract version');
     }
     if (live.moved) reach('read a moved contract');
-    if (live.shared === 'all') reach('read a shared definition');
+    if (live.shared === 'all') reach('read through a shared path, parameters and definitions');
     if (live.shared === 'beside') {
-      reach('read a shared definition with its label beside the reference');
+      reach('read shared definitions with their labels beside the references');
     }
     if (live.notice !== 'none') reach('read beside a notice for something else');
     if (providers[step.name === 'A' ? 'B' : 'A'].reads.length) {

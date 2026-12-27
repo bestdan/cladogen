@@ -42,7 +42,9 @@ const elsewhere: [string, (f: Fixture) => void][] = [
     doc.paths['/stored'] = { post: { operationId: 'store' }, parameters: [reference] };
   }],
   ['a path item that is a reference', ({ doc }) => {
-    doc.paths['/moved'] = reference;
+    const Moved = { get: { operationId: 'moved', summary: 'Moved' } };
+    doc.components = { ...doc.components, pathItems: { Moved } };
+    doc.paths['/moved'] = { $ref: '#/components/pathItems/Moved' };
   }],
   ['another operation with no summary', ({ doc }) => {
     doc.paths['/unnamed'] = { get: { operationId: 'archive' } };
@@ -68,7 +70,8 @@ const elsewhere: [string, (f: Fixture) => void][] = [
     observed.properties.note = { type: 'string' };
   }],
   ['a field that is a reference', ({ doc, observed }) => {
-    doc.components = { schemas: { Snow: { type: 'number', title: 'Snowfall' } } };
+    const schemas = { Snow: { type: 'number', title: 'Snowfall' } };
+    doc.components = { ...doc.components, schemas };
     observed.properties.snow = { $ref: '#/components/schemas/Snow' };
   }],
   ['an object whose keys follow a pattern', ({ observed }) => {

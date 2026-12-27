@@ -6,6 +6,10 @@ convention: ../publisher-contract.md
 
 # Answer as if each shared definition were written out in place
 
+> [!NOTE]
+> 2026-12-27: [Parameters](2026-12-27-read-a-shared-parameter-by-its-nearest-description.md) and
+> [paths](2026-12-27-refuse-if-a-path-cannot-be-followed.md) are now followed too.
+
 ## Context
 
 A publisher can write a definition once and point to it with `$ref`. Cladogen used to skip each one. Moving a field into a shared

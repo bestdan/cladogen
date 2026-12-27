@@ -12,6 +12,9 @@ convention: ../direction.md
 >
 > 2026-12-27: Stage 2 is being built, before any host needs it, because a hidden duplicate returns a wrong value today. A `$ref` in a
 > reply is [followed](2026-12-27-answer-as-if-definitions-were-written-out.md). Parameters and paths come next.
+>
+> 2026-12-27: [Parameters](2026-12-27-read-a-shared-parameter-by-its-nearest-description.md) and
+> [paths](2026-12-27-refuse-if-a-path-cannot-be-followed.md) are followed too, which closes the gap below. A check on real documents is left.
 
 ## Context
 

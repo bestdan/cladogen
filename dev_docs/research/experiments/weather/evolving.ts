@@ -27,8 +27,9 @@ export type Contract = {
   // of rows that also have the text, a list whose amounts share its ID, or a series: rows with an hour,
   // whose amounts have an ID of their own.
   list: 'none' | 'amounts' | 'optional' | 'rows' | 'shared' | 'series';
-  // Whether the reply points to shared definitions with `$ref`: one for every schema in it, or one for
-  // each value, with its own label, scope and ID beside the `$ref`.
+  // Whether the document points to shared definitions with `$ref`: one for the path, for each parameter and
+  // for every schema in both, or one for each value and parameter, with its own label beside the `$ref`. A
+  // value has its own scope and ID there too.
   shared: 'none' | 'all' | 'beside';
   release: 1 | 2;
 };
@@ -120,8 +121,9 @@ function hours({ moved, list }: Contract, amount: OutputSchema, text: TextSchema
     : { hours: lists[list] };
 }
 
-// Moves the schemas of a reply into shared definitions. Two that are the same share one.
-type Shared = { components?: { schemas: Record<string, object> } };
+// Moves the path, its parameters and their schemas, and the schemas of the reply into shared definitions.
+// Two schemas that are the same share one.
+type Shared = { components?: Record<string, Record<string, object>> };
 type Schema = Record<string, unknown>;
 function share(doc: Publication & Shared, how: 'all' | 'beside') {
   const schemas: Record<string, Schema> = {};
@@ -158,10 +160,24 @@ function share(doc: Publication & Shared, how: 'all' | 'beside') {
       ...define(definition),
     };
   }
-  const [{ get }] = Object.values(doc.paths);
+  const [[route, item]] = Object.entries(doc.paths);
+  const { get } = item;
   const media = get.responses['200'].content['application/json'];
   media.schema = move(media.schema) as never;
-  doc.components = { schemas };
+  const parameters: Record<string, Schema> = {};
+  get.parameters = get.parameters.map(({ description, ...parameter }) => {
+    const own = how === 'beside' && { description };
+    const schema = how === 'all' ? define(parameter.schema) : parameter.schema;
+    parameters[parameter.name] = { ...parameter, ...(!own && { description }), schema };
+    return { $ref: `#/components/parameters/${parameter.name}`, ...own } as never;
+  });
+  doc.components = { schemas, parameters, pathItems: { Main: item } };
+  if (how === 'all') doc.paths[route as '/'] = { $ref: '#/components/pathItems/Main' } as never;
+}
+// The operation that the app wants, wherever it is.
+export function wantedOperation(doc: Publication) {
+  const [item] = Object.values(doc.paths);
+  return (item.get ?? ((doc as Shared).components!.pathItems.Main as typeof item).get);
 }
 
 export function evolve(name: Name, contract: Contract): Publication {

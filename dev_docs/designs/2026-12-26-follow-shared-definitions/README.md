@@ -7,8 +7,9 @@ tracks: https://github.com/bestdan/cladogen/issues/57
 # Follow shared definitions
 
 > [!NOTE]
-> 2026-12-27: [Step 1](#order-of-work) is built. The
-> [publisher contract](../../publisher-contract.md#a-shared-definition) says what is followed. Steps 2 and 3 are not started.
+> 2026-12-27: [Steps 1 and 2](#order-of-work) are built. The
+> [publisher contract](../../publisher-contract.md#a-shared-definition) says what is followed, and each choice has a decision record.
+> Step 3, the check on real documents, is not started. When it lands, this design is deleted.
 
 A publisher can write a definition once and point to it with `$ref`. Cladogen does not follow one, which goes wrong in two
 ways. Moving the wanted field into a shared definition stops every installed app, and a second field with the same label can

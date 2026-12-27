@@ -14,8 +14,9 @@ convention: ../publisher-contract.md
 > [lists and single values](2026-12-26-do-not-let-a-list-block-a-single-value.md).
 >
 > 2026-12-27: A `$ref` in a reply is [followed](2026-12-27-answer-as-if-definitions-were-written-out.md), and one that can't be
-> [refuses the read](2026-12-27-refuse-if-a-reference-could-hide-a-match.md). The rules below for a `$ref` now cover only parameters,
-> paths and operations.
+> [refuses the read](2026-12-27-refuse-if-a-reference-could-hide-a-match.md). A `$ref` in place of a
+> [parameter](2026-12-27-read-a-shared-parameter-by-its-nearest-description.md) or a [path](2026-12-27-refuse-if-a-path-cannot-be-followed.md) follows the same two rules. So
+> none of the rules below for a `$ref` still stands.
 
 ## Context
 

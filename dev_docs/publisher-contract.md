@@ -114,23 +114,20 @@ A document can hold anything beside what a caller reads, so a host does not have
 those parts. It still compares the labels and IDs published by every operation under `paths`, and by the wanted
 operation's own parameters and the schema of its JSON reply.
 
-| Part                                                                                                                                 | What Cladogen does                                                                                                                                                                    |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An operation on a path that lists parameters, or under another method, including `query` and `additionalOperations` from OpenAPI 3.2 | Never selects it. Refuses the read if it shares the wanted label, ID or `operationId`                                                                                                 |
-| A list, and anything in one                                                                                                          | Never selects it for a single value. Refuses the read if it shares the ID in the same scope, but not if it shares the label. [Rows](#a-list-that-can-be-read) can be read as a series |
-| A map, any other `anyOf`, any other field that is not a plain value, or a schema nested inside a plain value                         | Never selects it. Refuses the read if it, or a schema inside it, shares the label or ID in the same scope                                                                             |
-| A number whose units disagree, or that has both a `type` and an `anyOf`                                                              | Never selects it. Refuses the read if it shares the label or ID in the same scope, whatever the units                                                                                 |
-| Text with no usable list                                                                                                             | Never selects it. Refuses a read of text if it shares the label or ID in the same scope                                                                                               |
-| An object that lists its fields                                                                                                      | Never selects it. Refuses the read if it shares the ID in the same scope. Its own `title` labels no value                                                                             |
-| An operation, input or field with no label                                                                                           | Matches it to no wording. A known ID still finds it                                                                                                                                   |
-| An optional parameter of the wanted operation that no input names, even one with a `$ref` as its schema                              | Leaves it out of the request. Refuses the read if it shares an input's label, ID or query name                                                                                        |
-| A `$ref` in the reply                                                                                                                | [Follows it](#a-shared-definition). Refuses the read if it can't                                                                                                                      |
-| Any other `$ref` in the wanted operation's parameters                                                                                | Refuses the read. A `$ref` in a parameter is not followed yet                                                                                                                         |
-| A `$ref` in place of a path or an operation                                                                                          | Skips it, because it is not followed yet. **It cannot see a shared label or ID behind it**, so it refuses [a series](#a-list-that-can-be-read)                                        |
-| Anything else, such as `webhooks`, `callbacks`, request bodies, other responses or a schema under `not`                              | Skips it and compares nothing in it. A caller cannot request it, or it does not describe the reply                                                                                    |
-
-If no operation or input matches and one of the parts compared was a `$ref`, the refusal is `invalid_publication`, because the
-wanted part may be behind it. A publisher or host that fills in the references of paths and parameters first avoids both limits.
+| Part                                                                                                                                     | What Cladogen does                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An operation on a path that lists parameters, or under another method, including `query` and `additionalOperations` from OpenAPI 3.2     | Never selects it. Refuses the read if it shares the wanted label, ID or `operationId`                                                                                                 |
+| A list, and anything in one                                                                                                              | Never selects it for a single value. Refuses the read if it shares the ID in the same scope, but not if it shares the label. [Rows](#a-list-that-can-be-read) can be read as a series |
+| A map, any other `anyOf`, any other field that is not a plain value, or a schema nested inside a plain value                             | Never selects it. Refuses the read if it, or a schema inside it, shares the label or ID in the same scope                                                                             |
+| A number whose units disagree, or that has both a `type` and an `anyOf`                                                                  | Never selects it. Refuses the read if it shares the label or ID in the same scope, whatever the units                                                                                 |
+| Text with no usable list                                                                                                                 | Never selects it. Refuses a read of text if it shares the label or ID in the same scope                                                                                               |
+| An object that lists its fields                                                                                                          | Never selects it. Refuses the read if it shares the ID in the same scope. Its own `title` labels no value                                                                             |
+| An operation, input or field with no label                                                                                               | Matches it to no wording. A known ID still finds it                                                                                                                                   |
+| An optional parameter of the wanted operation that no input names, even one with a schema that can't be [followed](#a-shared-definition) | Leaves it out of the request. Refuses the read if it shares an input's label, ID or query name                                                                                        |
+| A `$ref` in the reply, in the wanted operation's parameters, or in place of a path                                                       | [Follows it](#a-shared-definition). Refuses the read if it can't                                                                                                                      |
+| A `$ref` in place of an operation                                                                                                        | Refuses every read of the document. OpenAPI has no such reference                                                                                                                     |
+| A key under `paths` that doesn't start with `/`, such as `x-notes`                                                                       | Skips it and compares nothing in it. It is not a path                                                                                                                                 |
+| Anything else, such as `webhooks`, `callbacks`, request bodies, other responses or a schema under `not`                                  | Skips it and compares nothing in it. A caller cannot request it, or it does not describe the reply                                                                                    |
 
 ### A shared definition
 
@@ -141,12 +138,16 @@ You can write a definition once and point to it with `$ref`:
 "yesterday": { "$ref": "#/components/schemas/Day" }
 ```
 
-In a reply, Cladogen [answers as if](decisions/2026-12-27-answer-as-if-definitions-were-written-out.md) you had written `Day` out in
-both places. So you can move a field, an object, a row or a whole reply into a shared definition, and installed apps keep reading it.
+Cladogen [answers as if](decisions/2026-12-27-answer-as-if-definitions-were-written-out.md) you had written `Day` out in both places.
+So you can move a field, an object, a row or a whole reply into a shared definition, and installed apps keep reading it. You can also
+move a parameter, its schema or a whole path.
 
 - **Point to a path in the same document.** A reference to another file, to a name that `$anchor` sets or to nothing
   [refuses every read of that reply](decisions/2026-12-27-refuse-if-a-reference-could-hide-a-match.md). So does a `$dynamicRef`, a
   `$recursiveRef`, or a `$ref` below or through a schema with an `$id`. If you use several files, combine them first.
+- **One path that can't be followed [refuses every read of the document](decisions/2026-12-27-refuse-if-a-path-cannot-be-followed.md),**
+  because a second operation with the wanted label could be there.
+- **Don't point two paths at one definition.** That is two operations with the same `operationId`, and a read of either is refused.
 - **A definition used twice counts twice.** "Rainfall" is then a tie between today and yesterday, unless the app names one of them
   as its scope. If you later drop one, the tie ends, and **an app that asks only for "Rainfall" gets the other.**
 - **Give a shared field a title that is true wherever it is used.** If `Rainfall` is used once, under `forecast`, an app that asks
@@ -166,8 +167,14 @@ What you write beside the `$ref` of a single value depends on the version of Ope
 | Anything that could limit the value, such as `minimum` | Doesn't read the field, but compares it                                                                                                                     | The same                                                                                                      |
 
 Beside the `$ref` of an object that lists its fields, or of a list of rows, words
-[don't affect the fields inside](decisions/2026-12-27-ignore-words-beside-a-reference-to-an-object.md), in any version. Beside the `$ref`
-of a whole response, only words and `x-` keys are allowed. Anything else, such as `headers`, refuses the read.
+[don't affect the fields inside](decisions/2026-12-27-ignore-words-beside-a-reference-to-an-object.md), in any version.
+
+Beside the `$ref` of a whole response, parameter or path, only words and `x-` keys are allowed. Anything else, such as `headers` or
+`required`, refuses the read. [For a parameter](decisions/2026-12-27-read-a-shared-parameter-by-its-nearest-description.md):
+
+- **A `description` is its label** in OpenAPI 3.1 and later. An app that asks for the definition's own is refused. In OpenAPI 3.0, or with
+  no version, an input can't fill the parameter.
+- **An `x-identity` belongs on the definition.** Beside the `$ref`, it means that no input can fill the parameter, in any version.
 
 ### A list that can be read
 
@@ -199,7 +206,6 @@ An app can read [every row of a list](../README.md#read-a-whole-list). The schem
   its key out of the notices.
 - **The list, its rows and its columns can be [shared definitions](#a-shared-definition).** If two lists share their rows, their
   columns have the same labels, so an app has to name a list as its scope.
-- **A path or an operation that is a `$ref` refuses the read,** wherever it is in the document, because it is not followed yet.
 
 ### A list with the label of a single value
 

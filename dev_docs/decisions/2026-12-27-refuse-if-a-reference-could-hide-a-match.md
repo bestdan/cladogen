@@ -6,6 +6,10 @@ convention: ../publisher-contract.md
 
 # Refuse a read if a reference that cannot be followed could hide a match
 
+> [!NOTE]
+> 2026-12-27: [Parameters](2026-12-27-read-a-shared-parameter-by-its-nearest-description.md) and
+> [paths](2026-12-27-refuse-if-a-path-cannot-be-followed.md) are now followed too, and have rules of their own.
+
 ## Context
 
 Some references can't be followed: one to another file or website, to nothing, or round in a circle. Others depend on more than the
