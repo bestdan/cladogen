@@ -12,8 +12,8 @@ should notice, missed 14 of the 30.**
 I propose two new required checks:
 
 - **`lost-checks`** makes many small bugs in `src`, called mutants. It fails if the old tests catch one that the new tests miss.
-- **`test-review`** is an agent that did not write the change. It looks for what mutants cannot show. To block over a lost check, it
-  gives a bug as proof, and CI runs that bug.
+- **`test-review`** checks the work of an agent that did not write the change. The agent looks for what mutants cannot show. To block
+  over a lost check, it gives a bug as proof, and CI runs that bug.
 
 When a check is lost, the agent that wrote the change puts it back. **The owner is asked only when a pull request means to stop
 promising something,** and then gets one question, not a test diff.
@@ -47,8 +47,8 @@ The 30 edits come from 560 that I tried on commit `6fe521d`, spread evenly over 
 **The author can put back any check that `lost-checks` reports as lost, without asking the owner.** The old test, with the shared code
 and data that it used, still passes on the new `src`. Putting those back is enough. So is a new test that catches the same mutant.
 
-A pull request that changes neither the README nor anything the tests read passes both checks as soon as they start. They run beside the
-others, so it waits no longer.
+A pull request that changes neither the README nor anything the tests read, apart from `src`, passes both checks as soon as they start.
+They run beside the others, so it waits no longer.
 
 ### The mutation check
 
@@ -156,8 +156,8 @@ The `test-review` job runs bugs that came from a comment. So it must have no sec
 refuses one that changes anything but `src`, or the tools and data that a test reads. A fitted old test comes as a separate patch, which
 may change only that test and the shared code and data that it used.
 
-**If the agent cannot run, the job stays red and the pull request waits.** Running co-review again is the way out. It never passes
-without a review, and it does not go to the owner as a test diff.
+**If the agent cannot run, the job stays red and the pull request waits.** Running co-review again is the way out. A pull request
+that needs a review never passes without one, and it does not go to the owner as a test diff.
 
 **This needs a change to co-review,** which is in [another repository](https://github.com/bestdan/workflow-skills). It has no step today
 that plants bugs to test the tests.
@@ -176,7 +176,7 @@ A pull request that means to drop a promise must also change the document that m
 that the owner's answer covers only that promise. The reviewing agent then asks one question on the pull request, such as "Should
 Cladogen stop refusing a list that it would have to ask for?"
 
-- **Yes:** the owner merges past the red check.
+- **Yes:** the owner merges past whichever of the two checks is still red.
 - **No:** the author puts the check back.
 - **The owner has already agreed,** in an issue or an accepted design: the agent links to it and asks nothing. If
   `lost-checks` is still red, the owner merges past it.
@@ -193,8 +193,20 @@ at any time. **It must stay off until step 1 is merged.** After that, the merge 
 1. **Take `tests/*.test.ts` out of `auto`** in the merge policy. No test change can then land by itself until step 4. Also plant bugs
    for the two misses that return a wrong value: `validate` keeps the publisher's own list of allowed text, and a number that may be
    null accepts any value. Correct the comments and documents that this makes false.
-2. **Add `lost-checks`,** then make it required.
-3. **Add the review to co-review and the `test-review` job here,** then make the job required.
+2. **Add `lost-checks`,** then make it required. This step must handle and test:
+   - A new test file that does not pass with no mutant, `reuse` included, fails the job. The prototype leaves `reuse` out and never fails.
+   - The job records which test is running, so that a second hang or crash can be matched to the same test.
+   - A test that only moved or changed its name is recognised by its body, because two tests can share a name.
+   - The job recognises the wording of a message by where the string is used, not by a space in it, as the prototype does.
+3. **Add the review to co-review and the `test-review` job here,** then make the job required. This step must handle and test:
+   - The job starts again when the review, `lost-checks` and `test-integrity` have all finished, in any order. It reruns the pull
+     request's own check.
+   - A red `lost-checks` is accepted only if all its parts finished and it reports lost checks, not if it crashed.
+   - A test counts as changed when shared code or data that it uses changed, such as an expected answer in `tests/keys.ts`.
+   - The paths that a bug may change are listed. A bug that changes a test file is refused.
+   - A fitted old test runs in a separate copy of the old tests, never over the new ones.
+   - The owner's agreement comes from a link that the job can check: an accepted design on `main`, or words that the owner wrote.
+   - Each condition is reported by itself, so that the owner can see that only the dropped promise is left.
 4. **Put `tests/*.test.ts` back in `auto`,** and let `test-integrity` list a missing test instead of failing. First update every open
    pull request from `main`, so that each has a result from both final checks.
 
