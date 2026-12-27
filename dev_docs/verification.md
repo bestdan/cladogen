@@ -217,12 +217,12 @@ all mocks. Snapshots do not work in it either.
 
 **You never need the owner to clear it, unless the pull request means to stop promising something.**
 
-| The log says                                           | What to do                                                                               |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| Which mutants are lost, and which old test caught each | Put back what the test checked, or add a test that fails with the same change to `src`   |
-| Tests do not pass with no mutant                       | Fix the test. If it passes with `just test`, it uses a part of Jest that is missing here |
-| A test reads a file that the check cannot see          | Write the start of the path as one string, such as `'dev_docs/research/'`                |
-| The result is unknown, or a part ran out of time       | Run the failed jobs again                                                                |
+| The log says                                           | What to do                                                                                                   |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Which mutants are lost, and which old test caught each | Put back what the test checked, or add a test that fails with the same change to `src`                       |
+| Tests do not pass with no mutant                       | Fix the test. If it passes with `just test`, it uses a part of Jest that is missing here                     |
+| A test reads a file that the check cannot see          | Write the start of the path as one string with a slash, such as `'dev_docs/research/'` or `'./package.json'` |
+| The result is unknown, or a part ran out of time       | Run the failed jobs again                                                                                    |
 
 Putting the old test back always clears a lost check, if you also put back the shared code and data that it used. Every test that
 the log names still passes on the new `src`.

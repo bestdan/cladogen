@@ -55,7 +55,11 @@ const caught = (share, assertion) => `
 let count = 0;
 const run = (cwd, ...args) =>
   new Promise(done => {
-    const env = { ...process.env, GITHUB_STEP_SUMMARY: '', GITHUB_OUTPUT: '' };
+    const env = {
+      ...process.env,
+      GITHUB_STEP_SUMMARY: '',
+      GITHUB_OUTPUT: join(cwd, '.git/output'),
+    };
     execFile(process.execPath, [script, ...args], { cwd, env }, (error, stdout, stderr) => {
       done({ status: error ? error.code : 0, log: stdout + stderr });
     });
@@ -188,6 +192,20 @@ describe('lost-checks', { concurrency: 4 }, () => {
     assert.match(outcome.log, /Nothing to compare/);
   });
 
+  it('plans which jobs CI needs', async () => {
+    const plan = async now => {
+      const dir = repository({ 'tests/pay.test.ts': imports + pays, 'package.json': '{}' }, now);
+      const { status, log } = await run(dir, 'plan', '--base', 'HEAD', '--out', 'result.json');
+      assert.equal(status, 0, log);
+      const outputs = readFileSync(join(dir, '.git/output'), 'utf8').trim().split('\n');
+      return [...outputs, existsSync(join(dir, 'result.json'))];
+    };
+    const itself = await plan({ 'package.json': '{"private":true}' });
+    assert.deepEqual(itself, ['compare=false', 'itself=true', true]);
+    const tests = await plan({ 'tests/pay.test.ts': imports + runsOnly });
+    assert.deepEqual(tests, ['compare=true', 'itself=false', false]);
+  });
+
   it('runs the old tests with the shared code and data that they had', async () => {
     const test = `${imports}
       import { readFileSync } from 'node:fs';
@@ -225,6 +243,13 @@ describe('lost-checks', { concurrency: 4 }, () => {
       assert.match(log, /tests\/read\.test\.ts reads data\/one\.txt/);
       assert.equal(result, undefined);
     }
+    // A file in the root needs a slash too, as the message says.
+    const root = path => `${imports}
+      import { readFileSync } from 'node:fs';
+      it('reads', () => { expect(readFileSync('${path}', 'utf8')).toBe('{}'); });`;
+    const reads = path => compare({ 'package.json': '{}' }, { 'tests/read.test.ts': root(path) });
+    assert.match((await reads('package.json')).log, /such as '\.\/package\.json'/);
+    passes(await reads('./package.json'));
   });
 
   it('ignores the wording of a message, with or without a space, and nothing else', async () => {

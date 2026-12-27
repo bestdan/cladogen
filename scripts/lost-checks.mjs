@@ -308,7 +308,8 @@ async function comparePart({ base, old, now }, changed, part, parts) {
   if (hidden.length) {
     throw Error(
       'This check cannot see in the code that these tests read these files, so it would not run when one '
-        + 'changes. Write the start of each path as one string:\n  - ' + hidden.join('\n  - '),
+        + 'changes. Write the start of each path as one string with a slash in it, such as '
+        + `'./package.json':\n  - ${hidden.join('\n  - ')}`,
     );
   }
   const oldFiles = await baseline(old, toCompare);
