@@ -49,8 +49,8 @@ On 2026-12-25:
   output in advance.
 - **A refusal can withhold too much.** If one output of a read is missing,
   [the others are refused with it](../README.md#when-something-was-removed).
-- **[Only numbers with a unit, and text that lists its values, can be read](publisher-contract.md#always-required).** `$ref`,
-  free text, booleans, dates and lists [come in stages](decisions/2026-12-25-read-kinds-of-field-in-stages.md).
+- **[Only numbers with a unit, text that lists its values, and whole lists of those can be read](publisher-contract.md#always-required).**
+  `$ref`, free text, booleans and dates [come in stages](decisions/2026-12-25-read-kinds-of-field-in-stages.md).
 
 ## What should survive an API change?
 
