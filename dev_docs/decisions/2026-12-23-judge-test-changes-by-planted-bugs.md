@@ -6,6 +6,10 @@ convention: ../verification.md
 
 # Judge a test change by whether the tests still notice planted bugs
 
+> [!NOTE]
+> 2026-12-27: For now the owner reads every test change. This check missed 14 of 30 edits that weakened a test, so
+> the merge policy no longer lets an agent land one alone. The check stays.
+
 ## Context
 
 An agent may land a pull request without the owner reading it if the merge policy allows every changed

@@ -154,7 +154,8 @@ the actions in both, and seed the mistakes that operation makes possible.
 ## Changing tests
 
 CI runs `test-integrity` on every pull request. It looks for signs that a change leaves the tests
-protecting less than they did, so that the owner need not read a test change that passes. Run it locally with
+protecting less than they did. **It misses some, so for now the owner reads every test change, even one that passes.** Of 30
+edits that weakened a test on purpose in December 2026, it missed 14. Run it locally with
 `just test-integrity`. It takes five to six minutes on 12 cores. CI usually takes four to nine, and stops the job at the
 `timeout-minutes` in [`check.yml`](../.github/workflows/check.yml).
 

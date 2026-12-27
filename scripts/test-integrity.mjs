@@ -1,5 +1,5 @@
-// Checks that the tests still protect the library, so a change to a test file need not be read to be
-// trusted. dev_docs/verification.md describes the rules.
+// Looks for signs that a change leaves the tests protecting the library less than they did. It misses
+// some, so a change to a test file must still be read. dev_docs/verification.md describes the rules.
 //
 //   node scripts/test-integrity.mjs [--base <revision> [--allow-skip]]
 //
