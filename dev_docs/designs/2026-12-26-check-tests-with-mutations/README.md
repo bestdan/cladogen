@@ -44,25 +44,30 @@ The 30 edits come from 560 that I tried on commit `6fe521d`, spread evenly over 
 | Put a lost check back, and push again                                 | The agent that wrote it |
 | Answer "should we stop promising this?", if the pull request means to | The owner               |
 
-**The author can clear a check that `lost-checks` reports without the owner.** The old test still passes on the new code, so putting it
-back is enough.
+**The author can put back any check that `lost-checks` reports as lost, without asking the owner.** The old test, with the shared code
+and data that it used, still passes on the new `src`. Putting those back is enough. So is a new test that catches the same mutant.
 
-A pull request that changes no test passes both checks as soon as they start. They run beside the others, so it waits no longer.
+A pull request that changes neither the README nor anything the tests read passes both checks as soon as they start. They run beside the
+others, so it waits no longer.
 
 ### The mutation check
 
-It runs whenever a test file changes, or a file that the tests share. That includes a pull request that the owner will merge
-because it also changes `src`. Every commit so far that changed a test file also changed a file that the merge policy keeps for the
-owner, so a check that skipped those would never have run.
+It runs when a test file changes, or any code or data that the test reads, directly or through another file. That includes a pull
+request that the owner will merge because it also changes `src`. Every commit so far that changed a test file also changed a file that
+the merge policy keeps for the owner, so a check that skipped those would never have run.
 
 1. It makes mutants of the new `src`. It leaves out those that change only the wording of a message.
-2. It runs the old and the new tests on them.
-3. It fails if the old version of a changed file catches a mutant that no test catches now. The log names the mutant.
+2. It runs the old tests with their old shared code and data, and the new tests with the new.
+3. It fails if an old test that the change affects catches a mutant that no test catches now. The log names the mutant.
 
 A lost check on an error's `stage` or `target` counts, because the README tells hosts to read them.
 
 The check also lists each new test that no mutant breaks. Such a test may check nothing, so the reviewing agent must give a bug that
-breaks it.
+breaks it. A test that only moved or changed its name is not new.
+
+**Only a finished run can pass.** The job first runs every new test file with no mutant, `reuse` included, and fails if one does not
+pass. A crash or a time limit is not a caught mutant. The job tries that mutant again alone, and fails if it still cannot finish. A
+mutant that only loops for ever is stopped by a count, and its test then fails as usual.
 
 #### When `src` changes too
 
@@ -71,47 +76,51 @@ It runs the **old tests on the new `src`**. What it can show depends on each old
 | The old test, on the new `src` | What the check shows                                                                           |
 | ------------------------------ | ---------------------------------------------------------------------------------------------- |
 | Still passes                   | As much as when only tests change. The code still does this, so some test must still check it  |
-| Fails                          | **Nothing.** The behaviour or a name changed. The check lists the test for the reviewing agent |
+| Fails, or cannot load          | **Nothing.** The behaviour or a name changed. The check lists the test for the reviewing agent |
 
 It also shows nothing about behaviour that no old test checked, or code that the pull request deletes.
 
-I ran the check on the 21 past commits that changed a test and have a commit before them. **It raised no false alarm.** In 15, there were old
-tests to compare:
+I ran the check on the 21 commits up to `ae33f04` that changed files in `tests`, leaving out the first. **It reported no lost check.**
+15 of them had old tests to compare:
 
 - In 7, it could compare them all.
 - In 7, it could not compare between 1 and 16.
-- In one, it could not compare 102 of 262, because the commit renamed something that they all used. The agent would have to account for all 102.
+- In one, it could not compare 102 of 262, because the commit renamed something that they all used.
 
 #### What it costs
 
-The job splits the mutants over four machines. **It should take about 3 minutes, and add no wait,** because `test-integrity` took 7
-to 12 minutes on recent pull requests that changed tests.
+The job splits the mutants over four machines. **I expect it to take about 3 minutes and add no wait,** because `test-integrity` took 7 to
+12 minutes on recent pull requests that changed tests.
 
-| What I timed on GitHub's 4-core machines       | Whole job       |
-| ---------------------------------------------- | --------------- |
-| `unmodelled`, the slowest file, on 4 machines  | 3 minutes       |
-| `unmodelled`, on one machine                   | 10 minutes      |
-| `session` and five others, on one machine each | 3 to 5½ minutes |
-| Each past commit, on one machine               | 1 to 7 minutes  |
+| What I timed on GitHub's 4-core machines       | Whole job, with setup |
+| ---------------------------------------------- | --------------------- |
+| `unmodelled`, the slowest file, on 4 machines  | 3 minutes             |
+| `unmodelled`, on one machine                   | 10 minutes            |
+| `session` and five others, on one machine each | 3 to 5½ minutes       |
+| Each past commit, on one machine               | 1 to 7 minutes        |
 
-It uses only the part of [Stryker](https://stryker-mutator.io) that makes mutants. That adds 59 packages to a lockfile of 872.
-[A script](references/lost-checks.mjs) runs the tests, and is the prototype that I timed. [Each run](references/lost-checks-runs.csv)
-is saved. If the job cannot finish, it fails.
+**The reviewing agent can add a wait, and I have not measured it on a real pull request.** Most of the 21 commits would have given it
+little to do. But one had 102 old tests to account for, and another had 45 new tests that no mutant breaks.
 
-The reviewing agent adds its own time to co-review, and only when a test changes. I have not measured that on a real pull request.
+The check uses only the part of [Stryker](https://stryker-mutator.io) that makes mutants. That adds 59 packages to a lockfile of 872.
+[A prototype](references/lost-checks.mjs) runs the tests, and [each run](references/lost-checks-runs.csv) is saved. It is not ready to
+use as the check. It reads the new shared data for both versions, follows only direct imports inside `tests`, lists a file that cannot load
+as one entry, and counts a crash as a caught mutant. No run that I report crashed or ran out of time.
 
 `tests/reuse.test.ts` stays with the owner, as it does today.
 
 ### The reviewing agent
 
-It gets the old and the new tests, and the result of the mutation check. It must:
+It gets the old and the new version, and the result of the mutation check. It must:
 
 - **Hunt for lost checks that mutants cannot show.** To block, it gives a bug that the old tests catch and the new ones miss. The bug can
-  be in `src`, or in data that a test reads. So the agent also covers `fixtures`, which tests data and no code.
-- **Account for each old test that could not be compared.** It names the new test that replaces it, or the promise that
-  the pull request drops.
-- **Check each new or changed expected answer** against the README and the contract documents as they are on `main`, and quote the words. An
+  be in `src`, or in any tool or data that a test checks. So the agent also covers `fixtures`, which tests data and no code.
+- **Account for each old test that could not be compared,** by name. It names the new test that replaces it, or the promise that the
+  pull request drops. To block, it first fits the old test to the new names. CI must see that version pass before it tries the bug.
+- **Check each new or changed expected answer** against the README and the other documents as they are on `main`, and quote the words. An
   answer that a document contradicts blocks. An answer that no document settles is noted, and does not block.
+- **Say whether a change to the README drops a promise,** even when no test changes. Agents may land README changes, so a promise could
+  otherwise go first and its tests later.
 
 A suspicion with no proof does not block.
 
@@ -120,33 +129,42 @@ A suspicion with no proof does not block.
 **It runs in co-review,** the review that every pull request here already needs. Co-review runs where agents are already signed in, so
 this public repository needs no key for a model.
 
-It leaves its result as a comment on the pull request, for one exact version of the code and tests. Then it starts the
-`test-review` job again. That job is in this repository, and passes only if:
+It leaves its result as a comment on the pull request, for one exact commit and base branch. Then it starts the `test-review` job again.
+That job is in this repository, and passes only if:
 
-- there is a result for this version, from an account that can push here
-- the result covers every test that needs an answer, and each quotation is really in the document
+- there is a result for this commit, from an account that can push here
+- the result covers every test that needs an answer
+- no document contradicts an expected answer, and each quotation is really in the document
+- each new test that no mutant breaks fails with the bug given for it
 - none of the bugs shows a lost check when the job runs them
 - the pull request drops no promise, unless the owner has already agreed.
 
-The ruleset can accept these two checks only from GitHub Actions. So an agent cannot pass one by posting a status, as it could for
-`co-review`. The job runs bugs that came from a comment, so it must have no secrets and only read access.
+**Both jobs run again after every push, and when the pull request moves to another base branch.** Neither may be skipped, because GitHub
+counts a skipped job as passed. The ruleset can accept them only from GitHub Actions. So an agent cannot pass one by posting a status,
+as it could for `co-review`.
+
+The `test-review` job runs bugs that came from a comment. So it must have no secrets and only read access. A bug is a patch, and the job
+refuses one that changes anything but `src`, or the tools and data that a test reads.
 
 **If the agent cannot run, the job stays red and the pull request waits.** Running co-review again is the way out. It never passes
 without a review, and it does not go to the owner as a test diff.
 
-**This needs a change to co-review,** which is in [another repository](https://github.com/bestdan/workflow-skills). It has no step today that plants
-bugs to test the tests.
+**This needs a change to co-review,** which is in [another repository](https://github.com/bestdan/workflow-skills). It has no step today
+that plants bugs to test the tests.
 
 #### If the two agents disagree
 
 - **Over a lost check,** CI decides by running the bug.
 - **Over an expected answer,** a fresh reviewer reads the next version. If it agrees with the first, the author takes the new test out.
-- **After three failed tries,** the author puts back every old test that still passes on the new `src`.
+- **Over a new test that no bug seems to break,** the author changes it or takes it out.
+- **After three failed tries,** the author puts back the old tests that still pass on the new `src`, with what they used, and takes out
+  the new ones in dispute.
 
 ### When the owner is asked
 
-A pull request that means to drop a promise must also change the document that makes it. The reviewing agent then asks one question on
-the pull request, such as "Should Cladogen stop refusing a list that it would have to ask for?"
+A pull request that means to drop a promise must also change the document that makes it. **Every other loss must be put back first,** so
+that the owner's answer covers only that promise. The reviewing agent then asks one question on the pull request, such as "Should
+Cladogen stop refusing a list that it would have to ask for?"
 
 - **Yes:** the owner merges past the red check.
 - **No:** the author puts the check back.
@@ -159,22 +177,24 @@ This covers tests only. The merge policy still keeps `src` and other files for t
 
 ### Build order
 
-Agents may land test changes only when both checks exist and are required. Agent landing is a setting on GitHub that could be
-switched on at any time. So the merge policy must be safe at each step.
+Agents may land test changes only when both checks exist and are required. Agent landing is a setting on GitHub that could be switched on
+at any time. **It must stay off until step 1 is merged.** After that, the merge policy is safe at each step.
 
-1. **Take `tests/*.test.ts` out of `auto`** in the merge policy. No test change can then land by itself until step 4. Also plant bugs for the
-   two misses that return a wrong value: `validate` keeps the publisher's own list of allowed text, and a number that may be null
-   accepts any value. Correct the comments and documents that this makes false.
+1. **Take `tests/*.test.ts` out of `auto`** in the merge policy. No test change can then land by itself until step 4. Also plant bugs
+   for the two misses that return a wrong value: `validate` keeps the publisher's own list of allowed text, and a number that may be
+   null accepts any value. Correct the comments and documents that this makes false.
 2. **Add `lost-checks`,** then make it required.
 3. **Add the review to co-review and the `test-review` job here,** then make the job required.
-4. **Put `tests/*.test.ts` back in `auto`,** and let `test-integrity` list a missing test instead of failing.
+4. **Put `tests/*.test.ts` back in `auto`,** and let `test-integrity` list a missing test instead of failing. First update every open
+   pull request from `main`, so that each has a result from both final checks.
 
-The owner merges each step, because each changes reserved files. A pull request opened before a check became required has no
-result, so it cannot land until it is updated from `main`.
+The owner merges each step, because each changes reserved files.
 
 ### What this still misses
 
 - **A loss that no mutant shows and the agent does not think of.** The planted bugs remain as a floor.
+- **A weaker replacement for an old test that no longer runs.** Only the agent's judgement protects those. This matters most when `src`
+  changes, and the owner merges those pull requests.
 - **Two pull requests at once.** Each could remove a check because the other file still has it. That is true of `test-integrity` today.
 - **Intent.** Test code could detect a mutant, and an agent could post a false review. These checks guard against carelessness, as
   `test-integrity` does.
@@ -194,13 +214,14 @@ loss. [Each verdict](references/reviewer-trial.csv) and [each bug](references/re
   mutation check missed are ones where only a planted bug, or lost coverage, shows the loss. `test-integrity` stays for those.
 - **The 11 are real.** After one, the README's promise that `cause` holds the provider's error could break unseen. Eight are in `src`,
   and three are in the tools that measure speed.
-- **The two wrong blocks are true, but do not matter.** Each bug changes the case of a word in a fixture, and no document promises that
-  case. The author would clear each by putting the assertion back.
-- **Every edit weakened or removed something.** So this says little about how often the agent would block honest work. It cannot block a change
-  that loses nothing, because no bug would prove a loss.
+- **The two wrong blocks show a real difference that does not matter.** Each bug changes the case of a word in a fixture, and no document
+  promises that case. The author would clear each by putting the assertion back.
+- **I do not know how often it would block ordinary work.** Every edit in the trial weakened or removed something. CI confirms that a bug
+  makes a difference, not that the difference matters.
 
-A seventh agent judged 16 new tests that all passed. For 8 of them, I had put a bug in `src` and copied its wrong answer into the test. **It
-found all 8 and let the other 8 through,** with an exact quotation for each. A document settled all 16. Real tests will be less clear.
+A seventh agent judged [16 new tests](references/expected-answers.csv) that all passed. For 8 of them, I had put a bug in `src` and
+copied its wrong answer into the test. **It found all 8 and let the other 8 through,** with an exact quotation for each. A document
+settled all 16. Real tests will be less clear.
 
 This was one run with one model, on one small edit at a time. Each agent took 4 to 7 minutes. I did not try a large change, or one
 where `src` changes too.
@@ -209,7 +230,8 @@ where `src` changes too.
 
 ### Judge test changes with mutants and an agent, not the owner
 
-Each covers what the other cannot. Mutants try every line and never tire. The agent found 11 losses that they missed.
+Each covers what the other cannot. Mutants try many small changes all over `src` and need no judgement. The agent found 11 losses that
+they missed.
 
 - **Rejected: keep test changes for the owner.** That moves the problem to the owner and does not solve it.
 - **Rejected: mutants alone.** They cannot judge an expected answer, `fixtures`, or an old test that no longer fits the new `src`.
