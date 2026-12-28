@@ -8,19 +8,18 @@
 //
 // Run from the repository root. CI plans once, runs the parts on several machines, and then finishes. A plan
 // writes its result only if there is nothing to compare. The files in the working tree are the new version.
-import { fork } from 'node:child_process';
 import {
   appendFileSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { availableParallelism, tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { compile, startRunner } from './lost-checks-run.mjs';
 import {
   changedPaths,
   changedTests,
@@ -38,8 +37,6 @@ const ownFiles =
   /^(scripts\/lost-checks.*|\.github\/workflows\/lost-checks\.yml|package\.json|pnpm-lock\.yaml|mise\.toml)$/;
 // Tests that take longer than this, in ms, are asked only about the mutants that no quicker test catches.
 const quick = 200;
-// A mutant that a test reaches this often has probably made a loop endless.
-const hitLimit = 1_000_000;
 
 const { values: options, positionals: [command, ...inputs] } = parseArgs({
   allowPositionals: true,
@@ -67,117 +64,7 @@ function groupBy(items, key) {
 // ---- Running tests
 
 let ts; // Loaded only to compare, because a plan has no packages.
-
-// Compiles the tests of one version, and what they import, beside the given code for src.
-function compile({ dir, tests }, name, code) {
-  const paths = new Set(
-    [...tests.values()].flatMap(files => [...files.keys()]).filter(isTypeScript),
-  );
-  const all = [...code, ...[...paths].map(path => [path, readFileSync(join(dir, path), 'utf8')])];
-  for (const [path, content] of all) {
-    const to = join(dir, name, path.replace(/tsx?$/, 'js'));
-    mkdirSync(dirname(to), { recursive: true });
-    const { outputText } = ts.transpileModule(content, {
-      compilerOptions: {
-        target: ts.ScriptTarget.ES2022,
-        module: ts.ModuleKind.CommonJS,
-        esModuleInterop: true,
-        rewriteRelativeImportExtensions: true,
-      },
-    });
-    writeFileSync(to, outputText);
-  }
-}
-
-const children = new Set(); // Every process that runs tests, to stop them if the check ends early.
-
-// Runs each job in a process that is used again, and returns what it reported or where it stopped.
-async function runOnce(jobs, attempt, processes) {
-  const outcomes = [];
-  let next = 0;
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith('PROPERTY_')),
-  );
-  await Promise.all(Array.from({ length: Math.min(processes, jobs.length) }, async (_, n) => {
-    const progress = join(temp, `progress-${attempt}-${n}`);
-    let child;
-    while (next < jobs.length) {
-      const i = next++;
-      const job = jobs[i];
-      if (!child) {
-        // The limit on memory makes an endless loop that fills it stop soon.
-        child = fork(join(import.meta.dirname, 'lost-checks-runner.cjs'), [progress], {
-          env: { ...env, NODE_ENV: 'test' },
-          execArgv: ['--max-old-space-size=1536'],
-          stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-        });
-        children.add(child);
-        await new Promise((done, fail) => {
-          child.once('message', done);
-          child.once('exit', () => fail(Error('The process that runs the tests did not start')));
-        });
-        child.removeAllListeners();
-      }
-      const read = () => readFileSync(progress, 'latin1');
-      const limit = patience[attempt] + 10 * Math.max(0, ...job.files.map(f => f.longest ?? 0));
-      outcomes[i] = await new Promise(done => {
-        let last;
-        let since = performance.now();
-        const timer = setInterval(() => {
-          const now = read();
-          if (now !== last) [last, since] = [now, performance.now()];
-          else if (performance.now() - since > limit) child.kill('SIGKILL');
-        }, 250);
-        const finish = outcome => {
-          clearInterval(timer);
-          child?.removeAllListeners();
-          done(outcome);
-        };
-        child.once('message', results => finish({ results })).once('exit', () => {
-          child = undefined;
-          const [place, , file] = read().trim().split(/\s+/);
-          finish({ stopped: `${job.files[Number(file)]?.file} ${place}` });
-        });
-        child.send({ ...job, hitLimit: attempt ? undefined : hitLimit }, error => {
-          if (error) child?.kill('SIGKILL');
-        });
-      });
-    }
-    child?.removeAllListeners();
-    child?.kill();
-  }));
-  return outcomes.map(outcome => {
-    const ranOut = outcome.results?.find(r => r.ranOut >= 0 && (r.failed ?? r.ranOut) === r.ranOut);
-    return ranOut ? { stopped: `${ranOut.file} ${ranOut.ranOut}` } : outcome;
-  });
-}
-
-// A crash or a time limit alone says little, because a busy machine can cause one. So such a job runs again by
-// itself. If it stops at the same test, an ordinary run of the tests would fail there too.
-async function run(jobs) {
-  const outcomes = await runOnce(jobs, 0, availableParallelism());
-  const again = [...outcomes.keys()].filter(i => outcomes[i].stopped);
-  const second = await runOnce(again.map(i => jobs[i]), 1, 1);
-  again.forEach((i, n) => {
-    const { stopped } = second[n];
-    if (stopped && stopped !== outcomes[i].stopped) {
-      const what = jobs[i].mutant === undefined ? 'no mutant' : `mutant ${jobs[i].mutant}`;
-      throw Error(
-        `With ${what}, a run stopped at "${outcomes[i].stopped}" and then at "${stopped}". `
-          + 'The result is unknown, so run this check again.',
-      );
-    }
-    outcomes[i] = second[n];
-  });
-  if (again.length) {
-    log(
-      `${again.length} runs stopped early, and ran again by themselves: ${
-        again.map(i => outcomes[i].stopped ?? 'ended').slice(0, 5).join(', ')
-      }`,
-    );
-  }
-  return outcomes;
-}
+const { run, stop } = startRunner({ temp, patience, log });
 
 // With no mutant: which tests pass, how long each takes, and which mutants each one reaches.
 async function baseline({ dir }, files) {
@@ -288,7 +175,7 @@ async function comparePart({ base, old, now }, changed, part, parts) {
   const { code, mutants } = await makeMutants(now);
   for (const version of [old, now]) {
     symlinkSync(join(root, 'node_modules'), join(version.dir, 'node_modules'));
-    compile(version, 'dist', code);
+    compile(ts, version, 'dist', code);
   }
   log(`Made ${mutants.length} mutants`);
 
@@ -462,7 +349,7 @@ async function listNotCompared(old, oldFiles, changed) {
     // `old.dir` still holds the old src. Only the compiled code is new.
     const src = old.paths.filter(p => isSource(p) && isTypeScript(p))
       .map(path => [path, readFileSync(join(old.dir, path), 'utf8')]);
-    compile(old, 'was', src);
+    compile(ts, old, 'was', src);
     const outcomes = await run(list.map(({ file }) => ({
       root: old.dir,
       files: [{ dir: 'was', file, namesOnly: true }],
@@ -602,7 +489,7 @@ try {
   console.error(`\nlost-checks could not finish.\n\n${error.stack}`);
   process.exitCode = 1;
 } finally {
-  for (const child of children) child.kill('SIGKILL');
+  stop();
   rmSync(temp, { recursive: true, force: true });
   process.exit(); // After an error, other runs still wait for the processes that this just stopped.
 }

@@ -17,10 +17,11 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { availableParallelism, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
-import { parseArgs } from 'node:util';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
 import ts from 'typescript';
+import { startRunner } from './lost-checks-run.mjs';
 import { plantedBugs } from './planted-bugs.mjs';
 
 const minChangedCoverage = 90;
@@ -28,7 +29,7 @@ const timeout = 5 * 60_000;
 // Most of the suite's time goes on this file, so it checks a planted bug only if every other file passes.
 const slowTest = 'tests/reuse.test.ts';
 // Files that neither the tests nor this script reads. A change to any other path gets the full check.
-// The copies for planted bugs leave these files out, so that check fails once a test needs one.
+// The copy for planted bugs leaves these files out, so that check fails once a test needs one.
 const unread =
   /^(README\.md|dev_docs\/(?!research\/experiments\/).+\.md|dev_docs\/(decisions|designs)\/.+\.(mjs|patch|py))$/;
 
@@ -42,6 +43,10 @@ const problems = [];
 const env = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith('PROPERTY_')),
 );
+
+// How long a test may go on with a planted bug, in ms, beyond ten times what it takes with none. The second is for
+// a test that has already run out of time once.
+const { run, stop } = startRunner({ temp, patience: [10_000, 30_000], log: console.log });
 
 function git(...args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -242,80 +247,120 @@ function plant(file, edits) {
   return outputText;
 }
 
+// Runs the tests on each planted bug until one fails. It uses the quicker runner of lost-checks.mjs, so the same
+// tests must first pass there with no bug. They must also all pass with no bug in Jest.
 async function checkPlantedBugs(suite) {
-  const slow = `dist/${slowTest.replace(/ts$/, 'js')}`;
-  const testFiles = [...new Set(suite.map(t => t.file))];
-  if (!testFiles.includes(slow)) throw Error(`no test ran from ${slowTest}, named in slowTest`);
-  const steps = [
-    { step: 'fast', files: testFiles.filter(f => f !== slow), note: '' },
-    { step: 'slow', files: [slow], note: ` (only ${slowTest})` },
-  ];
-  const bugs = plantedBugs.flatMap(({ rule, bugs: list }) =>
-    list.map(([bug, file, ...edits]) => ({ rule, bug, file, edits }))
-  );
-  const files = [...new Set(bugs.map(({ file }) => file))];
-  // The first run rebuilds the same files with no bug, to show that a failure in the others comes
-  // from the bug.
-  const queue = [{ bug: 'no bug' }, ...bugs].map((entry, i) => ({ ...entry, name: 'copy-' + i }));
-  const total = queue.length;
-  const docs = join(temp, 'dev_docs');
-  cpSync('dev_docs', docs, { recursive: true, filter: path => !unread.test(path) });
-  const unnoticed = [];
+  const testFiles = Map.groupBy(suite, t => t.file.replace(/^dist\/(.*)js$/, '$1ts'));
+  if (!testFiles.has(slowTest)) throw Error(`no test ran from ${slowTest}, named in slowTest`);
   const broken = [];
-  async function check({ rule, bug, file, edits, name }) {
-    const copy = join(temp, name);
-    mkdirSync(copy);
-    // Some tests read files from the repository. Only dist differs between copies. They get no .git,
-    // because it holds the files in `unread` too.
-    for (const entry of readdirSync(root)) {
-      if (!['.git', 'dist', 'package.json'].includes(entry) && !unread.test(entry)) {
-        symlinkSync(entry === 'dev_docs' ? docs : join(root, entry), join(copy, entry));
-      }
+
+  // Some tests read files from the repository. The copy has no .git, because it holds the files in `unread` too.
+  const copy = join(temp, 'copy');
+  const docs = join(temp, 'dev_docs');
+  mkdirSync(copy);
+  cpSync('dev_docs', docs, { recursive: true, filter: path => !unread.test(path) });
+  for (const entry of readdirSync(root)) {
+    if (!['.git', 'dist', 'package.json'].includes(entry) && !unread.test(entry)) {
+      symlinkSync(entry === 'dev_docs' ? docs : join(root, entry), join(copy, entry));
     }
-    cpSync(join(root, 'package.json'), join(copy, 'package.json'));
-    cpSync(join(root, 'dist'), join(copy, 'dist'), { recursive: true });
-    for (const source of file ? [file] : files) {
-      writeFileSync(
-        join(copy, 'dist/src', source.replace(/ts$/, 'js')),
-        plant(source, edits ?? []),
-      );
-    }
-    let failed = [];
-    let by = '';
-    for (const { step, files: paths, note } of steps) {
-      // Each step needs its own result file, or one that dies would be judged by the step before it.
-      const tests = await runTests(copy, `${name}-${step}`, '--runTestsByPath', ...paths);
-      const expected = suite.filter(t => paths.includes(t.file)).length;
-      if (tests.length !== expected) {
-        throw Error(`the ${step} step ran ${tests.length} of ${expected} tests`);
-      }
-      failed = tests.filter(t => t.status === 'failed');
-      if (failed.length) {
-        by = note;
-        break;
-      }
-    }
-    rmSync(copy, { recursive: true });
-    if (!rule && failed.length) {
-      const names = failed.map(t => t.fullName).join(', ');
-      throw Error(`tests fail in a copy, which lacks .git and the files in \`unread\`: ${names}`);
-    }
-    if (rule && !failed.length) unnoticed.push(`${bug} (${rule})`);
-    if (rule) console.log(`${String(failed.length).padStart(4)} | ${bug}${by}`);
   }
-  console.log(`Tests that notice each planted bug. ${slowTest} runs only if no other test does:`);
-  await Promise.all(Array.from({ length: availableParallelism() }, async () => {
-    for (let entry = queue.shift(); entry; entry = queue.shift()) {
-      try {
-        await check(entry);
-      } catch (error) {
-        broken.push(`${entry.bug}: ${error.message}`);
-      }
+  cpSync(join(root, 'package.json'), join(copy, 'package.json'));
+  cpSync(join(root, 'dist'), join(copy, 'dist'), { recursive: true });
+  const listed = plantedBugs.flatMap(({ rule, bugs }) =>
+    bugs.map(([bug, file, ...edits]) => ({ rule, bug, file, edits }))
+  );
+  const write = (dir, file, edits) =>
+    writeFileSync(join(copy, dir, 'src', file.replace(/ts$/, 'js')), plant(file, edits));
+  // This rebuilds the same files with no bug, to show that a failure with one comes from the bug.
+  for (const file of new Set(listed.map(({ file }) => file))) write('dist', file, []);
+  const bugs = listed.flatMap(({ rule, bug, file, edits }, i) => {
+    const dir = 'bug-' + i;
+    cpSync(join(copy, 'dist'), join(copy, dir), { recursive: true });
+    try {
+      write(dir, file, edits);
+      return [{ name: `${bug} (${rule})`, bug, dir }];
+    } catch (error) {
+      broken.push(`${bug}: ${error.message}`);
+      return [];
     }
-  }));
-  fail('No test notices these planted bugs', unnoticed);
+  });
+
+  const inJest = runTests(copy, 'no-bug').then(tests => {
+    if (tests.length !== suite.length) throw Error(`ran ${tests.length} of ${suite.length} tests`);
+    const names = tests.filter(t => t.status === 'failed').map(t => t.fullName).join(', ');
+    if (names) throw Error(`tests fail without .git and the files in \`unread\`: ${names}`);
+  }).catch(error => broken.push(`no bug: ${error.message}`));
+
+  // Logs the first of these tests to notice each bug, and returns the bugs that none of them does.
+  async function ask(asked, paths) {
+    const files = paths.map(file => {
+      const times = testFiles.get(file).map(t => t.duration ?? 0);
+      return { file, longest: Math.max(...times), total: times.reduce((a, b) => a + b, 0) };
+    }).sort((a, b) => a.total - b.total);
+    const job = dir => ({ root: copy, files: files.map(file => ({ ...file, dir })) });
+    const [noBug, ...outcomes] = await run(
+      [job('dist'), ...asked.map(({ dir }) => ({ ...job(dir), bail: true }))],
+      (_, first, second) => ({ unknown: `it stopped at "${first}" and then at "${second}"` }),
+    );
+    const { results } = noBug;
+    if (!results) {
+      const why = noBug.unknown ?? `it stopped at "${noBug.stopped}"`;
+      broken.push(`no bug, in the runner of lost-checks: ${why}`);
+      return [];
+    }
+    const passed = tests => tests.filter(t => t.status === 'passed');
+    const differs = files.find(({ file }, i) => {
+      const names = passed(results[i].tests).map(t => t.name).sort();
+      const expected = passed(testFiles.get(file)).map(t => t.fullName).sort();
+      return results[i].error !== undefined || !isDeepStrictEqual(names, expected);
+    });
+    if (differs) {
+      const { error, tests } = results.find(r => r.file === differs.file);
+      const why = error ?? tests.find(t => t.status === 'failed')?.reason ?? 'other tests ran';
+      broken.push(
+        `no bug, in the runner of lost-checks: ${differs.file} does not do as in Jest: ${why}`,
+      );
+      return [];
+    }
+    const tests = new Map(results.map(result => [result.file, result.tests]));
+    return asked.filter(({ bug }, i) => {
+      const { by, problem } = judge(outcomes[i], tests);
+      if (problem) broken.push(`${bug}: ${problem}`);
+      if (by) console.log(`${bug} | ${by}`);
+      return !by && !problem;
+    });
+  }
+  console.log(
+    `The first test to notice each planted bug. ${slowTest} runs only if no other test does:`,
+  );
+  const left = await ask(bugs, [...testFiles.keys()].filter(file => file !== slowTest));
+  const unnoticed = left.length ? await ask(left, [slowTest]) : [];
+  await inJest;
+  fail('No test notices these planted bugs', unnoticed.map(({ name }) => name));
   fail('These planted bugs could not be checked', broken);
-  console.log(`Planted ${total - 1} bugs.`);
+  console.log(`Planted ${listed.length} bugs.`);
+}
+
+// Which test noticed a bug, or what kept the run from telling. It is neither if every test passed.
+function judge({ results, stopped, unknown }, tests) {
+  if (unknown) return { problem: unknown };
+  // It stopped here twice, the second time by itself.
+  if (stopped) {
+    const [file, place] = stopped.split(' ');
+    const test = tests.get(file)?.[place];
+    return test
+      ? { by: `${file}: ${test.name} (never ends, or crashes)` }
+      : { problem: `it stopped outside the tests: ${stopped}` };
+  }
+  for (const { file, error, count, failed } of results) {
+    if (failed === undefined && error !== undefined) {
+      return { problem: `a test file failed outside its tests: ${file}: ${error}` };
+    }
+    const expected = tests.get(file).length;
+    if (count !== expected) return { problem: `${file} has ${count} of ${expected} tests` };
+    if (failed !== undefined) return { by: `${file}: ${tests.get(file)[failed].name}` };
+  }
+  return {};
 }
 
 try {
@@ -332,6 +377,7 @@ try {
     if (head.tests.every(t => t.status !== 'failed')) await checkPlantedBugs(head.tests);
   }
 } finally {
+  stop();
   rmSync(temp, { recursive: true, force: true });
 }
 if (problems.length) {
