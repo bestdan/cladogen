@@ -1,3 +1,4 @@
+// A throwaway comment.
 // One remedy per code. A condition that needs no new remedy reuses a code.
 const actions = {
   permission_denied: 'Obtain explicit authorization for this provider.',

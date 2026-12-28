@@ -124,3 +124,5 @@ to rearrange a saved view, broaden access or write data.
 
 See [earlier experiments](research/2026-12-22-binding-evidence.md) and the
 [transfer audit](research/2026-12-22-transfer-audit.md) for the limits of the evidence.
+
+A throwaway line.
