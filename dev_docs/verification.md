@@ -275,7 +275,10 @@ has `compared` false too when there was nothing to compare.
 
 ### Test review
 
-**No workflow runs this yet.** An agent that did not write a change to the tests will review it, and `just test-review <file>` judges
+**No workflow runs this yet.** [`test-review-again.yml`](../.github/workflows/test-review-again.yml) will start the job again when a review
+is posted or one of the two checks finishes. Until the job exists, it does nothing.
+
+An agent that did not write a change to the tests will review it, and `just test-review <file>` judges
 what the agent says. It prints each condition with its own result, and then who can clear what is left.
 
 It needs the pull request checked out, with `origin/main` and the base branch fetched. It also needs `lost-checks.json` and
