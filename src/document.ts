@@ -174,9 +174,22 @@ export function openOperation(
   const fault = (reason: string) =>
     new ReadError('invalid_publication', stage, reason, { target: { kind: 'operation' } });
   if (operationId === undefined) throw fault('missing operation ID');
+  const follow = follower(doc);
+  if (body.requestBody !== undefined) {
+    const written = record(body.requestBody);
+    if (!written) throw fault('malformed request body');
+    const { last, broken, limited } = follow(written);
+    if (broken || limited) throw fault('unresolved request body reference');
+    const { required } = last;
+    if (required === true) {
+      throw new ReadError('incompatible_definition', stage, 'operation requires a request body', {
+        target: { kind: 'operation' },
+      });
+    }
+    if (required !== undefined && required !== false) throw fault('malformed request body');
+  }
   const listed = body.parameters === undefined ? [] : body.parameters;
   if (!Array.isArray(listed)) throw fault('malformed parameters');
-  const follow = follower(doc);
   const parameters = listed.flatMap((value): ParameterElement[] => {
     const written = record(value);
     if (!written) throw fault('malformed parameter');

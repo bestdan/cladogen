@@ -1,0 +1,103 @@
+import { expect, it, jest } from '@jest/globals';
+import { offline, type Requirement, session } from '../src';
+
+const wanted: Requirement = {
+  allowedProviders: ['Weather'],
+  operation: 'Rain',
+  inputs: {},
+  mediaType: 'application/json',
+  outputs: [{ name: 'rain', label: 'Rainfall', scope: null, type: 'number', unit: 'mm' }],
+};
+const reply = { rain: 13 };
+const content = { 'application/json': { schema: { type: 'object' } } };
+const requestBodyRef = { $ref: '#/components/requestBodies/Filters' };
+
+function publication(requestBody: unknown, requestBodies = {}) {
+  const schema = {
+    type: 'object',
+    properties: { rain: { type: 'number', title: 'Rainfall', 'x-unit': 'mm' } },
+  } as const;
+  const responses = {
+    200: { description: 'Rainfall', content: { 'application/json': { schema } } },
+  };
+  const operation = { parameters: [], responses };
+  return {
+    openapi: '3.1.0' as const,
+    info: { title: 'Weather', version: '1' },
+    paths: {
+      '/rain': { get: { ...operation, operationId: 'rain', summary: 'Rain', requestBody } },
+      '/other': { get: { ...operation, operationId: 'other', summary: 'Other' } },
+    },
+    components: { requestBodies },
+  };
+}
+
+it.each(
+  [
+    ['inline', publication({ required: true, content })],
+    ['shared', publication(requestBodyRef, { Filters: { required: true, content } })],
+    [
+      'shared through another reference',
+      publication(requestBodyRef, {
+        Filters: { $ref: '#/components/requestBodies/Required' },
+        Required: { required: true, content },
+      }),
+    ],
+  ] as const,
+)('refuses a required %s request body before dispatch', (_kind, doc) => {
+  const dispatch = jest.fn(() => reply);
+  const source = offline(() => doc, dispatch);
+  const reader = session();
+  expect(() => reader.read('Weather', source, wanted)).toThrow(expect.objectContaining({
+    code: 'incompatible_definition',
+    dispatched: false,
+  }));
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(reader.read('Weather', source, { ...wanted, operation: 'Other' })).toEqual(reply);
+  expect(dispatch).toHaveBeenCalledTimes(1);
+});
+
+it.each(
+  [
+    ['explicitly optional', publication({ required: false, content })],
+    ['optional by default', publication({ content })],
+    ['shared and optional by default', publication(requestBodyRef, { Filters: { content } })],
+  ] as const,
+)('reads a GET whose body is %s', (_kind, doc) => {
+  const dispatch = jest.fn(() => reply);
+  const source = offline(() => doc, dispatch);
+  expect(session().read('Weather', source, wanted)).toEqual(reply);
+  expect(dispatch).toHaveBeenCalledTimes(1);
+});
+
+it.each(
+  [
+    ['a missing reference target', publication(requestBodyRef)],
+    [
+      'a constraint beside a reference',
+      publication({ ...requestBodyRef, required: false }, { Filters: { required: true, content } }),
+    ],
+    ['a malformed body', publication(null)],
+    ['a malformed required flag', publication({ required: 'false', content })],
+  ] as const,
+)('refuses %s only for the selected operation', (_kind, doc) => {
+  const dispatch = jest.fn(() => reply);
+  const source = offline(() => doc, dispatch);
+  const reader = session();
+  expect(() => reader.read('Weather', source, wanted)).toThrow(expect.objectContaining({
+    code: 'invalid_publication',
+    dispatched: false,
+  }));
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(reader.read('Weather', source, { ...wanted, operation: 'Other' })).toEqual(reply);
+  expect(dispatch).toHaveBeenCalledTimes(1);
+});
+
+it('reads a reply to a call the host made with a required request body', () => {
+  const doc = publication({ required: true, content });
+  const received = { contractVersion: '1', body: reply };
+  const { outputs } = wanted;
+  expect(session().readReply('Weather', doc, { operationId: 'rain', outputs }, received)).toEqual(
+    reply,
+  );
+});
