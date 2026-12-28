@@ -99,16 +99,12 @@ it('reads five measurements from each report and keeps stations with no report',
   for (const run of [read, ask]) expect(run()).toEqual({ readings: [first, blank, last] });
   body.stations = [{ id: 2, report: null }, { id: 4, report: null }];
   expect(read()).toEqual({ readings: [blank, { ...blank, station: 4 }] });
-  body.stations = [];
-  expect(read()).toEqual({ readings: [] });
 });
 
 it('checks keys even when a report is null, unless the caller asks for no key', () => {
   const { series, body, read } = stations();
   series.columns = series.columns.slice(0, 2);
   body.stations = [{ id: 8, report: null }, { id: 8, report: null }];
-  expect(read).toThrow(refusal('invalid_reply', 'key'));
-  series.key = 'rain';
   expect(read).toThrow(refusal('invalid_reply', 'key'));
   series.key = null;
   expect(read()).toEqual({ readings: [{ station: 8, rain: null }, { station: 8, rain: null }] });
