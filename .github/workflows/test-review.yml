@@ -1,0 +1,97 @@
+name: Test review
+on:
+  pull_request:
+    # GitHub reports a move to another base branch as `edited`, and also a new title or text. A required check counts
+    # only in the newest run of its workflow, so each of these runs the job. test-review-again.yml starts it again later.
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+  # To read the comments, and the results and files of the other two checks.
+  pull-requests: read
+  checks: read
+  actions: read
+jobs:
+  test-review:
+    # GitHub counts a skipped check as passed, so this always runs.
+    runs-on: ubuntu-latest
+    # The check is red if this limit is reached. test-review-again.yml waits longer than this.
+    timeout-minutes: 30
+    env:
+      BASE: ${{ github.workspace }}/../base
+      FILES: ${{ github.workspace }}/../files
+    steps:
+      # The pull request's own commit, as the reviewing agent had it.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+          # A bug could read the token from .git/config.
+          persist-credentials: false
+      # The rules, the scripts and the versions of the tools come from the base branch as it is now, so a pull request
+      # cannot change how it is judged.
+      - id: rules
+        run: |
+          mkdir "$FILES"
+          git worktree add --quiet --detach "$BASE" "origin/$GITHUB_BASE_REF"
+          if [ -e "$BASE/.github/test-review.md" ]; then
+            echo 'on=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Passed. The review is off, because the base branch has no .github/test-review.md.'
+          fi
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+        if: steps.rules.outputs.on
+        with:
+          working_directory: ${{ github.workspace }}/../base
+          # It would give the token to every later step.
+          github_token: ''
+      # Without this, the pull request's own mise.toml would choose the tools for a command that runs in its folder.
+      - if: steps.rules.outputs.on
+        run: |
+          cd "$BASE"
+          for tool in node pnpm; do dirname "$(mise which "$tool")" >> "$GITHUB_PATH"; done
+      - id: inputs
+        if: steps.rules.outputs.on
+        run: node "$BASE/scripts/test-review-inputs.mjs" "$FILES/review.json"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE_BRANCH: ${{ github.base_ref }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+      # A check that did not finish saves no file. The judge then says so.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.inputs.outputs.lost-checks-run
+        continue-on-error: true
+        with:
+          name: lost-checks
+          path: ${{ github.workspace }}/../files
+          run-id: ${{ steps.inputs.outputs.lost-checks-run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.inputs.outputs.test-integrity-run
+        continue-on-error: true
+        with:
+          name: test-integrity
+          path: ${{ github.workspace }}/../files
+          run-id: ${{ steps.inputs.outputs.test-integrity-run }}
+          github-token: ${{ github.token }}
+      # With these options, neither runs code from a package or the pull request.
+      - if: steps.rules.outputs.on
+        run: |
+          pnpm --dir "$BASE" install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+          pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+      # This runs the pull request's code and the review's bugs. So it has no token, and it must stay the last step,
+      # because nothing after it could trust this machine.
+      - name: Judge the review
+        if: steps.rules.outputs.on
+        run: |
+          node "$BASE/scripts/test-review.mjs" "$FILES/review.json" \
+            --lost-checks "$FILES/lost-checks.json" --lost-checks-result "$LOST_CHECKS" \
+            --test-integrity "$FILES/test-integrity.json" --test-integrity-result "$TEST_INTEGRITY" && exit
+          if [ -n "$WAITING" ]; then
+            printf '\nWAITING FOR %s. The job starts again by itself when that is there.\n' "$WAITING"
+          fi
+          exit 1
+        env:
+          LOST_CHECKS: ${{ steps.inputs.outputs.lost-checks }}
+          TEST_INTEGRITY: ${{ steps.inputs.outputs.test-integrity }}
+          WAITING: ${{ steps.inputs.outputs.waiting }}

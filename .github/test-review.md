@@ -1,0 +1,61 @@
+---
+checks:
+  - lost-checks
+  - test-integrity
+artifacts:
+  - lost-checks
+  - test-integrity
+setup: pnpm install --frozen-lockfile
+# The script comes from the base branch, so that a pull request cannot change its own judge. That copy has no packages of its own.
+judge: ln -sfn "$PWD/node_modules" "$TEST_REVIEW_BASE/node_modules" && node "$TEST_REVIEW_BASE/scripts/test-review.mjs" "$TEST_REVIEW_RESULT" --base-branch "$TEST_REVIEW_BASE_BRANCH" --lost-checks "$TEST_REVIEW_FILES/lost-checks/lost-checks.json" --lost-checks-result "$TEST_REVIEW_CHECK_LOST_CHECKS" --test-integrity "$TEST_REVIEW_FILES/test-integrity/test-integrity.json" --test-integrity-result "$TEST_REVIEW_CHECK_TEST_INTEGRITY"
+wait_minutes: 30
+review_minutes: 30
+judge_minutes: 10
+---
+
+# Reviewing a change to the tests
+
+Find what the old tests would have noticed and the new ones would not. Nobody else reads this change to the tests, so what
+you miss is lost.
+
+"Test review" in `dev_docs/verification.md` of the old version defines the result, which is one JSON object and nothing else.
+Read that section first. The saved files are `lost-checks.json` and `test-integrity.json`.
+
+## What to hunt for
+
+`lost-checks` has already tried many small bugs in `src`. Look for what those cannot show:
+
+- An assertion that is gone, or that accepts more than it did: a value that became a type, an error whose code, `stage`,
+  `target` or `cause` is no longer checked, or a list that is checked only by its length.
+- A case that is gone from a table, or an input that became easier.
+- Shared code or data in `tests` that now hides a mistake, such as an expected answer worked out by the code under test.
+- A check on `fixtures` or on another tool or data. No mutant covers those.
+- An old test that `lost-checks` could not compare, because it no longer passes on the new `src`.
+
+## What counts as proof
+
+**A lost check blocks only with a bug that shows it:** an old test fails with the bug, and no new test does. Give each one in
+`bugs`, and run it yourself first. If the old test no longer passes on the new `src`, fit it in `fittedTests`.
+
+- Make each bug a mistake that a later change could really make. A difference that breaks nothing a document promises and
+  nothing a caller could notice is not a loss.
+- Give a bug that breaks each new test that no mutant breaks. If you find none, leave `bug` out. The author must then change
+  that test.
+- **Leave out a suspicion that you could not prove.** It does not block.
+
+## What else to account for
+
+- **Each old test that is gone or could not be compared,** by name. Name the test that replaces it only if that test checks as
+  much. Say `not needed` only if the new `src` no longer does this and no document promises it.
+- **Each new or changed expected answer.** Compare it with the README and the documents in `dev_docs` of the old version, and
+  quote their exact words. If they say something else, that is `contradict`, even if the code agrees with the test. If no
+  document settles it, that is `do not say`. It is noted, and does not block.
+- **Each promise that the change drops,** even when no test changes. Compare the README and the other documents too. Write its
+  `question` so that the owner can answer yes or no without reading any code. Look for the owner's agreement in
+  `dev_docs/designs` of the old version, because a design on `main` is agreed. If one says so, give `agreement` with the link
+  `https://github.com/bestdan/cladogen/blob/main/<path>` and its exact words. Otherwise leave `agreement` out.
+
+## Before you finish
+
+Try a draft early. One that is not JSON makes the command list the tests that need an entry. Correct everything that it lists
+for the reviewing agent. What it lists for the author or the owner is for them, so leave it.

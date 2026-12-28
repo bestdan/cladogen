@@ -2,10 +2,10 @@
 // says who can clear what is left. dev_docs/verification.md describes the review and the conditions.
 //
 //   node scripts/test-review.mjs <review> [--base-branch <name>] [--lost-checks <file>] [--test-integrity <file>]
-//                                [--lost-checks-result <success or failure>]
+//                                [--lost-checks-result <result>] [--test-integrity-result <result>]
 //
 // Run from the repository root, with the pull request checked out and the base branch and main fetched from origin.
-// The two files are what those checks saved. It ends with 2 if the review must be corrected, and with 1 if the
+// The two files are what those checks saved, and the two results are how they ended, or `pending`. It ends with 2 if the review must be corrected, and with 1 if the
 // review is sound and the pull request still does not pass. It asks GitHub only who wrote a comment or an issue that
 // the review links to.
 //
@@ -27,6 +27,7 @@ const { values: options, positionals: [reviewFile] } = parseArgs({
     'test-integrity': { type: 'string', default: 'test-integrity.json' },
     // A red check that saved no lost check did not finish, and its file cannot say so.
     'lost-checks-result': { type: 'string' },
+    'test-integrity-result': { type: 'string' },
     // As for lost-checks.mjs: how long one test may take, in ms, and the same for one that has run out of time once.
     patience: { type: 'string', default: '10000,30000' },
   },
@@ -167,6 +168,7 @@ function notCovered(tests, entries, list) {
 }
 
 function unfinished(check, { value, error }, commit) {
+  if (options[`${check}-result`] === 'pending') return ['it has not finished yet'];
   if (error) return [`${check} saved no result that this can read: ${error}`];
   if (value.commit !== commit) return [`its result is for commit ${value.commit}`];
   if (value.baseBranch !== baseBranch) {

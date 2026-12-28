@@ -160,7 +160,7 @@ edits that weakened a test on purpose in December 2026, it [missed 14](decisions
 Run it locally with `just test-integrity`. It takes about four minutes on 12 cores and in CI, which stops the job at the
 `timeout-minutes` in [`check.yml`](../.github/workflows/check.yml).
 
-In CI, a pull request into `main` passes within a minute if it changes only files that the tests never read, such as this
+In CI, a pull request passes within a minute if it changes only files that the tests never read, such as this
 page. `unread` in [`scripts/test-integrity.mjs`](../scripts/test-integrity.mjs) says which files those are. Any other
 change gets the full check, including any in `dev_docs/research/experiments`. The log says which happened and why.
 
@@ -275,11 +275,26 @@ has `compared` false too when there was nothing to compare.
 
 ### Test review
 
-**No workflow runs this yet.** [`test-review-again.yml`](../.github/workflows/test-review-again.yml) will start the `test-review` job again
-when a review is posted, or when the `Check` or `Lost checks` workflow finishes. Until that job exists, it does nothing.
+An agent that did not write a change to the tests reviews it, so that the owner need not read it. It proves each lost check
+with a bug. Co-review runs that agent, by the rules in [`.github/test-review.md`](../.github/test-review.md), and posts its
+review as a comment. The `test-review` job in CI then judges the review.
 
-An agent that did not write a change to the tests will review it, and `just test-review <file>` judges
-what the agent says. It prints each condition with its own result, and then who can clear what is left.
+**The job is optional for now.** A red one does not stop a merge, and the owner still reads every test change.
+
+It passes if the change needs no review, or if the review for this commit and base branch holds up. It reads only the newest
+such review from an account that can push here. It is red while a check or the review is missing. The log then says "WAITING FOR",
+and [`test-review-again.yml`](../.github/workflows/test-review-again.yml) starts the job again when that arrives.
+
+**To turn the review off, delete `.github/test-review.md` from the base branch.** That turns off both halves: co-review asks for no
+review, and the job passes and says that the review is off. A pull request cannot do this for itself, because both read
+the file from the base branch. A job that is already red turns green when it next starts, such as after a push.
+
+The job takes its scripts and rules from the base branch too. The workflow file itself comes from the pull request, as for
+every check here. So the owner must read a change to `.github`, which the [merge policy](../.github/merge-policy.yml) always holds.
+
+#### Judge a review yourself
+
+`just test-review <file>` judges what the agent says. It prints each condition with its own result, and then who can clear what is left.
 
 It needs the pull request checked out, with `origin/main` and the base branch fetched. It also needs `lost-checks.json` and
 `test-integrity.json` from the artifacts of the same commit, in the root of the repository. The top of
@@ -292,6 +307,8 @@ A pull request that changes neither the README nor anything that a test reads, a
 **It runs the bugs that the review gives, and those come from a comment on a public repository.** It checks each patch and applies it
 only to temporary copies, but it cannot make the code safe to run. So run it only where there are no secrets and only read access. It
 refuses to run a bug or a fitted test if `GITHUB_TOKEN` or `GH_TOKEN` is set. Running one needs no network.
+
+In CI, the step that runs them has no token, and it is the last one, because nothing after it could trust that machine.
 
 #### The review
 
@@ -380,6 +397,15 @@ An agreement links to a design on `main`, or to a comment or an issue in this re
 does not count, and neither does a part that the owner only quoted.
 
 #### When a test review fails
+
+| The log says, or the job shows                | What to do                                                                           |
+| --------------------------------------------- | ------------------------------------------------------------------------------------ |
+| WAITING FOR a review                          | Run co-review on this commit. If its review of the tests was `not done`, it says why |
+| WAITING FOR `lost-checks` or `test-integrity` | Nothing. The job starts again when that check ends                                   |
+| The job reached its limit of 30 minutes       | A bug probably hangs, and that proves nothing. Run co-review again for a new review  |
+| `test-review could not finish`                | Run the job again. If it fails the same way, the log says what broke                 |
+
+Otherwise the log lists the conditions, and each failure says who clears it.
 
 **The owner is asked only about a dropped promise, and only when nothing else is left.** The log then says "FOR THE OWNER", with the
 question and the words of the promise.
