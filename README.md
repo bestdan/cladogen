@@ -348,3 +348,5 @@ Choose in advance for every output you ask for:
 
 Do not tell people to update the app. An update may not exist, and may not be needed. To test your choices, add a notice for each
 output in turn to a copy of the contract, and check that the app still works.
+
+A throwaway line.
