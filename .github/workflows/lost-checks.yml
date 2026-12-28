@@ -1,21 +1,19 @@
 name: Lost checks
 on:
   pull_request:
-    # GitHub reports a move to another base branch as `edited`, and also a new title or text.
+    # GitHub reports a move to another base branch as `edited`, and also a new title or text. A required check
+    # counts only in the newest run of its workflow. So a new title or text needs the whole check again, or
+    # `lost-checks` would be missing and the pull request could not merge.
     types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
 concurrency:
-  # A new push or base makes the older run useless. A new title or text gets a group of its own, so that it
-  # stops nothing.
-  group: >-
-    lost-checks-${{ github.event.pull_request.number }}-${{
-    github.event.action == 'edited' && !github.event.changes.base && github.run_id || 'compare' }}
+  # A newer run makes the older one useless.
+  group: lost-checks-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
   plan:
     name: What to compare
-    if: github.event.action != 'edited' || github.event.changes.base
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -87,18 +85,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: just test-lost-checks
   finish:
-    # GitHub counts a skipped check as passed, so this always runs. A run for a new title or text compares
-    # nothing, so it gets another name and cannot stand in for the full check.
-    name: >-
-      ${{ github.event.action == 'edited' && !github.event.changes.base
-      && 'nothing new to compare' || 'lost-checks' }}
+    # GitHub counts a skipped check as passed, so this always runs.
+    name: lost-checks
     needs: [plan, compare, itself]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Did every part finish?
-        if: github.event.action != 'edited' || github.event.changes.base
         run: |
           echo "plan: $PLAN, compare ($WANTED): $COMPARE, tests of this check ($CHANGED): $ITSELF"
           [ "$PLAN" = success ] || unfinished=1
