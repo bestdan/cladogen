@@ -567,8 +567,8 @@ export const plantedBugs = [
         'units: unitsOf(schemas) };',
         'units: units.size < 2 ? units : new Set() };',
       ]],
-      ['a type hides the anyOf beside it', 'document.ts', [
-        '(optional !== undefined || last.anyOf === undefined)',
+      ['a type hides the schemas combined with it', 'document.ts', [
+        '!conflictsWithNumber(chain, number, units, follow)',
         'true',
       ]],
       ['a type beside an anyOf is dropped from a tie', 'document.ts', [
@@ -583,9 +583,9 @@ export const plantedBugs = [
         "other.parts.flatMap(Object.keys).some(key => key !== 'type' && key !== '$ref')",
         'false',
       ]],
-      ['an anyOf inside an anyOf is ignored', 'document.ts', [
-        'number.last.anyOf !== undefined',
-        'false',
+      ['a combination inside a combination is ignored', 'document.ts', [
+        'pending.push(nested);',
+        'continue;',
       ]],
       ['a label, scope or ID inside an anyOf is ignored', 'document.ts', [
         'named || number.limited',

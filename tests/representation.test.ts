@@ -46,6 +46,15 @@ const forms: [string, Loose, unknown[]][] = [
     'x-unit': 'mm',
     anyOf: [{ ...number, description: 'Unit: mm' }, none],
   }, [13.5, null]],
+  ['a nullable type with matching anyOf branches', {
+    type: ['number', 'null'],
+    'x-unit': 'mm',
+    anyOf: [number, none],
+  }, [13.5, null]],
+  ['a nullable anyOf whose number repeats its type in another anyOf', {
+    'x-unit': 'mm',
+    anyOf: [{ ...number, anyOf: [number] }, none],
+  }, [13.5, null]],
 ];
 it.each(forms)('reads %s, and only the values it declares', (_, form, admitted) => {
   const { read } = fixture({ ...facts, ...form });
@@ -68,8 +77,11 @@ const unreadable: [string, Loose][] = [
     'x-unit': 'mm',
     anyOf: [{ ...number, 'x-unit': 'cm' }, none],
   }],
-  // A type beside an anyOf could hide what the anyOf says, so even a pair that agrees is not read.
-  ['a type beside an anyOf that agrees', { ...number, 'x-unit': 'mm', anyOf: [number, none] }],
+  ['a non-nullable type beside an anyOf with null', {
+    ...number,
+    'x-unit': 'mm',
+    anyOf: [number, none],
+  }],
   ['a type beside an anyOf of text or null', {
     ...number,
     'x-unit': 'mm',
@@ -115,6 +127,64 @@ const unreadable: [string, Loose][] = [
 ];
 it.each(unreadable)('refuses %s without dispatching', (_, form) => {
   const { read, execute } = fixture({ ...facts, ...form });
+  expect(read).toThrow(refusal('incompatible_definition', 'incompatible representation'));
+  expect(execute).not.toHaveBeenCalled();
+});
+
+const combiners = ['allOf', 'anyOf', 'oneOf'];
+
+it.each(combiners)('refuses a different unit in %s without dispatching', keyword => {
+  const { read, execute } = fixture({
+    ...facts,
+    ...number,
+    description: 'Unit: mm',
+    [keyword]: [{ ...number, description: 'Unit: inches' }],
+  });
+  expect(read).toThrow(refusal('incompatible_definition', 'incompatible representation'));
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it.each(combiners)('refuses a different type in %s without dispatching', keyword => {
+  const { read, execute } = fixture({
+    ...facts,
+    ...number,
+    description: 'Unit: mm',
+    [keyword]: [{ type: 'integer', 'x-unit': 'mm' }],
+  });
+  expect(read).toThrow(refusal('incompatible_definition', 'incompatible representation'));
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it.each(combiners)('reads a field when %s repeats its type and unit', keyword => {
+  const { read } = fixture({
+    ...facts,
+    ...number,
+    description: 'Unit: mm',
+    [keyword]: [{ ...number, 'x-unit': 'mm' }],
+  });
+  expect(read(13.5)).toEqual({ amount: 13.5 });
+});
+
+it.each(combiners)('reads a field when %s only adds a minimum', keyword => {
+  const { read } = fixture({
+    ...facts,
+    ...number,
+    description: 'Unit: mm',
+    [keyword]: [{ minimum: 0 }],
+  });
+  expect(read()).toEqual({ amount: 13 });
+});
+
+it('refuses a different unit reached through a reference inside two combinations', () => {
+  const ref =
+    '#/paths/~1stations~1{code}~1rain/get/responses/200/content/application~1json/schema/$defs/Inches';
+  const { schema, read, execute } = fixture({
+    ...facts,
+    ...number,
+    'x-unit': 'mm',
+    allOf: [{ anyOf: [{ $ref: ref }] }],
+  });
+  schema.$defs = { Inches: { ...number, 'x-unit': 'in' } };
   expect(read).toThrow(refusal('incompatible_definition', 'incompatible representation'));
   expect(execute).not.toHaveBeenCalled();
 });

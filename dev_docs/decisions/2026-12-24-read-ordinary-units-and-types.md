@@ -6,6 +6,9 @@ convention: ../publisher-contract.md
 
 # Read units, integers and nulls the way publishers already write them
 
+The rule below about a `type` beside an `anyOf` describes the original decision. See
+the [publisher contract](../publisher-contract.md#always-required) for the current rule on combined schemas.
+
 ## Context
 
 An output could be read only if its type was `number` and its whole description was `Unit: <unit>`. That took the

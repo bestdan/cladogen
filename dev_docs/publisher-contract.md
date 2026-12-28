@@ -44,6 +44,9 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 - **A number with no unit:** state a word, such as `"x-unit": "count"`, and the caller asks for that word. Use `fraction` or
   `percent` to tell 0.35 from 35. `"x-unit": null` [matches nothing](decisions/2026-12-25-keep-a-unit-on-every-number.md).
 - **Type:** a caller asks for a `number`, and an `integer` output satisfies it. The reply must then hold an integer.
+- **Combined number schemas:** A number may have `allOf`, `anyOf` or `oneOf` beside its type. If any of those
+  schemas states a different unit or type for the value, the number cannot be read. A null branch can repeat
+  nullability already declared on the number.
 - **Text:** a caller asks for a `string` and lists the values it can handle. [Text needs a list too](#text-that-lists-its-values).
 - **Null:** if a reply sends null for a numeric field, the field must declare it or the read fails with `invalid_reply`.
   Declare it as `["number", "null"]` or `["integer", "null"]`, or as an `anyOf` of one `number` or
@@ -51,7 +54,7 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   OpenAPI 3.0, declares nothing. If [an object is null](#an-object-that-can-be-null), its declaration covers
   the numbers inside it.
 - **Unit in an `anyOf`:** beside the `anyOf`, inside its number, or both if they agree. The label, scope and ID go beside
-  it. A number that has its own, or its own `anyOf`, is not read.
+  it. A number that has its own label, scope or ID is not read.
 - **What can be read:** a `get` operation whose inputs are string parameters in the path or query, listed
   on the operation itself. Its `200` response is JSON, and the output is reached through objects that list it under
   `properties`. Each says `type: object`, with [one exception for numbers](#an-object-that-can-be-null). Parameters listed on the
@@ -120,7 +123,7 @@ operation's own parameters and the schema of its JSON reply.
 | An operation on a path that lists parameters, or under another method, including `query` and `additionalOperations` from OpenAPI 3.2     | Never selects it. Refuses the read if it shares the wanted label, ID or `operationId`                                                                                                 |
 | A list, and anything in one                                                                                                              | Never selects it for a single value. Refuses the read if it shares the ID in the same scope, but not if it shares the label. [Rows](#a-list-that-can-be-read) can be read as a series |
 | A map, any other `anyOf`, any other field that is not a plain value, or a schema nested inside a plain value                             | Never selects it. Refuses the read if it, or a schema inside it, shares the label or ID in the same scope                                                                             |
-| A number whose units disagree, or that has both a `type` and an `anyOf`                                                                  | Never selects it. Refuses the read if it shares the label or ID in the same scope, whatever the units                                                                                 |
+| A number whose units disagree, or whose combined schema states a different type                                                          | Never selects it. Refuses the read if it shares the label or ID in the same scope, whatever the units                                                                                 |
 | Text with no usable list                                                                                                                 | Never selects it. Refuses a read of text if it shares the label or ID in the same scope                                                                                               |
 | An object that lists its fields                                                                                                          | Never selects it. Refuses the read if it shares the ID in the same scope. Its own `title` labels no value                                                                             |
 | An operation, input or field with no label                                                                                               | Matches it to no wording. A known ID still finds it                                                                                                                                   |
