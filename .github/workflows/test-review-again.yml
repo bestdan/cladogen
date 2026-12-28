@@ -1,0 +1,87 @@
+name: Test review again
+# Starts the `test-review` job of a pull request again when something that it waits for is there. It runs again as that
+# pull request's own check, so its result counts there.
+#
+# This can write to Actions. So it must never check out or run code from a pull request, and what a pull request or a
+# comment says reaches the script only as a variable, never as part of its text.
+on:
+  issue_comment:
+    types: [created]
+  workflow_run:
+    # Never "Test review" itself, which would start itself without end.
+    workflows: [Check, Lost checks]
+    types: [completed]
+permissions: {}
+jobs:
+  again:
+    if: >-
+      github.event.workflow_run.event == 'pull_request'
+      || (github.event.issue.pull_request && startsWith(github.event.comment.body, '<!-- co-review:test-review v1 '))
+    runs-on: ubuntu-latest
+    # Longer than `test-review` can take, because this waits for one that is still going.
+    timeout-minutes: 45
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - run: |
+          api() { gh api -X GET "repos/$GITHUB_REPOSITORY/$1" "${@:2}"; }
+          # Gives nothing if there is no such thing. Any other error stops this.
+          maybe() {
+            local found
+            if found="$(api "$@" 2> "$RUNNER_TEMP/error")"; then echo "$found"; return; fi
+            grep -q 'HTTP 404' "$RUNNER_TEMP/error" || { cat "$RUNNER_TEMP/error" >&2; return 1; }
+          }
+          if [ -n "$AUTHOR" ]; then
+            can="$(api "collaborators/$AUTHOR/permission" --jq .permission)"
+            case "$can" in
+              admin | write) ;;
+              *) echo "Nothing to do. $AUTHOR cannot push here, so that comment does not count."; exit ;;
+            esac
+            COMMIT="$(api "pulls/$NUMBER" --jq .head.sha)"
+          fi
+          echo "Commit $COMMIT, for something that happened at $SINCE"
+
+          failed=0
+          while true; do
+            # The newest one. GitHub counts a check only there.
+            maybe "actions/workflows/$TARGET/runs" -f event=pull_request -f "head_sha=$COMMIT" -F per_page=1 \
+              --jq '.workflow_runs[]' > "$RUNNER_TEMP/run.json"
+            if ! grep -q . "$RUNNER_TEMP/run.json"; then echo "Nothing to do. $TARGET has not run for this commit."; exit; fi
+            run() { jq -r "$1" "$RUNNER_TEMP/run.json"; }
+            # A pull request from a fork gives no base here. Its job then finds out by itself whether the review is off.
+            base="$(run '.pull_requests[0].base.ref // ""')"
+            rules=unknown
+            if [ -n "$base" ]; then rules="$(maybe contents/.github/test-review.md -f "ref=$base" --jq .sha)"; fi
+            if [ -z "$rules" ]; then
+              echo 'Nothing to do. The review is off, because its base branch has no .github/test-review.md.'
+              exit
+            fi
+            started="$(run .run_started_at)"
+            echo "$(run .html_url), attempt $(run .run_attempt), started $started: $(run '.conclusion // .status')"
+            if [[ "$started" > "$SINCE" ]]; then echo 'Nothing to do. It started after that.'; exit; fi
+            if [ "$(run .status)" = completed ]; then
+              # A check that finishes cannot undo a pass. A newer review can.
+              if [ -z "$AUTHOR" ] && [ "$(run .conclusion)" = success ]; then
+                echo 'Nothing to do. It has passed.'
+                exit
+              fi
+              if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$(run .id)/rerun" --silent; then
+                echo 'Started it again.'
+                exit
+              fi
+              # Something else can start it first. Then the next turn sees that.
+              failed=$((failed + 1))
+              if [ "$failed" = 3 ]; then echo '::error::GitHub does not let this start it again.'; exit 1; fi
+            fi
+            sleep 10
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: test-review.yml
+          # The first two are empty after a check.
+          AUTHOR: ${{ github.event.comment.user.login }}
+          NUMBER: ${{ github.event.issue.number }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          SINCE: ${{ github.event.comment.created_at || github.event.workflow_run.updated_at }}
