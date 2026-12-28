@@ -41,19 +41,20 @@ function giveUp({ mutant }, first, second) {
 }
 
 // `patience` holds how long one test may take, in ms, beyond ten times the `longest` that its job gives: first for
-// any run, and then for one that has already stopped early once.
-export function startRunner({ temp, patience, log }) {
+// any run, and then for one that has already stopped early once. `env` is what the tests see of the environment.
+export function startRunner({ temp, patience, log, env: given = process.env }) {
   const children = new Set(); // Every process that runs tests, to stop them if the check ends early.
+  let started = 0; // Two runs can go on at once, so each process gets a progress file of its own.
 
   // Runs each job in a process that is used again, and returns what it reported or where it stopped.
   async function runOnce(jobs, attempt, processes) {
     const outcomes = [];
     let next = 0;
     const env = Object.fromEntries(
-      Object.entries(process.env).filter(([name]) => !name.startsWith('PROPERTY_')),
+      Object.entries(given).filter(([name]) => !name.startsWith('PROPERTY_')),
     );
-    await Promise.all(Array.from({ length: Math.min(processes, jobs.length) }, async (_, n) => {
-      const progress = join(temp, `progress-${attempt}-${n}`);
+    await Promise.all(Array.from({ length: Math.min(processes, jobs.length) }, async () => {
+      const progress = join(temp, `progress-${++started}`);
       let child;
       while (next < jobs.length) {
         const i = next++;

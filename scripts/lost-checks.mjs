@@ -27,11 +27,9 @@ import {
   isSource,
   isTypeScript,
   readVersions,
+  slowFile,
 } from './lost-checks-versions.mjs';
 
-// The owner reads every change to this file, and it takes longer than all the others together. So its old version
-// is never compared, and its new version is asked last.
-const slowFile = 'tests/reuse.test.ts';
 // What this check is made of. A change to one of these runs the check's own tests.
 const ownFiles =
   /^(scripts\/lost-checks.*|\.github\/workflows\/lost-checks\.yml|package\.json|pnpm-lock\.yaml|mise\.toml)$/;

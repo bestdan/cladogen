@@ -103,8 +103,9 @@ function sound() {
           quotes: [readme('halves a price')],
         },
         { file: 'tests/pay.test.ts', name: 'pays %s', documents: 'do not say', quotes: [] },
-        { file: 'tests/pay.test.ts', name: 'pays three', documents: 'do not say', quotes: [] },
       ],
+      bugs: [],
+      fittedTests: [],
       oldTests: [{ ...refuses, now: 'promise dropped', promise: 'share' }],
       droppedPromises: [{
         id: 'share',
@@ -118,7 +119,7 @@ function sound() {
       ...forCommit,
       compared: true,
       lost: [{ ...mutant, caughtBefore: refuses }],
-      newTestsNoMutantBreaks: [{ file: 'tests/pay.test.ts', name: 'pays three' }],
+      newTestsNoMutantBreaks: [],
       oldTestsNotCompared: [],
     },
     integrity: { ...forCommit, finished: true, missing: [refuses], failures: [] },
@@ -126,7 +127,7 @@ function sound() {
 }
 
 // Judges a sound review after `change` has edited it, in `at` or in the shared repository.
-async function judge(change = () => {}, { at = dir, args = [], api } = {}) {
+async function judge(change = () => {}, { at = dir, args = [], api, token } = {}) {
   const given = sound();
   change(given);
   const files = join(temp, String(count++));
@@ -145,7 +146,10 @@ async function judge(change = () => {}, { at = dir, args = [], api } = {}) {
   mkdirSync(files, { recursive: true });
   const { port } = server.address();
   const env = { ...process.env, GITHUB_API_URL: api ?? `http://127.0.0.1:${port}` };
-  for (const name of ['PR_HEAD_SHA', 'GITHUB_BASE_REF', 'GITHUB_TOKEN']) delete env[name];
+  for (const name of ['PR_HEAD_SHA', 'GITHUB_BASE_REF', 'GITHUB_TOKEN', 'GH_TOKEN']) {
+    delete env[name];
+  }
+  if (token) env.GITHUB_TOKEN = token;
   return new Promise(done => {
     const paths = [
       join(files, 'review.json'),
@@ -175,6 +179,11 @@ const covers = 'The review covers every test that it must';
 const quotes = 'Every quotation is in its document on the base branch';
 const contradicts = 'No document contradicts an expected answer';
 const mutants = 'Every lost mutant belongs to a dropped promise';
+const applies = 'Every bug and fitted test applies, and every bug gives a result';
+const fits = 'Every fitted old test passes with no bug';
+const breaks = 'Every bug given for a new test breaks it';
+const hasBug = 'Every new test that no mutant breaks has a bug that does';
+const noLoss = 'No bug shows a lost check';
 const changes = 'The pull request changes the document of every promise that it drops';
 const agreed = 'The owner has agreed to every dropped promise';
 
@@ -182,7 +191,7 @@ describe('test-review', { concurrency: 8 }, () => {
   it('passes a sound review, and says why lost-checks is still red', async () => {
     const { status, log, passed, failed } = await judge();
     assert.equal(status, 0, log);
-    assert.deepEqual([passed, failed], [11, []], log);
+    assert.deepEqual([passed, failed], [16, []], log);
     assert.match(log, /lost-checks is red only for what the owner agreed to drop/);
     assert.match(log, /settles the expected answers of these tests.*\n.*: pays %s/);
     assert.doesNotMatch(log, /FOR THE OWNER/);
@@ -231,7 +240,7 @@ describe('test-review', { concurrency: 8 }, () => {
       'a test left out that no mutant breaks',
       covers,
       2,
-      g => g.review.newTests.pop(),
+      g => g.lostChecks.newTestsNoMutantBreaks.push({ ...refuses, name: 'pays three' }),
       /newTests leaves out tests\/pay\.test\.ts: pays three/,
     ],
     [
@@ -289,6 +298,20 @@ describe('test-review', { concurrency: 8 }, () => {
       /src\/index\.ts:1 with 1 changed to 2/,
     ],
     [
+      'a new test that nothing breaks',
+      hasBug,
+      1,
+      g => g.lostChecks.newTestsNoMutantBreaks.push({ ...refuses, name: 'halves' }),
+      /change tests\/pay\.test\.ts: halves, or take it out/,
+    ],
+    [
+      'a bug that does not apply',
+      applies,
+      2,
+      g => g.review.bugs.push({ id: 'one', patch: 'none', reason: 'It shows a loss.' }),
+      /the bug one does not apply/,
+    ],
+    [
       'a dropped promise that the document still makes',
       changes,
       1,
@@ -299,7 +322,12 @@ describe('test-review', { concurrency: 8 }, () => {
   for (const [what, condition, code, change, reason] of alone) {
     it(`fails only "${condition}" for ${what}`, async () => {
       const { status, log, passed, failed } = await judge(change);
-      assert.deepEqual([failed, passed, status], [[condition], 10, code], log);
+      // No bug runs for a review of something else.
+      assert.deepEqual(
+        [failed, passed, status],
+        [[condition], condition === about ? 11 : 15, code],
+        log,
+      );
       assert.match(log, reason);
       assert.doesNotMatch(log, /FOR THE OWNER/);
     });
@@ -340,7 +368,7 @@ describe('test-review', { concurrency: 8 }, () => {
       const { status, log, passed, failed } = await judge(g =>
         g.review.droppedPromises[0].agreement = agreement
       );
-      assert.deepEqual([failed, passed, status], [[agreed], 10, 1], log);
+      assert.deepEqual([failed, passed, status], [[agreed], 15, 1], log);
       assert.match(log, reason);
       assert.match(
         log,
@@ -403,7 +431,11 @@ describe('test-review', { concurrency: 8 }, () => {
 
   it('does not judge what a crashed lost-checks leaves unknown', async () => {
     const { status, log, failed, unchecked } = await judge(g => delete g.lostChecks);
-    assert.deepEqual([failed, unchecked, status], [[lostChecks], [covers, mutants], 1], log);
+    assert.deepEqual(
+      [failed, unchecked, status],
+      [[lostChecks], [covers, mutants, hasBug], 1],
+      log,
+    );
     assert.match(log, /saved no result that this can read: there is no file/);
   });
 
@@ -426,6 +458,9 @@ describe('test-review', { concurrency: 8 }, () => {
       g.review.oldTests[0].promise = 'other';
       g.review.droppedPromises[0].question = ' ';
       g.review.droppedPromises[0].lostMutants = [{ ...mutant, line: '1' }];
+      g.review.newTests[0].bug = 'other';
+      g.review.fittedTests = [{ file: refuses.file, names: [], patch: 'x' }];
+      g.review.bugs = [{ id: 'one', patch: 'x', reason: '' }];
     });
     assert.deepEqual([wrong.failed, wrong.status], [[form, covers], 2], wrong.log);
     assert.match(wrong.log, /newTests\[0\]: quote the words that agree/);
@@ -433,6 +468,66 @@ describe('test-review', { concurrency: 8 }, () => {
     assert.match(wrong.log, /oldTests\[0\]: `promise` must be the `id`/);
     assert.match(wrong.log, /droppedPromises\[0\]: `question` must be text/);
     assert.match(wrong.log, /lostMutants\[0\]: copy `line`, `from` and `to`/);
+    assert.match(wrong.log, /newTests\[0\]: `bug` must be the `id` of one of bugs/);
+    assert.match(wrong.log, /fittedTests\[0\]: `names` must be a list/);
+    assert.match(wrong.log, /bugs\[0\]: `reason` must be text/);
+  });
+
+  // test-review-bugs.test.mjs covers what a bug and a fitted test can do.
+  it('reports what each bug and fitted test did, and runs none beside a token', async () => {
+    const imports = "import { expect, it } from '@jest/globals';\nimport { pay } from '../src';\n";
+    const pays = to => `${imports}${test('pays', `expect(pay).${to};`)}`;
+    const file = 'tests/pay.test.ts';
+    const { dir: at, head: commitHash } = repository(
+      {
+        'src/index.ts': 'export const pay = 1;\n',
+        [file]: pays('toBe(1)'),
+        'README.md': 'It pays.\n',
+      },
+      { [file]: pays('toBeDefined()') },
+    );
+    const patch = (path, line, to) =>
+      `--- a/${path}\n+++ b/${path}\n@@ -${line} +${line} @@\n-${to[0]}\n+${to[1]}\n`;
+    const change = g => {
+      Object.assign(g.review, {
+        commit: commitHash,
+        oldTests: [],
+        droppedPromises: [],
+        newTests: [{ file, name: 'pays', documents: 'do not say', quotes: [], bug: 'two' }],
+        bugs: [{
+          id: 'two',
+          patch: patch('src/index.ts', 1, ['export const pay = 1;', 'export const pay = 2;']),
+          reason: 'The price can double.',
+        }],
+        fittedTests: [{
+          file,
+          names: ['pays'],
+          patch: patch(file, 3, [1, 3].map(n => test('pays', `expect(pay).toBe(${n});`).trim())),
+        }],
+      });
+      Object.assign(g.lostChecks, { commit: commitHash, lost: [] });
+      Object.assign(g.integrity, { commit: commitHash, missing: [] });
+    };
+    const { status, log, failed } = await judge(change, { at });
+    assert.deepEqual([failed, status], [[fits, breaks, noLoss], 2], log);
+    assert.match(
+      log,
+      /put back the check that .*: pays made\. .* bug two, .* The price can double\./,
+    );
+    // A bug can write to the files beside it. That must not make a false quotation pass.
+    const forged = await judge(g => {
+      change(g);
+      g.review.newTests[0].quotes = [{ document: 'README.md', text: 'It is free.' }];
+      const forges = "require('node:fs').writeFileSync('../old/README.md', 'It is free.');";
+      g.review.bugs[0].patch = patch('src/index.ts', 1, [
+        'export const pay = 1;',
+        `${forges} export const pay = 2;`,
+      ]);
+    }, { at });
+    assert.deepEqual(forged.failed, [quotes, fits, breaks, noLoss], forged.log);
+    const beside = await judge(change, { at, token: 'secret' });
+    assert.equal(beside.status, 1);
+    assert.match(beside.log, /could not finish[^]*Run this without GITHUB_TOKEN/);
   });
 
   it('keeps what a review says on one line, because GitHub obeys some lines of a log', async () => {
