@@ -29,7 +29,8 @@ jobs:
           persist-credentials: false
       # The rules, the scripts and the versions of the tools come from the base branch as it is now, so a pull request
       # cannot change how it is judged.
-      - id: rules
+      - name: Is the review on?
+        id: rules
         run: |
           mkdir "$FILES"
           git worktree add --quiet --detach "$BASE" "origin/$GITHUB_BASE_REF"
@@ -45,11 +46,13 @@ jobs:
           # It would give the token to every later step.
           github_token: ''
       # Without this, the pull request's own mise.toml would choose the tools for a command that runs in its folder.
-      - if: steps.rules.outputs.on
+      - name: Use the base branch's tools
+        if: steps.rules.outputs.on
         run: |
           cd "$BASE"
           for tool in node pnpm; do dirname "$(mise which "$tool")" >> "$GITHUB_PATH"; done
-      - id: inputs
+      - name: Find the review and the two checks
+        id: inputs
         if: steps.rules.outputs.on
         run: node "$BASE/scripts/test-review-inputs.mjs" "$FILES/review.json"
         env:
@@ -75,7 +78,8 @@ jobs:
           run-id: ${{ steps.inputs.outputs.test-integrity-run }}
           github-token: ${{ github.token }}
       # With these options, neither runs code from a package or the pull request.
-      - if: steps.rules.outputs.on
+      - name: Install the packages of both versions
+        if: steps.rules.outputs.on
         run: |
           pnpm --dir "$BASE" install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
           pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile

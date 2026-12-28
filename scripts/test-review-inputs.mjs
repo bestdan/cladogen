@@ -17,7 +17,10 @@ async function get(path) {
     headers: { authorization: `Bearer ${env.GITHUB_TOKEN}` },
     signal: AbortSignal.timeout(30_000),
   });
-  if (!response.ok) throw Error(`GitHub answered ${response.status} for ${path}`);
+  if (!response.ok) {
+    const error = Error(`GitHub answered ${response.status} for ${path}`);
+    throw Object.assign(error, { status: response.status });
+  }
   return response.json();
 }
 async function getAll(path) {
@@ -48,8 +51,14 @@ function readComment({ body, user, html_url: link }) {
 async function canPush(author) {
   // A deleted account has no name.
   if (!author) return false;
-  const { permission } = await get(`collaborators/${encodeURIComponent(author)}/permission`);
-  return ['admin', 'write'].includes(permission);
+  try {
+    const { permission } = await get(`collaborators/${encodeURIComponent(author)}/permission`);
+    return ['admin', 'write'].includes(permission);
+  } catch (error) {
+    // GitHub does not know some accounts that can comment, such as Copilot.
+    if (error.status === 404) return false;
+    throw error;
+  }
 }
 
 async function findReview() {

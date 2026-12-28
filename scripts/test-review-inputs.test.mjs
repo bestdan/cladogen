@@ -36,7 +36,7 @@ async function find({ comments = [], checks = {}, broken } = {}) {
     const [, login] = path.match(/^collaborators\/(.+)\/permission$/) ?? [];
     const page = Number(searchParams.get('page'));
     const answer = login
-      ? { permission: permissions[login] }
+      ? permissions[login] && { permission: permissions[login] }
       : path === 'issues/7/comments'
       ? comments.slice(page * 100 - 100, page * 100)
       : path === `commits/${commit}/check-runs`
@@ -82,6 +82,8 @@ describe('test-review-inputs', { concurrency: 8 }, () => {
         comment('reader', 'reader'),
         comment('app[bot]', 'app'),
         comment(null, 'deleted'),
+        // GitHub answers 404 for some accounts, such as Copilot.
+        comment('Copilot', 'unknown'),
         comment('owner', 'another commit', { at: 'b'.repeat(40) }),
         comment('owner', 'another base', { base: 'main' }),
         comment('owner', 'quoted', { start: '> ' }),
@@ -89,7 +91,7 @@ describe('test-review-inputs', { concurrency: 8 }, () => {
       ],
     });
     assert.equal(review, '{\n"a": "```"\n}', log);
-    assert.equal(log.match(/from an account that cannot push here/g).length, 3);
+    assert.equal(log.match(/from an account that cannot push here/g).length, 4);
     assert.match(log, /another commit, for another commit/);
     assert.match(log, /another base, for another base branch/);
   });
