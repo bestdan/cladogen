@@ -12,7 +12,11 @@ test-integrity base="origin/main":
 lost-checks base="origin/main":
     base="$(git merge-base HEAD {{base}})" && node scripts/lost-checks.mjs all --base "$base"
 
-# The tests of the check above. CI runs them when it changes.
+# Does a review of a change to the tests hold up? See dev_docs/verification.md.
+test-review review *args:
+    node scripts/test-review.mjs {{review}} {{args}}
+
+# The tests of `lost-checks`. CI runs them when it changes.
 test-lost-checks:
     node --test scripts/lost-checks.test.mjs
 

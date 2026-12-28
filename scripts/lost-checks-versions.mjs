@@ -38,26 +38,32 @@ export function readVersions(revision, temp) {
 // everything whose path starts that way, so this finds imports and data alike, and errs towards too much.
 function readVersion(dir, paths) {
   const text = path => readFileSync(join(dir, path), 'latin1');
+  const readIn = (path, code) => {
+    const starts = Array.from(code.matchAll(/['"`}]([\w.@-]*\/[\w.@/-]*)/g), ([, start]) => start)
+      .filter(start => /\w/.test(start))
+      .flatMap(start => [posix.join(dirname(path), start), posix.normalize(start)]);
+    return paths.filter(p => !isSource(p) && starts.some(start => p.startsWith(start)));
+  };
   const reads = new Map();
   const readBy = path => {
     if (!reads.has(path)) {
-      const strings = /\.[cm]?[jt]sx?$/.test(path)
-        ? text(path).matchAll(/['"`}]([\w.@-]*\/[\w.@/-]*)/g)
-        : [];
-      const starts = Array.from(strings, ([, start]) => start).filter(start => /\w/.test(start))
-        .flatMap(start => [posix.join(dirname(path), start), posix.normalize(start)]);
-      reads.set(path, paths.filter(p => !isSource(p) && starts.some(start => p.startsWith(start))));
+      reads.set(path, /\.[cm]?[jt]sx?$/.test(path) ? readIn(path, text(path)) : []);
     }
     return reads.get(path);
   };
+  // What this code reads if it is in the file at `path`, directly or through another file.
+  const contentsReadBy = (path, code) => {
+    const found = new Set(readIn(path, code));
+    for (const other of found) for (const next of readBy(other)) found.add(next);
+    return new Map([...found].sort().map(p => [p, text(p)]));
+  };
   const tests = new Map(
     paths.filter(isTest).map(test => {
-      const found = new Set([test]);
-      for (const path of found) for (const other of readBy(path)) found.add(other);
-      return [test, new Map([...found].sort().map(path => [path, text(path)]))];
+      const code = text(test);
+      return [test, new Map([...contentsReadBy(test, code)]).set(test, code)];
     }),
   );
-  return { dir, paths, tests };
+  return { dir, paths, tests, contentsReadBy };
 }
 
 export function changedPaths({ old, now }) {

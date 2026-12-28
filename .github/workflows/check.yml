@@ -31,5 +31,13 @@ jobs:
       # later, which does not run this again.
       - run: >-
           node scripts/test-integrity.mjs
-          ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
+          ${{ github.event_name == 'pull_request' && '--base HEAD^1 --out test-integrity.json' || '' }}
           ${{ github.base_ref == 'main' && '--allow-skip' || '' }}
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      # After a failure too, because the review of the tests needs the list of missing tests.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && hashFiles('test-integrity.json') != ''
+        with:
+          name: test-integrity
+          path: test-integrity.json

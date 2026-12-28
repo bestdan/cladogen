@@ -200,6 +200,18 @@ by itself. If that stops too, it counts as noticing the bug only if it stops at 
 Passing shows that every listed mistake is still noticed. It does not show that an expected value is right,
 or that no assertion got weaker.
 
+Each run on a pull request saves `test-integrity.json`, in an artifact called `test-integrity`, unless the job is stopped:
+
+| Field        | Holds                                                                                           |
+| ------------ | ----------------------------------------------------------------------------------------------- |
+| `commit`     | The head of the pull request                                                                    |
+| `baseBranch` | The branch that the pull request merges into                                                    |
+| `finished`   | Whether it did every check that this change needs, which can be none                            |
+| `missing`    | The `file` and `name` of each test that passed on the base and is missing or does not pass here |
+| `failures`   | The names of the rules it failed apart from the one that reports missing tests                  |
+
+It records `finished: false` if it stops early, a test fails on the pull request, or a planted bug could not be checked.
+
 ### Lost checks
 
 CI also runs `lost-checks` on every pull request. It makes many small bugs in `src`, called mutants, and fails if the old tests
@@ -258,4 +270,95 @@ Each run that finishes saves both lists as `lost-checks.json`, in an artifact ca
 | `oldTestsNotCompared`    | The `file`, `name` and `reason` of each                                                        |
 
 A run that did not finish saves no such file. **A red check has lost checks only if the file is there and its `lost` is not
-empty.** If `compared` is false, it is red because this check's own tests failed.
+empty.** If the check is red and `compared` is false, this check's own tests failed. A green check
+has `compared` false too when there was nothing to compare.
+
+### Test review
+
+**No workflow runs this yet.** An agent that did not write a change to the tests will review it, and `just test-review <file>` judges
+what the agent says. It prints each condition with its own result, and then who can clear what is left.
+
+It needs the pull request checked out, with `origin/main` and the base branch fetched. It also needs `lost-checks.json` and
+`test-integrity.json` from the artifacts of the same commit, in the root of the repository. The top of
+[`scripts/test-review.mjs`](../scripts/test-review.mjs) gives the options for other places and for another base branch.
+Pass `--lost-checks-result=failure` if `lost-checks` is red, because a file with `compared` false is the
+same whether or not the tests of that check failed.
+
+A pull request that changes neither the README nor anything that a test reads, apart from `src`, passes with no review.
+
+#### The review
+
+It is one JSON object. Every list must be there, even if it is empty.
+
+| Field             | Holds                                                         |
+| ----------------- | ------------------------------------------------------------- |
+| `commit`          | The full hash of the head of the pull request                 |
+| `baseBranch`      | The branch that the pull request merges into                  |
+| `newTests`        | An entry for each new or changed test                         |
+| `oldTests`        | An entry for each old test that is gone or cannot be compared |
+| `droppedPromises` | An entry for each promise in a document that the change drops |
+
+**Run it with a file that does not exist to list the tests that need an entry.** It names a new or changed test as the code does, such as
+`halves %s`, with the names of the groups around it in front. It names a test that one of the two checks listed as that check did, such
+as `halves 4`. Two tests with one name need two entries.
+
+A test counts as changed if its own code changed, or any code or data that it uses apart from `src`, such as an expected
+answer in `tests/keys.ts`. One that only moved or changed its name does not.
+
+Each entry in `newTests` has:
+
+| Field          | Holds                                                                                              |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| `file`, `name` | The test                                                                                           |
+| `documents`    | What the documents say of its expected answer: `agree`, `contradict` or `do not say`               |
+| `quotes`       | The `document` and `text` of each quotation. At least one, unless the documents do not say         |
+| `promise`      | Only for an answer that contradicts a promise that the change drops: the `id` in `droppedPromises` |
+
+Each entry in `oldTests` has:
+
+| Field          | Holds                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| `file`, `name` | The test                                                                                                |
+| `now`          | `replaced`, `promise dropped`, or `not needed` if `src` no longer does this and no document promises it |
+| `by`           | For `replaced`: the `file` and `name` of the test that replaces it                                      |
+| `promise`      | For `promise dropped`: the `id` in `droppedPromises`                                                    |
+| `reason`       | For `not needed`: why                                                                                   |
+
+Each entry in `droppedPromises` has:
+
+| Field              | Holds                                                                                                |
+| ------------------ | ---------------------------------------------------------------------------------------------------- |
+| `id`               | A short name for the other entries to use                                                            |
+| `document`, `text` | The words that make the promise, as they are on the base branch                                      |
+| `question`         | What to ask the owner, such as "Should Cladogen stop refusing a list that it would have to ask for?" |
+| `lostMutants`      | The `file`, `line`, `from` and `to` of each mutant in `lost-checks.json` that this promise explains  |
+| `agreement`        | If the owner has agreed: a `link`, and the `text` there that says so                                 |
+
+A quotation is words from a Markdown file as it is on the base branch, where the pull request starts. Line breaks do not matter.
+
+An agreement links to a design on `main`, or to a comment or an issue in this repository that the owner's account wrote. An agent's account
+does not count, and neither does a part that the owner only quoted.
+
+#### When a test review fails
+
+**The owner is asked only about a dropped promise, and only when nothing else is left.** The log then says "FOR THE OWNER", with the
+question and the words of the promise.
+
+| The condition that fails                                             | Who clears it       | How                                                             |
+| -------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------- |
+| The review has the right form                                        | The reviewing agent | Correct the review                                              |
+| The review is for this commit and base branch                        | The reviewing agent | Review this commit                                              |
+| `lost-checks` or `test-integrity` has finished for this commit       | The author          | Wait for it, run it again, or fix what stopped it               |
+| `test-integrity` reports no other failures                           | The author          | Fix the failures named in its log                               |
+| The review covers every test that it must                            | The reviewing agent | Add the tests that the log names                                |
+| Every quotation is in its document on the base branch                | The reviewing agent | Quote the document exactly                                      |
+| No document contradicts an expected answer                           | The author          | Correct the test, or the code that gives that answer            |
+| Every lost mutant belongs to a dropped promise                       | The author          | Put the check back                                              |
+| The pull request changes the document of every promise that it drops | The author          | Put the checks back, or take the promise out of the document    |
+| The owner has agreed to every dropped promise                        | The owner           | Merge past it, or say no. Then the author puts the promise back |
+
+It ends with exit code 2 if the reviewing agent has something to correct. It ends with 1 if the review is sound and the pull request does not
+pass, or if it could not finish.
+
+It cannot tell whether what the review says is right, or whether the owner's words agree to that promise. It also cannot see that somebody
+else edited the owner's comment.

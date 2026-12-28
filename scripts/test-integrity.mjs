@@ -1,11 +1,12 @@
 // Looks for signs that a change leaves the tests protecting the library less than they did. It misses
 // some, so a change to a test file must still be read. dev_docs/verification.md describes the rules.
 //
-//   node scripts/test-integrity.mjs [--base <revision> [--allow-skip]]
+//   node scripts/test-integrity.mjs [--base <revision> [--allow-skip]] [--out <file>]
 //
 // Run from the repository root. Without a base it skips the two comparisons. With --allow-skip it
-// passes at once if nothing but the files in `unread` differs from the base. It rebuilds dist, and never
-// edits src or tests. Anything that stops a rule from being checked is a failure.
+// passes at once if nothing but the files in `unread` differs from the base. With --out it saves
+// the missing tests, other failures and whether it finished, for test-review.mjs. It rebuilds dist,
+// and never edits src or tests. Anything that stops a rule from being checked is a failure.
 import { execFileSync, spawn } from 'node:child_process';
 import {
   cpSync,
@@ -33,12 +34,18 @@ const slowTest = 'tests/reuse.test.ts';
 const unread =
   /^(README\.md|dev_docs\/(?!research\/experiments\/).+\.md|dev_docs\/(decisions|designs)\/.+\.(mjs|patch|py))$/;
 
-const { values: { base, 'allow-skip': allowSkip } } = parseArgs({
-  options: { base: { type: 'string' }, 'allow-skip': { type: 'boolean' } },
+const { values: { base, 'allow-skip': allowSkip, out } } = parseArgs({
+  options: {
+    base: { type: 'string' },
+    'allow-skip': { type: 'boolean' },
+    out: { type: 'string' },
+  },
 });
 const root = resolve('.');
 const temp = mkdtempSync(join(tmpdir(), 'test-integrity-'));
 const problems = [];
+const missing = []; // Each test that passed on the base and is missing or does not pass here.
+let finished = false; // Whether it did all that this change needs. After a permitted skip, that is nothing.
 // The property reads these. A shorter or replayed search must not stand in for the committed one.
 const env = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith('PROPERTY_')),
@@ -51,8 +58,8 @@ const { run, stop } = startRunner({ temp, patience: [10_000, 30_000], log: conso
 function git(...args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
 }
-function fail(rule, lines) {
-  if (lines.length) problems.push(rule + ':\n' + lines.map(line => '  - ' + line).join('\n'));
+function fail(rule, lines, { missingTests = false } = {}) {
+  if (lines.length) problems.push({ rule, lines, missingTests });
 }
 
 // Lists the changed files if none can affect the result. Otherwise it logs why and returns nothing.
@@ -176,11 +183,10 @@ async function compare(head) {
   for (const { fullName, status } of head.tests) {
     if (status === 'passed') left.set(fullName, (left.get(fullName) ?? 0) + 1);
   }
-  const missing = [];
-  for (const { fullName, status } of before.tests) {
+  for (const { fullName, status, file } of before.tests) {
     if (status !== 'passed') continue;
     if (left.get(fullName)) left.set(fullName, left.get(fullName) - 1);
-    else missing.push(fullName);
+    else missing.push({ file: file.replace(/^dist\/(.+)\.js$/, '$1.ts'), name: fullName });
   }
 
   const diff = git(
@@ -195,7 +201,11 @@ async function compare(head) {
     'src',
   );
   if (!diff) {
-    fail('These tests passed on the base and are missing or do not pass here', missing);
+    fail(
+      'These tests passed on the base and are missing or do not pass here',
+      missing.map(({ name }) => name),
+      { missingTests: true },
+    );
     fail(
       'Tests on the base ran this code and tests here do not',
       [...before.ran].filter(([key, { count }]) => count && !head.ran.get(key)?.count).map(
@@ -208,7 +218,7 @@ async function compare(head) {
   // The owner reviews a change to src, and may mean to drop a test with the code it covered.
   if (missing.length) {
     console.log('src changed. These tests from the base are missing or do not pass:');
-    for (const name of missing) console.log('  - ' + name);
+    for (const { name } of missing) console.log('  - ' + name);
   }
   const changed = new Set();
   let file;
@@ -339,6 +349,7 @@ async function checkPlantedBugs(suite) {
   fail('No test notices these planted bugs', unnoticed.map(({ name }) => name));
   fail('These planted bugs could not be checked', broken);
   console.log(`Planted ${listed.length} bugs.`);
+  return broken.length === 0;
 }
 
 // Which test noticed a bug, or what kept the run from telling. It is neither if every test passed.
@@ -366,6 +377,7 @@ function judge({ results, stopped, unknown }, tests) {
 try {
   const skipped = allowSkip && base !== undefined && onlyUnread();
   if (skipped) {
+    finished = true;
     console.log(
       `Nothing to check. The tests read none of the changed files:\n  - ${skipped.join('\n  - ')}`,
     );
@@ -374,14 +386,28 @@ try {
     checkResults(head.tests);
     if (base !== undefined) await compare(head);
     // A failing suite would seem to notice every bug.
-    if (head.tests.every(t => t.status !== 'failed')) await checkPlantedBugs(head.tests);
+    const passes = head.tests.every(t => t.status !== 'failed');
+    if (passes) {
+      const checkedBugs = await checkPlantedBugs(head.tests);
+      finished = base !== undefined && checkedBugs;
+    }
   }
 } finally {
   stop();
+  if (out !== undefined) {
+    const commit = process.env.PR_HEAD_SHA || git('rev-parse', 'HEAD').trim();
+    const baseBranch = process.env.GITHUB_BASE_REF || undefined;
+    const failures = problems.filter(problem => !problem.missingTests).map(problem => problem.rule);
+    const result = { commit, baseBranch, finished, missing, failures };
+    writeFileSync(out, JSON.stringify(result, null, 2) + '\n');
+  }
   rmSync(temp, { recursive: true, force: true });
 }
 if (problems.length) {
-  console.error('\nTest integrity failed.\n\n' + problems.join('\n\n'));
+  const details = problems.map(({ rule, lines }) =>
+    [rule + ':', ...lines.map(line => '  - ' + line)].join('\n')
+  );
+  console.error('\nTest integrity failed.\n\n' + details.join('\n\n'));
   process.exitCode = 1;
 } else {
   console.log(base === undefined ? 'Passed, with no base to compare.' : 'Passed.');
