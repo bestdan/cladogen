@@ -121,7 +121,7 @@ function sound() {
       newTestsNoMutantBreaks: [{ file: 'tests/pay.test.ts', name: 'pays three' }],
       oldTestsNotCompared: [],
     },
-    integrity: { ...forCommit, finished: true, missing: [refuses] },
+    integrity: { ...forCommit, finished: true, missing: [refuses], failures: [] },
   };
 }
 
@@ -170,6 +170,7 @@ const form = 'The review has the right form';
 const about = 'The review is for this commit and base branch';
 const lostChecks = 'lost-checks has finished for this commit';
 const integrity = 'test-integrity has finished for this commit';
+const integrityFailures = 'test-integrity reports no other failures';
 const covers = 'The review covers every test that it must';
 const quotes = 'Every quotation is in its document on the base branch';
 const contradicts = 'No document contradicts an expected answer';
@@ -181,7 +182,7 @@ describe('test-review', { concurrency: 8 }, () => {
   it('passes a sound review, and says why lost-checks is still red', async () => {
     const { status, log, passed, failed } = await judge();
     assert.equal(status, 0, log);
-    assert.deepEqual([passed, failed], [10, []], log);
+    assert.deepEqual([passed, failed], [11, []], log);
     assert.match(log, /lost-checks is red only for what the owner agreed to drop/);
     assert.match(log, /settles the expected answers of these tests.*\n.*: pays %s/);
     assert.doesNotMatch(log, /FOR THE OWNER/);
@@ -199,18 +200,18 @@ describe('test-review', { concurrency: 8 }, () => {
       /commit abc/,
     ],
     [
-      'a test-integrity for another base branch',
-      integrity,
-      1,
-      g => g.integrity.baseBranch = 'next',
-      /base branch next/,
-    ],
-    [
       'a test-integrity that stopped',
       integrity,
       1,
       g => g.integrity.finished = false,
       /stopped before its end/,
+    ],
+    [
+      'a planted bug that no test notices',
+      integrityFailures,
+      1,
+      g => g.integrity.failures.push('No test notices these planted bugs'),
+      /No test notices these planted bugs/,
     ],
     [
       'a changed test that it leaves out',
@@ -298,11 +299,21 @@ describe('test-review', { concurrency: 8 }, () => {
   for (const [what, condition, code, change, reason] of alone) {
     it(`fails only "${condition}" for ${what}`, async () => {
       const { status, log, passed, failed } = await judge(change);
-      assert.deepEqual([failed, passed, status], [[condition], 9, code], log);
+      assert.deepEqual([failed, passed, status], [[condition], 10, code], log);
       assert.match(log, reason);
       assert.doesNotMatch(log, /FOR THE OWNER/);
     });
   }
+
+  it('does not judge integrity failures from another base branch', async () => {
+    const { failed, unchecked, status, log } = await judge(g => {
+      g.integrity.baseBranch = 'next';
+      g.integrity.failures.push('No test notices these planted bugs');
+    });
+    assert.deepEqual([failed, unchecked, status], [[integrity], [integrityFailures], 1], log);
+    assert.match(log, /base branch next/);
+    assert.doesNotMatch(log, /No test notices these planted bugs|FOR THE OWNER/);
+  });
 
   // Only here is anything asked of the owner.
   const refusals = [
@@ -329,7 +340,7 @@ describe('test-review', { concurrency: 8 }, () => {
       const { status, log, passed, failed } = await judge(g =>
         g.review.droppedPromises[0].agreement = agreement
       );
-      assert.deepEqual([failed, passed, status], [[agreed], 9, 1], log);
+      assert.deepEqual([failed, passed, status], [[agreed], 10, 1], log);
       assert.match(log, reason);
       assert.match(
         log,
@@ -361,6 +372,17 @@ describe('test-review', { concurrency: 8 }, () => {
     assert.match(log, /For the author\. None of these needs the owner:\n  - Every lost mutant/);
     assert.match(log, /Do not ask the owner yet/);
     assert.doesNotMatch(log, /FOR THE OWNER/);
+  });
+
+  it('does not send a promise to the owner while an unrelated integrity failure remains', async () => {
+    const { status, log, failed } = await judge(g => {
+      delete g.review.droppedPromises[0].agreement;
+      g.integrity.failures.push('No test notices these planted bugs');
+    });
+    assert.deepEqual([failed, status], [[integrityFailures, agreed], 1], log);
+    assert.match(log, /For the author[^\n]*\n  - test-integrity reports no other failures/);
+    assert.match(log, /Do not ask the owner yet/);
+    assert.doesNotMatch(log, /FOR THE OWNER|Yes: merge past/);
   });
 
   it('accepts an answer that a document contradicts if it belongs to a dropped promise', async () => {

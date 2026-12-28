@@ -5,8 +5,8 @@
 //
 // Run from the repository root. Without a base it skips the two comparisons. With --allow-skip it
 // passes at once if nothing but the files in `unread` differs from the base. With --out it saves
-// the missing tests and whether it finished, for test-review.mjs. It rebuilds dist, and never edits src
-// or tests. Anything that stops a rule from being checked is a failure.
+// the missing tests, other failures and whether it finished, for test-review.mjs. It rebuilds dist,
+// and never edits src or tests. Anything that stops a rule from being checked is a failure.
 import { execFileSync, spawn } from 'node:child_process';
 import {
   cpSync,
@@ -58,8 +58,8 @@ const { run, stop } = startRunner({ temp, patience: [10_000, 30_000], log: conso
 function git(...args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
 }
-function fail(rule, lines) {
-  if (lines.length) problems.push(rule + ':\n' + lines.map(line => '  - ' + line).join('\n'));
+function fail(rule, lines, { missingTests = false } = {}) {
+  if (lines.length) problems.push({ rule, lines, missingTests });
 }
 
 // Lists the changed files if none can affect the result. Otherwise it logs why and returns nothing.
@@ -204,6 +204,7 @@ async function compare(head) {
     fail(
       'These tests passed on the base and are missing or do not pass here',
       missing.map(({ name }) => name),
+      { missingTests: true },
     );
     fail(
       'Tests on the base ran this code and tests here do not',
@@ -396,13 +397,17 @@ try {
   if (out !== undefined) {
     const commit = process.env.PR_HEAD_SHA || git('rev-parse', 'HEAD').trim();
     const baseBranch = process.env.GITHUB_BASE_REF || undefined;
-    const result = { commit, baseBranch, finished, missing };
+    const failures = problems.filter(problem => !problem.missingTests).map(problem => problem.rule);
+    const result = { commit, baseBranch, finished, missing, failures };
     writeFileSync(out, JSON.stringify(result, null, 2) + '\n');
   }
   rmSync(temp, { recursive: true, force: true });
 }
 if (problems.length) {
-  console.error('\nTest integrity failed.\n\n' + problems.join('\n\n'));
+  const details = problems.map(({ rule, lines }) =>
+    [rule + ':', ...lines.map(line => '  - ' + line)].join('\n')
+  );
+  console.error('\nTest integrity failed.\n\n' + details.join('\n\n'));
   process.exitCode = 1;
 } else {
   console.log(base === undefined ? 'Passed, with no base to compare.' : 'Passed.');

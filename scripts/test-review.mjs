@@ -232,8 +232,22 @@ async function judge({ versions, changed, commit }) {
     lostChecksProblems.push('it failed and lists no lost check, so it did not finish');
   }
   const integrityProblems = unfinished('test-integrity', integrity, commit);
-  if (!integrityProblems.length && !integrity.value.finished) {
-    integrityProblems.push('it stopped before its end, or a test fails');
+  let integrityFailures;
+  if (!integrityProblems.length) {
+    const { finished, failures } = integrity.value;
+    if (!finished) {
+      integrityProblems.push(
+        'it stopped before its end, a test fails, or a planted bug could not be checked',
+      );
+    }
+    if (
+      Array.isArray(failures)
+      && failures.every(failure => typeof failure === 'string' && failure.trim())
+    ) {
+      integrityFailures = failures;
+    } else {
+      integrityProblems.push('its result does not list its other failures');
+    }
   }
 
   const disagreed = [];
@@ -283,6 +297,11 @@ async function judge({ versions, changed, commit }) {
       name: 'test-integrity has finished for this commit',
       who: 'author',
       problems: integrityProblems,
+    },
+    {
+      name: 'test-integrity reports no other failures',
+      who: 'author',
+      problems: integrityFailures,
     },
     {
       name: 'The review covers every test that it must',

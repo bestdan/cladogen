@@ -208,6 +208,7 @@ Each run on a pull request saves `test-integrity.json`, in an artifact called `t
 | `baseBranch` | The branch that the pull request merges into                                                    |
 | `finished`   | Whether it did every check that this change needs, which can be none                            |
 | `missing`    | The `file` and `name` of each test that passed on the base and is missing or does not pass here |
+| `failures`   | The names of the rules it failed apart from the one that reports missing tests                  |
 
 It records `finished: false` if it stops early, a test fails on the pull request, or a planted bug could not be checked.
 
@@ -348,6 +349,7 @@ question and the words of the promise.
 | The review has the right form                                        | The reviewing agent | Correct the review                                              |
 | The review is for this commit and base branch                        | The reviewing agent | Review this commit                                              |
 | `lost-checks` or `test-integrity` has finished for this commit       | The author          | Wait for it, run it again, or fix what stopped it               |
+| `test-integrity` reports no other failures                           | The author          | Fix the failures named in its log                               |
 | The review covers every test that it must                            | The reviewing agent | Add the tests that the log names                                |
 | Every quotation is in its document on the base branch                | The reviewing agent | Quote the document exactly                                      |
 | No document contradicts an expected answer                           | The author          | Correct the test, or the code that gives that answer            |
