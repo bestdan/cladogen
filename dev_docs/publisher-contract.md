@@ -45,10 +45,11 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   `percent` to tell 0.35 from 35. `"x-unit": null` [matches nothing](decisions/2026-12-25-keep-a-unit-on-every-number.md).
 - **Type:** a caller asks for a `number`, and an `integer` output satisfies it. The reply must then hold an integer.
 - **Text:** a caller asks for a `string` and lists the values it can handle. [Text needs a list too](#text-that-lists-its-values).
-- **Null:** a number can be null if the field declares it. Otherwise the reply is refused as `invalid_reply`.
+- **Null:** if a reply sends null for a numeric field, the field must declare it or the read fails with `invalid_reply`.
   Declare it as `["number", "null"]` or `["integer", "null"]`, or as an `anyOf` of one `number` or
   `integer` schema and exactly `{"type": "null"}`, with no `type` beside the `anyOf`. `nullable`, from
-  OpenAPI 3.0, declares nothing.
+  OpenAPI 3.0, declares nothing. If [an object is null](#an-object-that-can-be-null), its declaration covers
+  the numbers inside it.
 - **Unit in an `anyOf`:** beside the `anyOf`, inside its number, or both if they agree. The label, scope and ID go beside
   it. A number that has its own, or its own `anyOf`, is not read.
 - **What can be read:** a `get` operation whose inputs are string parameters in the path or query, listed
