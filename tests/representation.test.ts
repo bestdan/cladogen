@@ -132,6 +132,8 @@ it.each(unreadable)('refuses %s without dispatching', (_, form) => {
 });
 
 const combiners = ['allOf', 'anyOf', 'oneOf'];
+const definitions =
+  '#/paths/~1stations~1{code}~1rain/get/responses/200/content/application~1json/schema/$defs/';
 
 it.each(combiners)('refuses a different unit in %s without dispatching', keyword => {
   const { read, execute } = fixture({
@@ -176,15 +178,36 @@ it.each(combiners)('reads a field when %s only adds a minimum', keyword => {
 });
 
 it('refuses a different unit reached through a reference inside two combinations', () => {
-  const ref =
-    '#/paths/~1stations~1{code}~1rain/get/responses/200/content/application~1json/schema/$defs/Inches';
   const { schema, read, execute } = fixture({
     ...facts,
     ...number,
     'x-unit': 'mm',
-    allOf: [{ anyOf: [{ $ref: ref }] }],
+    allOf: [{ anyOf: [{ $ref: definitions + 'Inches' }] }],
   });
   schema.$defs = { Inches: { ...number, 'x-unit': 'in' } };
+  expect(read).toThrow(refusal('incompatible_definition', 'incompatible representation'));
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it('reads an allOf with a boolean schema and a recursive local reference', () => {
+  const limits = { $ref: definitions + 'Limits' };
+  const { schema, read } = fixture({
+    ...facts,
+    ...number,
+    'x-unit': 'mm',
+    allOf: [true, limits],
+  });
+  schema.$defs = { Limits: { minimum: 0, allOf: [limits] } };
+  expect(read()).toEqual({ amount: 13 });
+});
+
+it('refuses a nested nullable type beside a non-nullable number', () => {
+  const { read, execute } = fixture({
+    ...facts,
+    ...number,
+    'x-unit': 'mm',
+    allOf: [{ type: ['number', 'null'] }],
+  });
   expect(read).toThrow(refusal('incompatible_definition', 'incompatible representation'));
   expect(execute).not.toHaveBeenCalled();
 });
