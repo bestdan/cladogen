@@ -1,0 +1,24 @@
+name: Trial starter
+on:
+  pull_request:
+    types: [opened, synchronize]
+permissions:
+  actions: write
+jobs:
+  again:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - run: |
+          runs() { gh api "repos/$GITHUB_REPOSITORY/actions/workflows/trial-target.yml/runs?event=pull_request&head_sha=$SHA" --jq '.workflow_runs[] | [.id, .display_title, .run_attempt, .status, .conclusion] | @tsv'; }
+          sleep 5; runs
+          id="$(runs | head -1 | cut -f1)"
+          echo "again while it may still run:"; gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/rerun" || true
+          until runs | head -1 | grep -q completed; do sleep 3; done
+          runs
+          echo "again after it ended:"; gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/rerun"
+          sleep 5; until runs | head -1 | grep -q completed; do sleep 3; done
+          runs
