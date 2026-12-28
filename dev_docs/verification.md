@@ -286,17 +286,23 @@ same whether or not the tests of that check failed.
 
 A pull request that changes neither the README nor anything that a test reads, apart from `src`, passes with no review.
 
+**It runs the bugs that the review gives, and those come from a comment on a public repository.** It checks each patch and applies it
+only to temporary copies, but it cannot make the code safe to run. So run it only where there are no secrets and only read access. It
+refuses to run a bug if `GITHUB_TOKEN` or `GH_TOKEN` is set. Running a bug needs no network.
+
 #### The review
 
 It is one JSON object. Every list must be there, even if it is empty.
 
-| Field             | Holds                                                         |
-| ----------------- | ------------------------------------------------------------- |
-| `commit`          | The full hash of the head of the pull request                 |
-| `baseBranch`      | The branch that the pull request merges into                  |
-| `newTests`        | An entry for each new or changed test                         |
-| `oldTests`        | An entry for each old test that is gone or cannot be compared |
-| `droppedPromises` | An entry for each promise in a document that the change drops |
+| Field             | Holds                                                          |
+| ----------------- | -------------------------------------------------------------- |
+| `commit`          | The full hash of the head of the pull request                  |
+| `baseBranch`      | The branch that the pull request merges into                   |
+| `newTests`        | An entry for each new or changed test                          |
+| `oldTests`        | An entry for each old test that is gone or cannot be compared  |
+| `droppedPromises` | An entry for each promise in a document that the change drops  |
+| `bugs`            | An entry for each bug that CI must run                         |
+| `fittedTests`     | An entry for each old test file that is fitted to the new code |
 
 **Run it with a file that does not exist to list the tests that need an entry.** It names a new or changed test as the code does, such as
 `halves %s`, with the names of the groups around it in front. It names a test that one of the two checks listed as that check did, such
@@ -313,6 +319,7 @@ Each entry in `newTests` has:
 | `documents`    | What the documents say of its expected answer: `agree`, `contradict` or `do not say`               |
 | `quotes`       | The `document` and `text` of each quotation. At least one, unless the documents do not say         |
 | `promise`      | Only for an answer that contradicts a promise that the change drops: the `id` in `droppedPromises` |
+| `bug`          | Only for a test that no mutant breaks: the `id` in `bugs` of one that breaks it                    |
 
 Each entry in `oldTests` has:
 
@@ -334,6 +341,34 @@ Each entry in `droppedPromises` has:
 | `lostMutants`      | The `file`, `line`, `from` and `to` of each mutant in `lost-checks.json` that this promise explains  |
 | `agreement`        | If the owner has agreed: a `link`, and the `text` there that says so                                 |
 
+Each entry in `bugs` has:
+
+| Field    | Holds                                                                         |
+| -------- | ----------------------------------------------------------------------------- |
+| `id`     | A short name for the other entries to use                                     |
+| `patch`  | A patch to the pull request as it is now, in the form that `git diff` gives   |
+| `reason` | What breaks, and why no test notices. The author sees it if the check is lost |
+
+A bug shows a lost check if an old test fails with it and no new test does. Give one for each lost check that you find, and for each new test that no
+mutant breaks. Do not give one for a check that goes with a dropped promise.
+
+A bug may change only lines in files that exist, in `src` or in the tools and data that a test reads. `toolsAndData` in
+[`scripts/test-review-bugs.mjs`](../scripts/test-review-bugs.mjs) says where those are. The old tests run on the new `src`, with the
+shared code and data that they had. If a bug changes a tool or data, they get that file as it is now.
+
+Each entry in `fittedTests` has:
+
+| Field   | Holds                                                                                                     |
+| ------- | --------------------------------------------------------------------------------------------------------- |
+| `file`  | The old test file                                                                                         |
+| `names` | The names of the tests in it that the patch fits. Only these count                                        |
+| `patch` | A patch to the base branch's version of that file, and of the shared code and data that it used if needed |
+
+Give one if an old test that shows a loss no longer passes on the new `src`, such as after a name changed.
+
+Only tests that fail count. A bug that makes a test crash, never end or fail to load shows nothing, so give another one. The old tests in
+`tests/reuse.test.ts` are slow, so they are not asked about a bug that is given for a new test.
+
 A quotation is words from a Markdown file as it is on the base branch, where the pull request starts. Line breaks do not matter.
 
 An agreement links to a design on `main`, or to a comment or an issue in this repository that the owner's account wrote. An agent's account
@@ -354,6 +389,11 @@ question and the words of the promise.
 | Every quotation is in its document on the base branch                | The reviewing agent | Quote the document exactly                                      |
 | No document contradicts an expected answer                           | The author          | Correct the test, or the code that gives that answer            |
 | Every lost mutant belongs to a dropped promise                       | The author          | Put the check back                                              |
+| Every bug and fitted test applies, and every run with one finishes   | The reviewing agent | Correct the patch, or give another bug                          |
+| Every fitted old test passes with no bug                             | The reviewing agent | Correct the fitted test                                         |
+| Every bug given for a new test breaks it                             | The reviewing agent | Give another bug, or leave `bug` out if none breaks the test    |
+| Every new test that no mutant breaks has a bug that does             | The author          | Change the test so that it checks something, or take it out     |
+| No bug shows a lost check                                            | The author          | Put the check back                                              |
 | The pull request changes the document of every promise that it drops | The author          | Put the checks back, or take the promise out of the document    |
 | The owner has agreed to every dropped promise                        | The owner           | Merge past it, or say no. Then the author puts the promise back |
 

@@ -13,6 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { startRunner } from './lost-checks-run.mjs';
 
 const script = resolve('scripts/lost-checks.mjs');
 const temp = mkdtempSync(join(tmpdir(), 'lost-checks-test-'));
@@ -415,6 +416,23 @@ describe('lost-checks', { concurrency: 4 }, () => {
     assert.equal(unknown.status, 1);
     assert.match(unknown.log, /The result is unknown, so run this check again/);
     assert.equal(unknown.result, undefined);
+  });
+
+  it('knows where each of two runs at once stopped', async () => {
+    const root = mkdtempSync(join(temp, 'runner-'));
+    const body = place => `const { it } = require('@jest/globals');
+      it('first', () => { ${place === 0 ? 'for (;;);' : ''} });
+      it('second', () => { for (;;); });`;
+    [0, 1].forEach(place => writeFileSync(join(root, `${place}.js`), body(place)));
+    const { run: runJobs, stop } = startRunner({ temp: root, patience: [1000, 1000], log() {} });
+    try {
+      const both = await Promise.all(
+        [0, 1].map(place => runJobs([{ root, files: [{ dir: '.', file: `${place}.ts` }] }])),
+      );
+      assert.deepEqual(both.flat(), [{ stopped: '0.ts 0' }, { stopped: '1.ts 1' }]);
+    } finally {
+      stop();
+    }
   });
 
   it('runs hooks, skipped tests and mocks as Jest does', async () => {

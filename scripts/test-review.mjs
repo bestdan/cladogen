@@ -6,8 +6,10 @@
 //
 // Run from the repository root, with the pull request checked out and the base branch and main fetched from origin.
 // The two files are what those checks saved. It ends with 2 if the review must be corrected, and with 1 if the
-// review is sound and the pull request still does not pass. It runs no test. It asks GitHub only who wrote a
-// comment or an issue that the review links to.
+// review is sound and the pull request still does not pass. It asks GitHub only who wrote a comment or an issue that
+// the review links to.
+//
+// It runs the bugs that the review gives, which is code from a comment. test-review-bugs.mjs says what that needs.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,6 +27,8 @@ const { values: options, positionals: [reviewFile] } = parseArgs({
     'test-integrity': { type: 'string', default: 'test-integrity.json' },
     // A red check that saved no lost check did not finish, and its file cannot say so.
     'lost-checks-result': { type: 'string' },
+    // As for lost-checks.mjs: how long one test may take, in ms, and the same for one that has run out of time once.
+    patience: { type: 'string', default: '10000,30000' },
   },
 });
 const baseBranch = options['base-branch'];
@@ -88,6 +92,18 @@ function formProblems(review) {
       problems.push(`${at}: \`promise\` must be the \`id\` of one of droppedPromises`);
     }
   };
+  const bugs = list(review, top, 'bugs');
+  const bugIds = bugs.map(([bug]) => bug.id);
+  for (const [bug, at] of bugs) {
+    text(bug, at, 'id', 'patch', 'reason');
+    if (bugIds.filter(id => id === bug.id).length > 1) problems.push(`${at}: another has its id`);
+  }
+  for (const [test, at] of list(review, top, 'fittedTests')) {
+    text(test, at, 'file', 'patch');
+    if (!Array.isArray(test.names) || !test.names.length || !test.names.every(isText)) {
+      problems.push(`${at}: \`names\` must be a list of the tests that the patch fits`);
+    }
+  }
   for (const [promise, at] of promises) {
     text(promise, at, 'id', 'document', 'text', 'question');
     if (ids.filter(id => id === promise.id).length > 1) problems.push(`${at}: another has its id`);
@@ -115,6 +131,9 @@ function formProblems(review) {
       problems.push(`${at}: quote the words that ${test.documents}`);
     }
     if (test.promise !== undefined) known(test, at);
+    if (test.bug !== undefined && !bugIds.includes(test.bug)) {
+      problems.push(`${at}: \`bug\` must be the \`id\` of one of bugs`);
+    }
   }
   for (const [test, at] of list(review, top, 'oldTests')) {
     text(test, at, 'file', 'name');
@@ -274,6 +293,27 @@ async function judge({ versions, changed, commit }) {
       .map(t => `${nameOf(t)}: there is no test ${nameOf(t.by)} to replace it`),
   ];
   const hasLists = lostChecks.value && integrity.value;
+  // Two entries can share a name. test-review-bugs.mjs then checks that each test with it fails.
+  const withNoBug = newTestsNoMutantBreaks.filter(test => {
+    const entries = newTests.filter(t => keyOf(t) === keyOf(test));
+    return entries.length && entries.every(t => t.bug === undefined);
+  });
+
+  // This is last, because nothing that a bug does can then change what the rest found.
+  let bugs;
+  if (review?.commit === commit && review.baseBranch === baseBranch) {
+    if (
+      (review.bugs.length || review.fittedTests.length)
+      && (process.env.GITHUB_TOKEN || process.env.GH_TOKEN)
+    ) {
+      throw Error(
+        'This review gives code to run, which could read a token here. Run this without GITHUB_TOKEN and GH_TOKEN.',
+      );
+    }
+    const { runBugs } = await import('./test-review-bugs.mjs');
+    const patience = options.patience.split(',').map(Number);
+    bugs = await runBugs({ versions, changed, review, temp, patience });
+  }
 
   // A condition with no list of problems could not be checked.
   const conditions = [
@@ -327,6 +367,34 @@ async function judge({ versions, changed, commit }) {
           .map(m => `put back the check on ${showMutant(m)}, from ${nameOf(m.caughtBefore)}`),
     },
     {
+      name: 'Every bug and fitted test applies, and every run with one finishes',
+      who: 'reviewer',
+      problems: bugs?.faults,
+    },
+    {
+      name: 'Every fitted old test passes with no bug',
+      who: 'reviewer',
+      problems: bugs?.unfit,
+    },
+    {
+      name: 'Every bug given for a new test breaks it',
+      who: 'reviewer',
+      problems: bugs?.unbroken,
+    },
+    {
+      name: 'Every new test that no mutant breaks has a bug that does',
+      who: 'author',
+      problems: review && lostChecks.value
+        && withNoBug.map(t =>
+          `change ${nameOf(t)}, or take it out. The review gives no bug for it`
+        ),
+    },
+    {
+      name: 'No bug shows a lost check',
+      who: 'author',
+      problems: bugs?.lost,
+    },
+    {
       name: 'The pull request changes the document of every promise that it drops',
       who: 'author',
       problems: review && review.droppedPromises
@@ -339,12 +407,12 @@ async function judge({ versions, changed, commit }) {
       problems: review && disagreed.map(({ promise, why }) => `${promise.question} (${why})`),
     },
   ];
-  return { conditions, review, disagreed, lost };
+  return { conditions, review, disagreed, lost, notes: bugs?.notes ?? [] };
 }
 
 // ---- The result
 
-function report({ conditions, review, disagreed, lost }) {
+function report({ conditions, review, disagreed, lost, notes }) {
   for (const { name, problems } of conditions) {
     const result = !problems ? 'not checked' : problems.length ? 'FAIL' : 'pass';
     console.log(`${result.padStart(11)} | ${name}`);
@@ -354,6 +422,11 @@ function report({ conditions, review, disagreed, lost }) {
   if (unsettled.length) {
     console.log('\nNo document settles the expected answers of these tests. This does not fail:');
     for (const test of unsettled) console.log(`  - ${show(nameOf(test))}`);
+  }
+
+  if (notes.length) {
+    console.log('\nThese bugs show no lost check:');
+    for (const note of notes) console.log(`  - ${show(note)}`);
   }
 
   const failed = who => conditions.filter(c => c.who === who && c.problems?.length);
@@ -416,4 +489,5 @@ try {
   process.exitCode = 1;
 } finally {
   rmSync(temp, { recursive: true, force: true });
+  process.exit(); // After an error, other runs still wait for the processes that this just stopped.
 }
