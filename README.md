@@ -207,6 +207,10 @@ give the same rows, or the same refusal. If several outputs are at fault, the re
 A column is asked for like any other output, as a number or as listed text. The values in a row always come from one row of
 the reply.
 
+If a station's [report can be null](dev_docs/publisher-contract.md#an-object-that-can-be-null), ask for the numbers
+inside it by their usual labels and units. For a station that sends `"report": null`, you still get the row and its station
+number. Only the columns from that report come back null. Leaving out `report` refuses the read.
+
 | The reply holds                                                                                | Result                                           |
 | ---------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | Rows in any order, or with a month missing                                                     | The rows, as they are                            |

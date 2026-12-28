@@ -45,7 +45,7 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   `percent` to tell 0.35 from 35. `"x-unit": null` [matches nothing](decisions/2026-12-25-keep-a-unit-on-every-number.md).
 - **Type:** a caller asks for a `number`, and an `integer` output satisfies it. The reply must then hold an integer.
 - **Text:** a caller asks for a `string` and lists the values it can handle. [Text needs a list too](#text-that-lists-its-values).
-- **Null:** a reply can hold null only if the output declares it. Otherwise the reply is refused as `invalid_reply`.
+- **Null:** a number can be null if the field declares it. Otherwise the reply is refused as `invalid_reply`.
   Declare it as `["number", "null"]` or `["integer", "null"]`, or as an `anyOf` of one `number` or
   `integer` schema and exactly `{"type": "null"}`, with no `type` beside the `anyOf`. `nullable`, from
   OpenAPI 3.0, declares nothing.
@@ -53,7 +53,7 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   it. A number that has its own, or its own `anyOf`, is not read.
 - **What can be read:** a `get` operation whose inputs are string parameters in the path or query, listed
   on the operation itself. Its `200` response is JSON, and the output is reached through objects that list it under
-  `properties`. Each of those objects must say `type: object`, or nothing inside it is read. Parameters listed on the
+  `properties`. Each says `type: object`, with [one exception for numbers](#an-object-that-can-be-null). Parameters listed on the
   path instead of the operation refuse the read. So does a required parameter that no input fills, such as one in a
   header, whatever its label.
 - **Optional parameters:** Cladogen leaves out an optional parameter that no input names, so the reply uses your
@@ -175,6 +175,37 @@ Beside the `$ref` of a whole response, parameter or path, only words and `x-` ke
 - **A `description` is its label** in OpenAPI 3.1 and later. An app that asks for the definition's own is refused. In OpenAPI 3.0, or with
   no version, an input can't fill the parameter.
 - **An `x-identity` belongs on the definition.** Beside the `$ref`, it means that no input can fill the parameter, in any version.
+
+### An object that can be null
+
+A station can always send a `report` property, even when it has no measurements.
+
+```json
+"report": {
+  "anyOf": [
+    {
+      "type": "object",
+      "required": ["rain", "wind"],
+      "properties": {
+        "rain": { "title": "Rainfall", "type": "number", "x-unit": "mm" },
+        "wind": { "title": "Wind speed", "type": "number", "x-unit": "km/h" }
+      }
+    },
+    { "type": "null" }
+  ]
+}
+```
+
+- List the two alternatives in either order. The null must say only `{"type": "null"}`. You can also put
+  `"type": ["object", "null"]` in either order beside `properties` and omit the `anyOf`. Both forms allow
+  [shared definitions](#a-shared-definition). Keep the fields on the object and leave out other alternatives,
+  conditions, `allOf`, `not`, `enum` and `const`. A `type` beside the `anyOf` does not declare a nullable object.
+- For `"report": null`, each requested [number inside it comes back null](decisions/2026-12-28-read-numbers-in-nullable-objects.md).
+  This works for single numbers and columns. The other columns keep their values. A null key still refuses the series.
+- For a report that holds an object, each requested field must be present and can be null only if it declares null itself.
+  Missing properties and wrong types refuse the read as `invalid_reply`, even if the publisher left out `required`.
+- Only object properties on the way to numbers may be nullable. Cladogen cannot read listed text or a list through one.
+  The whole reply, a list and its rows must still have their usual shapes.
 
 ### A list that can be read
 

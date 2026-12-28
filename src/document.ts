@@ -229,6 +229,8 @@ export type Field = Element & {
   // Set only for a number. A reply may hold null only if the publisher declared it.
   type?: Numeric;
   nullable?: boolean;
+  // Depths of objects that may be null, counting from the reply or, for a column, the row.
+  nullableParents?: number[];
   // Whether it says that it can hold text, even if that text cannot be read.
   textual: boolean;
   // Every value it can hold. Set only for text that can be read.
@@ -248,17 +250,22 @@ const listContents = ['items', 'prefixItems', 'unevaluatedItems', 'contains'];
 const refinementMaps = ['dependentSchemas'];
 const refinements = ['allOf', 'anyOf', 'oneOf', 'if', 'then', 'else'];
 
-// The number in an `anyOf` that offers only a number or null. A label, scope or ID of its own could
-// contradict the ones beside the `anyOf`, so a schema that has any is not this form.
-function numberOrNull(anyOf: unknown, follow: (node: Json) => Chain) {
+// The one alternative to a pure null, in either order. Follow both as the reply walk does.
+function alternativeToNull(anyOf: unknown, follow: (node: Json) => Chain) {
   if (!Array.isArray(anyOf) || anyOf.length !== 2) return undefined;
   const chains = anyOf.map(record).map(schema => schema && follow(schema));
-  const number = chains.find(chain => numbers.includes(chain?.last.type));
-  const other = chains.find(chain => chain !== number);
-  if (!number || other?.last.type !== 'null') return undefined;
+  const value = chains.find(chain => chain?.last.type !== 'null');
+  const other = chains.find(chain => chain !== value);
+  if (!value || other?.last.type !== 'null') return undefined;
   if (other.parts.flatMap(Object.keys).some(key => key !== 'type' && key !== '$ref')) {
     return undefined;
   }
+  return other.limited || other.broken ? undefined : value;
+}
+
+// A label, scope or ID of its own could contradict the ones beside the `anyOf`.
+function numberOrNull(number: Chain | undefined) {
+  if (!number || !numbers.includes(number.last.type)) return undefined;
   // Like one beside a `type`, it could contradict the type.
   if (number.last.anyOf !== undefined) return undefined;
   const named = number.parts.some(part =>
@@ -337,6 +344,22 @@ function kindReader(follow: Follow): Allows {
 function hasFields(schema: Json) {
   return schema.type === 'object' && record(schema.properties) !== undefined;
 }
+// Only one shape of object can supply the fields. Another constraint could rule out null or
+// give the object a different shape.
+const constraints = [...refinements, ...refinementMaps, 'not', 'enum', 'const'];
+function objectOrNull(schema: Json, alternative: Chain | undefined) {
+  const { type } = schema;
+  if (alternative) {
+    return hasFields(alternative.last) && schema.properties === undefined
+      && !constraints.some(key =>
+        alternative.last[key] !== undefined || (key !== 'anyOf' && schema[key] !== undefined)
+      );
+  }
+  return Array.isArray(type) && type.length === 2 && type.includes('object')
+    && type.includes('null') && record(schema.properties) !== undefined
+    && !constraints.some(key => schema[key] !== undefined);
+}
+
 // Whether every item of a list is an object that lists its fields, whichever part of its schema says
 // what the items are.
 function holdsRows(list: Chain, follow: Follow) {
@@ -378,7 +401,7 @@ function overlooks({ parts, counted }: Chain) {
 }
 
 // What a schema says about a field, wherever the field is.
-type Facts = Omit<Field, 'path' | 'holder' | 'skipped' | 'lists' | 'list'>;
+type Facts = Omit<Field, 'path' | 'holder' | 'skipped' | 'lists' | 'list' | 'nullableParents'>;
 // A way from one schema to another: to a field, to what a map holds, to what a list holds, or to more
 // about the same value.
 type Edge = {
@@ -392,6 +415,7 @@ type Shape = {
   // The field itself first. The others can only be compared.
   facts: Facts[];
   readable: boolean;
+  nullableObject: boolean;
   // Why nothing inside it can be read either.
   closed: Element['skipped'];
   isList: boolean;
@@ -404,8 +428,10 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
   const { parts, last, broken, limited, rebased } = chain;
   const { type } = last;
   const inner = (node: Json) => follow(node, rebased);
-  const listsFields = hasFields(last);
-  const optional = type === undefined ? numberOrNull(last.anyOf, inner) : undefined;
+  const alternative = type === undefined ? alternativeToNull(last.anyOf, inner) : undefined;
+  const nullableObject = objectOrNull(last, alternative);
+  const listsFields = hasFields(last) || (nullableObject && !alternative);
+  const optional = numberOrNull(alternative);
   const number = declaredNumber(optional ? [optional.last.type, 'null'] : type);
   const unitsOf = (schemas: Json[]) =>
     new Set([...schemas, ...optional?.parts ?? []].flatMap(declaredUnits));
@@ -418,7 +444,7 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
   // An object that lists its fields is only their container, so its own title labels no value.
   // It can still publish an ID, which must not also belong to a field. So can a list of such objects.
   const isList = allows(schema, 'list', outer) && !allows(schema, 'other', outer);
-  const group = listsFields || (isList && holdsRows(chain, follow));
+  const group = listsFields || nullableObject || (isList && holdsRows(chain, follow));
   const say = (schemas: Json[]) => {
     const scopes = schemas.map(part => part['x-scope']).filter(scope => scope !== undefined);
     return { ...wording(group ? [] : schemas, 'title'), scopes, units: unitsOf(schemas) };
@@ -457,7 +483,11 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
         return each(key).flatMap(node => to('item', node, open));
       }),
       ...refinementMaps.flatMap(map).flatMap(([, node]) => to('same', node)),
-      ...refinements.flatMap(each).flatMap(node => to('same', node)),
+      ...refinements.flatMap(key => each(key).flatMap(node => {
+        const open = part === last && key === 'anyOf' && nullableObject
+          && node === alternative?.parts[0];
+        return to('same', node, open);
+      })),
     ];
   });
   return {
@@ -467,6 +497,7 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
       // What the definition says without the words beside the reference.
       ...(overlooked ? [{ ...own, ...say([last]), identity: identity(last) }] : []),
     ],
+    nullableObject,
     readable: plain && !listsFields && !conflicting.length && !overlooked,
     closed: broken ? 'reference' : limited ? 'unsupported' : undefined,
     isList,
@@ -486,6 +517,7 @@ type Visit = {
   list?: string[];
   // Whether a schema around it already says that its value is a list.
   isList: boolean;
+  nullableParents?: number[];
   fields: Field[];
   next: Visit[];
 };
@@ -520,14 +552,21 @@ function gather(root: Json, shapeOf: (schema: Json, rebased: boolean) => Shape, 
     // What an object in it holds, and what a list in it holds.
     const inRow = { lists: Math.min(visit.lists + 1, 2), list: visit.list ?? path };
     const inside = isList ? inRow : { lists: visit.lists, list: visit.list };
+    // A null object can stand in for numbers only. Text still has to be one of the listed words.
+    const readable = shape.readable
+      && (!visit.nullableParents || shape.facts[0].type !== undefined);
     visit.fields = shape.facts.map((facts, i): Field => ({
       ...facts,
       path: path as Field['path'],
       holder,
-      skipped: closed ?? (!i && shape.readable && path.length ? undefined : 'unsupported'),
+      nullableParents: visit.nullableParents,
+      skipped: closed ?? (!i && readable && path.length ? undefined : 'unsupported'),
       ...inside,
     }));
     const name = path.at(-1);
+    const parents = shape.nullableObject
+      ? [...visit.nullableParents ?? [], path.length - (visit.list?.length ?? 0)]
+      : visit.nullableParents;
     for (const { to, way, field, open } of shape.edges) {
       // The path so far already leads to the list.
       const step = way === 'field' ? inList?.[path.length] : undefined;
@@ -541,12 +580,17 @@ function gather(root: Json, shapeOf: (schema: Json, rebased: boolean) => Shape, 
       // Nothing is read from a list inside a list, so what is there does not have to be told apart.
       const deep = place.lists > 1;
       const nextHolder = same ? holder : name;
-      const nextClosed = open && !deep ? closed : closed ?? 'unsupported';
+      // Only a property may stand in for numbers. A series always needs an actual list.
+      const through = open && !deep && !(shape.nullableObject && !path.length)
+        && !(parents && way === 'item');
+      const nextClosed = through ? closed : closed ?? 'unsupported';
+      const nullableParents = nextClosed ? undefined : parents;
       const saysList = same && isList && !deep;
       const nextName = way === 'field' ? field : name;
       // One number for each way that can be told apart. No document has 2 ** 24 names.
-      const kind = (numberOf(nextHolder) * 2 ** 24 + numberOf(nextName)) * 36
-        + closures.indexOf(nextClosed) * 12 + place.lists * 4 + Number(shape.rebased) * 2
+      const kind = (numberOf(nextHolder) * 2 ** 24 + numberOf(nextName)) * 48
+        + (nullableParents ? 36 : closures.indexOf(nextClosed) * 12)
+        + place.lists * 4 + Number(shape.rebased) * 2
         + Number(saysList);
       const seen = counts.get(to) ?? new Map<number, number>();
       counts.set(to, seen);
@@ -558,6 +602,7 @@ function gather(root: Json, shapeOf: (schema: Json, rebased: boolean) => Shape, 
         path: way === 'field' ? [...path, field!] : path,
         holder: nextHolder,
         closed: nextClosed,
+        nullableParents,
         rebased: shape.rebased,
         lists: place.lists,
         list: place.list,

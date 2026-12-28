@@ -305,12 +305,13 @@ export function chooser(
     }
     measured.add(place);
     record(target, choice, w.scope);
-    const { list, type, nullable, values } = choice.item;
+    const { list, type, nullable, nullableParents, values } = choice.item;
     const selection: Selection = {
       name: w.name,
       path,
       type,
       nullable,
+      nullableParents,
       // Copies, because either list can change before a reply arrives.
       values: values?.slice(),
       accepted: acceptedValues(w)?.slice(),
