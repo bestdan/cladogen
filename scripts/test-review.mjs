@@ -5,9 +5,9 @@
 //                                [--lost-checks-result <result>] [--test-integrity-result <result>]
 //
 // Run from the repository root, with the pull request checked out and the base branch and main fetched from origin.
-// The two files are what those checks saved, and the two results are how they ended, or `pending`. It ends with 2 if the review must be corrected, and with 1 if the
-// review is sound and the pull request still does not pass. It asks GitHub only who wrote a comment or an issue that
-// the review links to.
+// The two files are what those checks saved, and the two results are how they ended, or `pending`. It ends with 2 if the
+// review must be corrected, and with 1 if the review is sound and the pull request still does not pass. It asks GitHub
+// only who wrote a comment or an issue that the review links to.
 //
 // It runs the bugs that the review gives, which is code from a comment. test-review-bugs.mjs says what that needs.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';

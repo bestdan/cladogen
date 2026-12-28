@@ -34,7 +34,7 @@ jobs:
             grep -q 'HTTP 404' "$RUNNER_TEMP/error" || { cat "$RUNNER_TEMP/error" >&2; return 1; }
           }
           if [ -n "$AUTHOR" ]; then
-            can="$(api "collaborators/$AUTHOR/permission" --jq .permission)"
+            can="$(maybe "collaborators/$AUTHOR/permission" --jq .permission)"
             case "$can" in
               admin | write) ;;
               *) echo "Nothing to do. $AUTHOR cannot push here, so that comment does not count."; exit ;;
