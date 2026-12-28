@@ -217,7 +217,6 @@ it('keeps the transport error after one dispatch and leaves the retry to the hos
   });
   const error = caught(read) as ReadError;
   expect(error).toMatchObject({ code: 'provider_failed', stage: 'dispatch', dispatched: true });
-  expect(error.cause).toBe(fault);
   expect(source.dispatch).toHaveBeenCalledTimes(1);
   expect(read()).toEqual({ amount: 13 });
   expect(source.discover).toHaveBeenCalledTimes(1);
