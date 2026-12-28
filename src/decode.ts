@@ -6,12 +6,15 @@ export type Value = number | string | null;
 export type Row = Record<string, Value>;
 
 // Where a reply holds one value or column, and what the contract and the caller allow there.
-export type Selection = Pick<Field, 'type' | 'nullable' | 'values'> & {
+export type Selection = Pick<Field, 'type' | 'nullable' | 'nullableParents' | 'values'> & {
   name: string;
   path: string[];
   accepted?: string[];
   basis: string;
 };
+
+// A null parent ends the path before the leaf. A null at the leaf still needs its own declaration.
+const nullParent = Symbol();
 
 // What a reply holds at a path of the contract.
 export function lookUp(
@@ -19,9 +22,11 @@ export function lookUp(
   path: string[],
   stage: FailureStage,
   target: FailureTarget,
+  nullableParents?: number[],
 ): unknown {
   let value = body;
-  for (const k of path) {
+  for (const [depth, k] of path.entries()) {
+    if (value === null && nullableParents?.includes(depth)) return nullParent;
     if (
       !value || typeof value !== 'object' || Array.isArray(value) || !Object.hasOwn(value, k)
     ) throw new ReadError('invalid_reply', stage, 'missing output', { target });
@@ -32,11 +37,12 @@ export function lookUp(
 
 export function decodeValue(
   body: unknown,
-  { path, type, nullable, values, accepted }: Selection,
+  { path, type, nullable, nullableParents, values, accepted }: Selection,
   stage: FailureStage,
   target: FailureTarget,
 ): Value {
-  const value = lookUp(body, path, stage, target);
+  const value = lookUp(body, path, stage, target, nullableParents);
+  if (value === nullParent) return null;
   if (accepted) {
     const listed = values?.find(item => item === value);
     if (listed === undefined) {

@@ -77,6 +77,15 @@ export const plantedBugs = [
     ],
   },
   {
+    rule: 'dev_docs/decisions/2026-12-28-read-numbers-in-nullable-objects.md',
+    bugs: [
+      ['one nullable object lets every parent be null', 'decode.ts', [
+        'nullableParents?.includes(depth)',
+        'nullableParents',
+      ]],
+    ],
+  },
+  {
     rule: 'dev_docs/verification.md',
     bugs: [
       ['a refresh restamps entries without revalidating them', 'session.ts', [
@@ -583,11 +592,11 @@ export const plantedBugs = [
         'number.limited',
       ]],
       ['a null that was not declared is returned', 'decode.ts', [
-        'value === null && nullable',
-        'value === null',
+        '(value === null && nullable)',
+        '(value === null)',
       ]],
       ['any value is returned for a number that may be null', 'decode.ts', [
-        'value === null && nullable',
+        '(value === null && nullable)',
         'nullable',
       ]],
       ['a fraction is returned for an integer', 'decode.ts', [
