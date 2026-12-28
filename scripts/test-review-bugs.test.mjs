@@ -242,7 +242,10 @@ describe('the bugs of a test review', { concurrency: 4 }, () => {
     const alone = await run(dir, { bugs });
     assert.deepEqual(alone, {
       ...nothing,
-      notes: ['divided: no old test that changed fails with it'],
+      notes: [
+        `divided: no old test that changed fails with it. But not every test in ${file} passes here `
+        + 'with no bug, so one may need fitting',
+      ],
     });
     const fits = await run(dir, {
       bugs,
@@ -309,7 +312,8 @@ describe('the bugs of a test review', { concurrency: 4 }, () => {
     assert.deepEqual(faults, []);
     assert.equal(lost.length, 1);
     assert.match(lost[0], /tests\/pay\.test\.ts: sorts made\. It fails with the bug unsorted/);
-    assert.deepEqual(notes, ['harmless: no old test that changed fails with it']);
+    assert.equal(notes.length, 1);
+    assert.match(notes[0], /^harmless: no old test that changed fails with it/);
   });
 
   it('needs the bug given for a new test to break each test with that name', async () => {
@@ -336,6 +340,21 @@ describe('the bugs of a test review', { concurrency: 4 }, () => {
       `${file}: costs passes with leaks`,
     ]);
     const both = await run(dir, { bugs, newTests: given('pays', 'divides', 'free') });
-    assert.deepEqual(both.unbroken, []);
+    assert.deepEqual([both.unbroken, both.faults], [[], []]);
+    // A bug that breaks neither is wrong, even though the others break both.
+    const more = await run(dir, {
+      bugs: [
+        ...bugs,
+        ...bugsOf({
+          harmless: inSrc('excessive', 'too much'),
+          crashes: inSrc('return price', 'process.abort(); return price'),
+        }),
+      ],
+      newTests: given('pays', 'divides', 'free', 'harmless', 'crashes'),
+    });
+    assert.deepEqual(more.unbroken, [`${file}: pays passes with harmless`]);
+    assert.deepEqual(more.faults, [
+      `with the bug crashes, a run never ends, or crashes, at ${file}: pays`,
+    ]);
   });
 });

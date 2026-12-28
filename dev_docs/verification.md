@@ -288,7 +288,7 @@ A pull request that changes neither the README nor anything that a test reads, a
 
 **It runs the bugs that the review gives, and those come from a comment on a public repository.** It checks each patch and applies it
 only to temporary copies, but it cannot make the code safe to run. So run it only where there are no secrets and only read access. It
-refuses to run a bug if `GITHUB_TOKEN` or `GH_TOKEN` is set. Running a bug needs no network.
+refuses to run a bug or a fitted test if `GITHUB_TOKEN` or `GH_TOKEN` is set. Running one needs no network.
 
 #### The review
 
@@ -366,6 +366,8 @@ Each entry in `fittedTests` has:
 
 Give one if an old test that shows a loss no longer passes on the new `src`, such as after a name changed.
 
+**Name a test as it runs in `names`, and in an entry of `newTests` with a `bug`.** For a table, that is `halves 4` and not `halves %s`.
+
 Only tests that fail count. A bug that makes a test crash, never end or fail to load shows nothing, so give another one. The old tests in
 `tests/reuse.test.ts` are slow, so they are not asked about a bug that is given for a new test.
 
@@ -389,7 +391,7 @@ question and the words of the promise.
 | Every quotation is in its document on the base branch                | The reviewing agent | Quote the document exactly                                      |
 | No document contradicts an expected answer                           | The author          | Correct the test, or the code that gives that answer            |
 | Every lost mutant belongs to a dropped promise                       | The author          | Put the check back                                              |
-| Every bug and fitted test applies, and every run with one finishes   | The reviewing agent | Correct the patch, or give another bug                          |
+| Every bug and fitted test applies, and every bug gives a result      | The reviewing agent | Correct the patch, or give another bug                          |
 | Every fitted old test passes with no bug                             | The reviewing agent | Correct the fitted test                                         |
 | Every bug given for a new test breaks it                             | The reviewing agent | Give another bug, or leave `bug` out if none breaks the test    |
 | Every new test that no mutant breaks has a bug that does             | The author          | Change the test so that it checks something, or take it out     |

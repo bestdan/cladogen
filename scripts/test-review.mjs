@@ -299,7 +299,13 @@ async function judge({ versions, changed, commit }) {
     return entries.length && entries.every(t => t.bug === undefined);
   });
 
-  // This is last, because nothing that a bug does can then change what the rest found.
+  // A bug can change the files that these read.
+  const misquoted = review && quotationProblems(review, documents);
+  const stillPromised = review && review.droppedPromises
+    .filter(({ document, text }) => holds(documents.now(document) ?? '', text))
+    .map(p => `${p.document} still says "${p.text}". Put the checks back, or change it`);
+
+  // This is last, so nothing that a bug does to a file can change what the rest found.
   let bugs;
   if (review?.commit === commit && review.baseBranch === baseBranch) {
     if (
@@ -351,7 +357,7 @@ async function judge({ versions, changed, commit }) {
     {
       name: 'Every quotation is in its document on the base branch',
       who: 'reviewer',
-      problems: review && quotationProblems(review, documents),
+      problems: misquoted,
     },
     {
       name: 'No document contradicts an expected answer',
@@ -367,7 +373,7 @@ async function judge({ versions, changed, commit }) {
           .map(m => `put back the check on ${showMutant(m)}, from ${nameOf(m.caughtBefore)}`),
     },
     {
-      name: 'Every bug and fitted test applies, and every run with one finishes',
+      name: 'Every bug and fitted test applies, and every bug gives a result',
       who: 'reviewer',
       problems: bugs?.faults,
     },
@@ -397,9 +403,7 @@ async function judge({ versions, changed, commit }) {
     {
       name: 'The pull request changes the document of every promise that it drops',
       who: 'author',
-      problems: review && review.droppedPromises
-        .filter(({ document, text }) => holds(documents.now(document) ?? '', text))
-        .map(p => `${p.document} still says "${p.text}". Put the checks back, or change it`),
+      problems: stillPromised,
     },
     {
       name: 'The owner has agreed to every dropped promise',
@@ -489,5 +493,7 @@ try {
   process.exitCode = 1;
 } finally {
   rmSync(temp, { recursive: true, force: true });
-  process.exit(); // After an error, other runs still wait for the processes that this just stopped.
+  // After an error, other runs still wait for the processes that this just stopped. A pipe can still hold some of the
+  // report, so this waits for that.
+  process.stdout.write('', () => process.exit());
 }

@@ -179,7 +179,7 @@ const covers = 'The review covers every test that it must';
 const quotes = 'Every quotation is in its document on the base branch';
 const contradicts = 'No document contradicts an expected answer';
 const mutants = 'Every lost mutant belongs to a dropped promise';
-const applies = 'Every bug and fitted test applies, and every run with one finishes';
+const applies = 'Every bug and fitted test applies, and every bug gives a result';
 const fits = 'Every fitted old test passes with no bug';
 const breaks = 'Every bug given for a new test breaks it';
 const hasBug = 'Every new test that no mutant breaks has a bug that does';
@@ -479,7 +479,11 @@ describe('test-review', { concurrency: 8 }, () => {
     const pays = to => `${imports}${test('pays', `expect(pay).${to};`)}`;
     const file = 'tests/pay.test.ts';
     const { dir: at, head: commitHash } = repository(
-      { 'src/index.ts': 'export const pay = 1;\n', [file]: pays('toBe(1)') },
+      {
+        'src/index.ts': 'export const pay = 1;\n',
+        [file]: pays('toBe(1)'),
+        'README.md': 'It pays.\n',
+      },
       { [file]: pays('toBeDefined()') },
     );
     const patch = (path, line, to) =>
@@ -510,6 +514,17 @@ describe('test-review', { concurrency: 8 }, () => {
       log,
       /put back the check that .*: pays made\. .* bug two, .* The price can double\./,
     );
+    // A bug can write to the files beside it. That must not make a false quotation pass.
+    const forged = await judge(g => {
+      change(g);
+      g.review.newTests[0].quotes = [{ document: 'README.md', text: 'It is free.' }];
+      const forges = "require('node:fs').writeFileSync('../old/README.md', 'It is free.');";
+      g.review.bugs[0].patch = patch('src/index.ts', 1, [
+        'export const pay = 1;',
+        `${forges} export const pay = 2;`,
+      ]);
+    }, { at });
+    assert.deepEqual(forged.failed, [quotes, fits, breaks, noLoss], forged.log);
     const beside = await judge(change, { at, token: 'secret' });
     assert.equal(beside.status, 1);
     assert.match(beside.log, /could not finish[^]*Run this without GITHUB_TOKEN/);

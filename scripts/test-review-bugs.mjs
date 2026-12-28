@@ -221,12 +221,20 @@ export async function runBugs({ versions: { old, now }, changed, review, temp, p
       });
       const outcomes = await ask(jobs.map(({ job }) => job));
       jobs.forEach(({ bug, tests }, i) => {
+        // A test that fails settles what these tests say of the bug, even if another run did not finish.
         const verdict = judge(tests, outcomes[i]);
         if (verdict.by || verdict.unfinished && !known.has(bug)) known.set(bug, verdict);
       });
     }
     return bug => known.get(bug) ?? {};
   }
+
+  // The old files that cannot say everything about a bug, because something in them fails with no bug.
+  const cannotRun = ({ ran }) =>
+    [...ran].filter(([file, { error, tests }]) =>
+      !fits.some(fit => fit.file === file)
+      && (error !== undefined || tests.some(t => t.status === 'failed'))
+    ).map(([file]) => file);
 
   try {
     const fitted = fits.map(({ file, names, files }) =>
@@ -274,8 +282,17 @@ export async function runBugs({ versions: { old, now }, changed, review, temp, p
       const { by: byNew, unfinished: newUnfinished } = newSays(bug);
       const why = unfinished ?? newUnfinished;
       if (why) found.faults.push(`with the bug ${bug.id}, ${why}`);
-      else if (!by) found.notes.push(`${bug.id}: no old test that changed fails with it`);
-      else if (byNew) {
+      else if (!by) {
+        const silent = [...new Set(sides.get(bug).flatMap(cannotRun))];
+        found.notes.push(
+          `${bug.id}: no old test that changed fails with it`
+            + (silent.length
+              ? `. But not every test in ${
+                silent.join(', ')
+              } passes here with no bug, so one may need fitting`
+              : ''),
+        );
+      } else if (byNew) {
         found.notes.push(`${bug.id}: ${nameOf(by)} caught it, and ${nameOf(byNew)} does now`);
       } else {
         found.lost.push(
@@ -285,9 +302,10 @@ export async function runBugs({ versions: { old, now }, changed, review, temp, p
       }
     }
 
-    // Two tests can share a name, and then each must fail with one of the bugs given for that name.
+    // Two tests can share a name. Then each must fail with one of the bugs given for that name, and each of those bugs
+    // must break one of the tests.
     const byId = new Map(patched.map(bug => [bug.id, bug]));
-    const checks = [...Map.groupBy(given, nameOf).values()].flatMap(entries => {
+    const groups = [...Map.groupBy(given, nameOf).values()].map(entries => {
       const [{ file, name }] = entries;
       const own = [false, true].flatMap(slow => passing(after, slow))
         .filter(t => t.file === file && t.name === name);
@@ -295,21 +313,32 @@ export async function runBugs({ versions: { old, now }, changed, review, temp, p
         found.unbroken.push(`no test ${nameOf({ file, name })} passes here with no bug`);
       }
       const ids = [...new Set(entries.map(t => t.bug))].filter(id => byId.has(id));
-      return own.map(test => ({ test, ids }));
+      return { own, ids };
     });
     const copies = new Map(
-      [...new Set(checks.flatMap(({ ids }) => ids))]
+      [...new Set(groups.flatMap(({ ids }) => ids))]
         .map(id => [id, copyWith(now.dir, byId.get(id).files)]),
     );
-    const jobs = checks.flatMap(({ test, ids }) => ids.map(id => jobFor(copies.get(id), [test])));
-    const outcomes = await ask(jobs);
-    for (const { test, ids } of checks) {
-      const said = ids.map((id, i) => ({ id, ...judge([test], outcomes[i]) }));
-      outcomes.splice(0, ids.length);
-      if (!ids.length || said.some(({ by }) => by)) continue; // With no ID left, the patch was refused.
-      const stuck = said.find(({ unfinished }) => unfinished);
-      if (stuck) found.faults.push(`with the bug ${stuck.id}, ${stuck.unfinished}`);
-      else found.unbroken.push(`${nameOf(test)} passes with ${ids.join(', ')}`);
+    const pairs = groups.flatMap(({ own, ids }) =>
+      own.flatMap(test => ids.map(id => ({ own, test, id })))
+    );
+    const outcomes = await ask(pairs.map(({ test, id }) => jobFor(copies.get(id), [test])));
+    const said = pairs.map((pair, i) => ({ ...pair, ...judge([pair.test], outcomes[i]) }));
+    for (const { own, ids } of groups) {
+      const inGroup = said.filter(s => s.own === own);
+      const needOne = runs => {
+        if (!runs.length || runs.some(({ by }) => by)) return;
+        const stuck = runs.find(({ unfinished }) => unfinished);
+        if (stuck) found.faults.push(`with the bug ${stuck.id}, ${stuck.unfinished}`);
+        else {
+          const passed = [...new Set(runs.map(({ id }) => id))].join(', ');
+          found.unbroken.push(`${nameOf(runs[0].test)} passes with ${passed}`);
+        }
+      };
+      for (const id of ids) needOne(inGroup.filter(s => s.id === id));
+      // If no bug breaks anything here, the lines above say so.
+      if (!inGroup.some(({ by }) => by)) continue;
+      for (const test of own) needOne(inGroup.filter(s => s.test === test));
     }
     return found;
   } finally {
