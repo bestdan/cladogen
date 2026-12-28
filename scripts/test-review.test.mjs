@@ -447,6 +447,13 @@ describe('test-review', { concurrency: 8 }, () => {
     assert.match(log, /it failed and lists no lost check/);
   });
 
+  it('says that a check has not finished, whatever file is there', async () => {
+    const args = ['--lost-checks-result=pending', '--test-integrity-result=pending'];
+    const { status, log, failed } = await judge(undefined, { args });
+    assert.deepEqual([failed, status], [[lostChecks, integrity], 1], log);
+    assert.equal(log.match(/it has not finished yet/g).length, 2);
+  });
+
   it('lists what a review must cover when there is none, or when its form is wrong', async () => {
     const none = await judge(g => delete g.review);
     assert.deepEqual([none.failed, none.status], [[form, covers], 2], none.log);
