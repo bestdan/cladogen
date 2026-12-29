@@ -46,6 +46,15 @@ const forms: [string, Loose, unknown[]][] = [
     'x-unit': 'mm',
     anyOf: [{ ...number, description: 'Unit: mm' }, none],
   }, [13.5, null]],
+  ['a nullable type with matching anyOf branches', {
+    type: ['number', 'null'],
+    'x-unit': 'mm',
+    anyOf: [number, none],
+  }, [13.5, null]],
+  ['a nullable anyOf whose number repeats its type in another anyOf', {
+    'x-unit': 'mm',
+    anyOf: [{ ...number, anyOf: [number] }, none],
+  }, [13.5, null]],
 ];
 it.each(forms)('reads %s, and only the values it declares', (_, form, admitted) => {
   const { read } = fixture({ ...facts, ...form });
@@ -68,8 +77,11 @@ const unreadable: [string, Loose][] = [
     'x-unit': 'mm',
     anyOf: [{ ...number, 'x-unit': 'cm' }, none],
   }],
-  // A type beside an anyOf could hide what the anyOf says, so even a pair that agrees is not read.
-  ['a type beside an anyOf that agrees', { ...number, 'x-unit': 'mm', anyOf: [number, none] }],
+  ['a non-nullable type beside an anyOf with null', {
+    ...number,
+    'x-unit': 'mm',
+    anyOf: [number, none],
+  }],
   ['a type beside an anyOf of text or null', {
     ...number,
     'x-unit': 'mm',
@@ -112,9 +124,140 @@ const unreadable: [string, Loose][] = [
     anyOf: [{ ...number, anyOf: [{ type: 'string' }, none] }, none],
   }],
   ['a oneOf', { 'x-unit': 'mm', oneOf: [number, none] }],
+  // A label, scope or ID inside an anyOf could contradict the one beside it, whatever the type says.
+  ['a type beside an anyOf with its own label', {
+    ...number,
+    'x-unit': 'mm',
+    anyOf: [{ ...number, title: 'Snow' }],
+  }],
+  ['a type beside an anyOf with its own scope', {
+    ...number,
+    'x-unit': 'mm',
+    anyOf: [{ ...number, 'x-scope': 'Forecast' }],
+  }],
+  ['a type beside an anyOf with its own ID', {
+    ...number,
+    'x-unit': 'mm',
+    anyOf: [{ ...number, 'x-identity': { id: 'snow', version: '1' } }],
+  }],
+  ['an anyOf whose number has a label inside its own anyOf', {
+    'x-unit': 'mm',
+    anyOf: [{ ...number, anyOf: [{ ...number, title: 'Snow' }] }, none],
+  }],
+  ['a nullable type beside an allOf of only null', {
+    type: ['number', 'null'],
+    'x-unit': 'mm',
+    allOf: [none],
+  }],
+  ['a nullable type beside an anyOf of only null', {
+    type: ['number', 'null'],
+    'x-unit': 'mm',
+    anyOf: [none],
+  }],
+  ['a nullable type beside an allOf of both a number and null', {
+    type: ['number', 'null'],
+    'x-unit': 'mm',
+    allOf: [number, none],
+  }],
 ];
 it.each(unreadable)('refuses %s without dispatching', (_, form) => {
   const { read, execute } = fixture({ ...facts, ...form });
+  expect(read).toThrow(refusal('incompatible_definition', 'incompatible representation'));
+  expect(execute).not.toHaveBeenCalled();
+});
+
+const combiners = ['allOf', 'anyOf', 'oneOf'];
+const definitions =
+  '#/paths/~1stations~1{code}~1rain/get/responses/200/content/application~1json/schema/$defs/';
+
+it.each(combiners)('refuses a different unit in %s without dispatching', keyword => {
+  const { read, execute } = fixture({
+    ...facts,
+    ...number,
+    description: 'Unit: mm',
+    [keyword]: [{ ...number, description: 'Unit: inches' }],
+  });
+  expect(read).toThrow(refusal('incompatible_definition', 'incompatible representation'));
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it.each(combiners)('refuses a different type in %s without dispatching', keyword => {
+  const { read, execute } = fixture({
+    ...facts,
+    ...number,
+    description: 'Unit: mm',
+    [keyword]: [{ type: 'integer', 'x-unit': 'mm' }],
+  });
+  expect(read).toThrow(refusal('incompatible_definition', 'incompatible representation'));
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it.each(combiners)('reads a field when %s repeats its type and unit', keyword => {
+  const { read } = fixture({
+    ...facts,
+    ...number,
+    description: 'Unit: mm',
+    [keyword]: [{ ...number, 'x-unit': 'mm' }],
+  });
+  expect(read(13.5)).toEqual({ amount: 13.5 });
+});
+
+it.each(combiners)('reads a field when %s only adds a minimum', keyword => {
+  const { read } = fixture({
+    ...facts,
+    ...number,
+    description: 'Unit: mm',
+    [keyword]: [{ minimum: 0 }],
+  });
+  expect(read()).toEqual({ amount: 13 });
+});
+
+it('refuses a different unit reached through a reference inside two combinations', () => {
+  const { schema, read, execute } = fixture({
+    ...facts,
+    ...number,
+    'x-unit': 'mm',
+    allOf: [{ anyOf: [{ $ref: definitions + 'Inches' }] }],
+  });
+  schema.$defs = { Inches: { ...number, 'x-unit': 'in' } };
+  expect(read).toThrow(refusal('incompatible_definition', 'incompatible representation'));
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it('reads an allOf with a boolean schema and a recursive local reference', () => {
+  const limits = { $ref: definitions + 'Limits' };
+  const { schema, read } = fixture({
+    ...facts,
+    ...number,
+    'x-unit': 'mm',
+    allOf: [true, limits],
+  });
+  schema.$defs = { Limits: { minimum: 0, allOf: [limits] } };
+  expect(read()).toEqual({ amount: 13 });
+});
+
+it('refuses a nested nullable type beside a non-nullable number', () => {
+  const { read, execute } = fixture({
+    ...facts,
+    ...number,
+    'x-unit': 'mm',
+    allOf: [{ type: ['number', 'null'] }],
+  });
+  expect(read).toThrow(refusal('incompatible_definition', 'incompatible representation'));
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it('refuses a label reached through an allOf and also through an anyOf', () => {
+  const shared = { $ref: definitions + 'Snow' };
+  const { schema, read, execute } = fixture({
+    ...facts,
+    ...number,
+    'x-unit': 'mm',
+    allOf: [shared],
+    anyOf: [shared],
+  });
+  // The label is one level down, so both ways reach the same schema and not only equal references.
+  schema.$defs = { Snow: { allOf: [{ ...number, title: 'Snow' }] } };
   expect(read).toThrow(refusal('incompatible_definition', 'incompatible representation'));
   expect(execute).not.toHaveBeenCalled();
 });
@@ -149,6 +292,11 @@ const rivals: [string, FailureCode, Loose][] = [
     ...number,
     'x-unit': 'mm',
     anyOf: [number, none],
+  }],
+  // It states no unit of its own, so it cannot be read, but it may be the one the caller wants.
+  ['the label on a number whose only unit is inside an anyOf', 'ambiguous_match', {
+    ...number,
+    anyOf: [{ ...number, 'x-unit': 'mm' }],
   }],
   ['the ID on an anyOf in another unit', 'invalid_publication', {
     title: 'Snow',

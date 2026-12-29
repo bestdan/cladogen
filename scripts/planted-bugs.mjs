@@ -567,8 +567,8 @@ export const plantedBugs = [
         'units: unitsOf(schemas) };',
         'units: units.size < 2 ? units : new Set() };',
       ]],
-      ['a type hides the anyOf beside it', 'document.ts', [
-        '(optional !== undefined || last.anyOf === undefined)',
+      ['a type hides the schemas combined with it', 'document.ts', [
+        "!conflictsWithNumber(chain, number, units, follow, () => allows(schema, 'other', outer))",
         'true',
       ]],
       ['a type beside an anyOf is dropped from a tie', 'document.ts', [
@@ -583,13 +583,25 @@ export const plantedBugs = [
         "other.parts.flatMap(Object.keys).some(key => key !== 'type' && key !== '$ref')",
         'false',
       ]],
-      ['an anyOf inside an anyOf is ignored', 'document.ts', [
-        'number.last.anyOf !== undefined',
-        'false',
+      ['a combination inside a combination is ignored', 'document.ts', [
+        'pending.push({ counted: nested.counted, rebased: nested.rebased, inAnyOf: below });',
+        '',
       ]],
       ['a label, scope or ID inside an anyOf is ignored', 'document.ts', [
-        'named || number.limited',
-        'number.limited',
+        'if (below && nested.parts.some(labelled)) return true;',
+        '',
+      ]],
+      ['a schema already seen in an allOf is skipped in an anyOf', 'document.ts', [
+        'seen[Number(below)].has(nested)',
+        'seen.some(known => known.has(nested))',
+      ]],
+      ['a nested unit counts for nothing when none stands outside', 'document.ts', [
+        'declaredUnits(rest).some(',
+        'units.size > 0 && declaredUnits(rest).some(',
+      ]],
+      ['a nested null alone passes for a number', 'document.ts', [
+        'namesNull && !admitsNumber()',
+        'false',
       ]],
       ['a null that was not declared is returned', 'decode.ts', [
         '(value === null && nullable)',

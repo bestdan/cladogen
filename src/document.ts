@@ -262,7 +262,8 @@ const contentMaps = ['properties', 'patternProperties'];
 const mapContents = ['additionalProperties', 'unevaluatedProperties'];
 const listContents = ['items', 'prefixItems', 'unevaluatedItems', 'contains'];
 const refinementMaps = ['dependentSchemas'];
-const refinements = ['allOf', 'anyOf', 'oneOf', 'if', 'then', 'else'];
+const combinations = ['allOf', 'anyOf', 'oneOf'];
+const refinements = [...combinations, 'if', 'then', 'else'];
 
 // The one alternative to a pure null, in either order. Follow both as the reply walk does.
 function alternativeToNull(anyOf: unknown, follow: (node: Json) => Chain) {
@@ -277,18 +278,17 @@ function alternativeToNull(anyOf: unknown, follow: (node: Json) => Chain) {
   return other.limited || other.broken ? undefined : value;
 }
 
-// A label, scope or ID of its own could contradict the ones beside the `anyOf`.
-function numberOrNull(number: Chain | undefined) {
-  if (!number || !numbers.includes(number.last.type)) return undefined;
-  // Like one beside a `type`, it could contradict the type.
-  if (number.last.anyOf !== undefined) return undefined;
-  const named = number.parts.some(part =>
-    text(part.title) !== undefined || part['x-scope'] !== undefined || identity(part) !== undefined
-  );
-  return named || number.limited || overlooks(number) ? undefined : number;
+function labelled(part: Json) {
+  return text(part.title) !== undefined || part['x-scope'] !== undefined
+    || identity(part) !== undefined;
 }
 
-function declaredNumber(type: unknown): Pick<Field, 'type' | 'nullable'> | undefined {
+function numberOrNull(number: Chain | undefined) {
+  if (!number || !numbers.includes(number.last.type)) return undefined;
+  return number.limited || overlooks(number) ? undefined : number;
+}
+
+function declaredNumber(type: unknown): { type: Numeric; nullable: boolean } | undefined {
   const nullable = Array.isArray(type) && type.length === 2 && type.includes('null');
   const found = nullable ? type.find(name => name !== 'null') : type;
   return numbers.includes(found) ? { type: found as Numeric, nullable } : undefined;
@@ -405,6 +405,51 @@ function declaredUnits(schema: Json) {
     ...(description?.startsWith(unitPrefix) ? [description.slice(unitPrefix.length)] : []),
   ];
 }
+
+// These parts describe the same value. A field or an item describes a different value. Inside an
+// `anyOf`, a label, scope or ID of its own could contradict the ones beside it.
+function conflictsWithNumber(
+  chain: Chain,
+  number: NonNullable<ReturnType<typeof declaredNumber>>,
+  units: Set<unknown>,
+  follow: Follow,
+  admitsNumber: () => boolean,
+) {
+  // Kept apart, because a part reached both ways must still be checked as part of an `anyOf`.
+  const seen = [new Set<Chain>(), new Set<Chain>()];
+  const pending = [{ counted: chain.counted, rebased: chain.rebased, inAnyOf: false }];
+  let namesNull = false;
+  for (const { counted, rebased, inAnyOf } of pending) {
+    for (const part of counted) {
+      for (const keyword of combinations) {
+        const branches = part[keyword];
+        if (!Array.isArray(branches)) continue;
+        for (const branch of branches) {
+          const schema = record(branch);
+          if (!schema) continue;
+          const nested = follow(schema, rebased);
+          const below = inAnyOf || keyword === 'anyOf';
+          if (seen[Number(below)].has(nested)) continue;
+          seen[Number(below)].add(nested);
+          if (below && nested.parts.some(labelled)) return true;
+          for (const { type, ...rest } of nested.counted) {
+            const numeric = declaredNumber(type);
+            const agrees = type === 'null'
+              ? number.nullable
+              : numeric?.type === number.type && (!numeric.nullable || number.nullable);
+            if (type !== undefined && !agrees) return true;
+            if (declaredUnits(rest).some(unit => !units.has(unit))) return true;
+            namesNull ||= type === 'null';
+          }
+          pending.push({ counted: nested.counted, rebased: nested.rebased, inAnyOf: below });
+        }
+      }
+    }
+  }
+  // A part that is only null agrees only if the whole schema still admits a number.
+  return namesNull && !admitsNumber();
+}
+
 // Whether the publisher wrote something beside a reference that OpenAPI 3.0 says to ignore, but that
 // Cladogen compares.
 function overlooks({ parts, counted }: Chain) {
@@ -450,10 +495,10 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
   const unitsOf = (schemas: Json[]) =>
     new Set([...schemas, ...optional?.parts ?? []].flatMap(declaredUnits));
   const units = unitsOf(parts);
-  // A number whose units disagree, or whose `type` an `anyOf` could contradict, is not read. It may
-  // be the one the caller wants, so it still counts as a tie.
+  // A number whose declarations disagree may be the one the caller wants, so it still counts as a tie.
   const plain = number
-    ? units.size < 2 && (optional !== undefined || last.anyOf === undefined)
+    ? units.size < 2
+      && !conflictsWithNumber(chain, number, units, follow, () => allows(schema, 'other', outer))
     : scalars.includes(type);
   // An object that lists its fields is only their container, so its own title labels no value.
   // It can still publish an ID, which must not also belong to a field. So can a list of such objects.
