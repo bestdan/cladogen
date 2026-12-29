@@ -463,6 +463,8 @@ document directly in `dev_docs`.
 - **Show that the owner read a question.** CI knows only that it was printed.
 - **Tell a broken promise from one that is kept.** The reviewing agent judges that. The planted bugs behind each promise are the
   other protection.
+- **Notice weaker planted bugs.** A change to the bugs that an entry names prints no question, and `test-integrity` checks only that
+  each name exists and that a test notices the bug. The owner sees such a change only in the diff.
 - **Judge new words.** An entry with one word changed counts as changed. The owner sees both versions, and has to notice.
 - **See a break in a change that needs no review,** such as one to `src` alone. If it changes an entry, its questions are still
   printed. The merge policy keeps every such change for the owner.

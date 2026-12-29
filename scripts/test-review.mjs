@@ -212,6 +212,10 @@ function promisesIn({ old, now }) {
   return { base, before: read(old), after: read(now) };
 }
 
+// A branch that is older than the file did not take it away.
+const formOfPromises = (versions, { after }) =>
+  changedPaths(versions).includes(promisesFile) ? after.problems : [];
+
 async function judge({ versions, changed, commit, promises }) {
   const { old, now } = versions;
   const { hasTest, newAndChangedTests } = await import('./test-review-tests.mjs');
@@ -353,7 +357,7 @@ async function judge({ versions, changed, commit, promises }) {
     {
       name: `${promisesFile} has the right form`,
       who: 'author',
-      problems: promises.after.problems,
+      problems: formOfPromises(versions, promises),
     },
     {
       name: 'Every broken promise has its own entry changed or removed',
@@ -489,10 +493,17 @@ try {
   console.log(`Test review of ${commit} into ${show(baseBranch)}\n`);
   if (!changed.old.length && !changed.now.length && !changedPaths(versions).includes('README.md')) {
     reportQuestions(promises);
-    console.log(
-      'Passed. This needs no review, because neither the README nor anything that a test reads changed, '
-        + 'apart from src.',
-    );
+    const problems = formOfPromises(versions, promises);
+    if (problems.length) {
+      console.log(`For the author: ${promisesFile} does not have the right form:`);
+      for (const problem of problems) console.log(`  - ${show(problem)}`);
+      process.exitCode = 1;
+    } else {
+      console.log(
+        'Passed. This needs no review, because neither the README nor anything that a test reads changed, '
+          + 'apart from src.',
+      );
+    }
   } else {
     const result = await judge({ versions, changed, commit, promises });
     reportQuestions(promises, result.broken);

@@ -14,7 +14,7 @@ const temp = mkdtempSync(join(tmpdir(), 'test-review-test-'));
 function write(dir, files) {
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
-    if (content === null) rmSync(join(dir, path));
+    if (content === null) rmSync(join(dir, path), { force: true });
     else writeFileSync(join(dir, path), content);
   }
 }
@@ -430,6 +430,23 @@ describe('test-review', { concurrency: 8 }, () => {
     assert.doesNotMatch(log, /FOR THE OWNER/);
   });
 
+  it('does not blame a branch that is older than the promises for having none', async () => {
+    const { dir: at, head: commitHash } = repository(
+      { ...old, [promisesFile]: null },
+      { 'README.md': 'New.\n' },
+    );
+    const git = (...args) => execFileSync('git', args, { cwd: at, encoding: 'utf8' }).trim();
+    git('checkout', '--quiet', '--detach', 'origin/main');
+    const next = commit(at, { [promisesFile]: promises(notNegative, currency) });
+    git('update-ref', 'refs/remotes/origin/main', next);
+    git('checkout', '--quiet', 'old');
+    const { status, log } = await judge(g => {
+      breaking(commitHash)(g);
+      g.review.promises[0].answer = 'kept';
+    }, { at });
+    assert.equal(status, 0, log);
+  });
+
   it('passes a broken promise whose own entry changed, with a question near the top', async () => {
     const long = `A price is never negative, ${'except on a very special day, '.repeat(20)}or so.`;
     const changedTo = {
@@ -487,6 +504,10 @@ describe('test-review', { concurrency: 8 }, () => {
     const { status, log, failed } = await judge(breaking(commitHash), { at });
     assert.deepEqual([failed, status], [[promisesForm], 1], log);
     assert.match(log, /there is no file dev_docs\/promises\.md/);
+    const alone = await judge(undefined, { at: repository(old, { [promisesFile]: null }).dir });
+    assert.equal(alone.status, 1, alone.log);
+    assert.match(alone.log, /stop promising[^]*there is no file dev_docs\/promises\.md/);
+    assert.doesNotMatch(alone.log, /Passed/);
     const none = repository({ ...old, [promisesFile]: 'None.\n' }, now);
     const stops = await judge(undefined, { at: none.dir });
     assert.equal(stops.status, 1);
