@@ -401,7 +401,10 @@ export function outputs(
             ? combined.textual
             : combined.numeric && combined.units.has(wanted.unit)));
     });
-  if (removed && combinedMatches().length) {
+  // A part of a number can fit a notice although the whole cannot be read.
+  const unfit = new Set(searched.filter(field => field.unfit).map(field => field.value));
+  const stillLive = (field: Field) => !!acceptedValues(wanted) || !unfit.has(field.value);
+  if (removed && combinedMatches().some(stillLive)) {
     throw new ReadError('invalid_publication', stage, 'removal notice for a live output', {
       target,
     });

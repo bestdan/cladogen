@@ -192,6 +192,37 @@ it.each([
   expect(fixture({ a: rain, b: split(b, 'allOf', ['title']) }).read()).toEqual({ rain: 13 });
 });
 
+it('does not count a nested object that may be null, whose title labels no value', () => {
+  const part = { title: 'Rainfall', type: ['object', 'null'], properties: {} };
+  const b = { 'x-scope': 'Observed', allOf: [part] };
+  expect(fixture({ a: rain, b }).read()).toEqual({ rain: 13 });
+});
+
+it.each([
+  ['a nested null that its type does not allow', { allOf: [{ type: 'null' }] }],
+  ['an ID that differs', { 'x-identity': identity, allOf: [{ 'x-identity': { id: 'b' } }] }],
+  ['another version of its ID', {
+    'x-identity': identity,
+    allOf: [{ 'x-identity': { id: 'rain' } }],
+  }],
+])('counts a split rival in another unit with %s', (_name, extra) => {
+  const b = { ...rain, description: 'Unit: in', ...extra };
+  expect(fixture({ a: rain, b: split(b, 'oneOf', ['title']) }).read)
+    .toThrow(refusal('ambiguous_match'));
+});
+
+it('counts a split column as a rival in its list', () => {
+  const column = caller.outputs[0];
+  const request = { ...caller, outputs: [{ name: 'rows', key: null, columns: [column] }] };
+  const series = request as unknown as MixedRequirement;
+  const rows = (b: Schema) => ({
+    rows: { type: 'array', items: { type: 'object', properties: { a: rain, b } } },
+  });
+  for (const b of [rain, split(rain, 'allOf', ['title'])]) {
+    expect(fixture(rows(b), [], series).read).toThrow(refusal('ambiguous_match'));
+  }
+});
+
 it('does not judge a part of a split string without its type', () => {
   const part = { 'x-scope': 'Observed', allOf: [{ title: 'Rainfall' }] };
   const b = { type: 'string', allOf: [part] };
@@ -270,6 +301,33 @@ it('leaves a split field that cannot be read removed, as when written in full', 
     expect(fixture({ b: schema }, [notice]).read).toThrow(refusal('removed'));
   }
 });
+
+it.each([
+  ['conflicting types', { ...rain, allOf: [{ type: 'string' }] }],
+  [
+    'a part that fits alone',
+    { ...rain, allOf: [{ type: 'string', allOf: [{ title: 'Rainfall' }] }] },
+  ],
+  [
+    'a place in a map',
+    { type: 'object', additionalProperties: split(rain, 'allOf', ['title']) },
+  ],
+])('keeps a split number with %s removed', (_name, b) => {
+  const notice = { labels: ['Rainfall'], scope: 'Observed', unit: 'mm' };
+  expect(fixture({ b }, [notice]).read).toThrow(refusal('removed'));
+});
+
+it.each([['title'], ['type', 'enum']])(
+  'refuses a removal notice for text with nested %s',
+  (...keys) => {
+    const b = { title: 'Condition', 'x-scope': 'Observed', type: 'string', enum: ['wet'] };
+    const output = { ...caller.outputs[0], label: 'Condition', type: 'string', unit: undefined };
+    const request = { ...caller, outputs: [{ ...output, values: ['wet'] }] };
+    const notice = { labels: ['Condition'], scope: 'Observed', type: 'string' };
+    expect(fixture({ b: split(b, 'allOf', keys) }, [notice], request).read)
+      .toThrow(refusal('invalid_publication', 'removal notice for a live output'));
+  },
+);
 
 it.each(['title', 'x-scope', 'description'])(
   'refuses a removal notice for a live output with nested %s',

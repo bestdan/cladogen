@@ -493,12 +493,15 @@ function combinedFacts(
   parts: Json[],
   nested: CombinedSchema[],
   group: boolean,
+  // Whether it would be unreadable for more than its types and units, given every unit it states.
+  unreadable: (units: Set<unknown>) => boolean,
 ): Field['combined'] {
   if (!nested.length) return undefined;
   const inside = nested.flatMap(({ nested }) => nested.parts);
   const all = [...parts, ...inside];
   // An object that lists its fields is only their container, so no title of it labels a value.
-  const container = group || inside.some(hasFields);
+  const container = group
+    || inside.some(part => hasFields(part) || objectOrNull(part, undefined));
   const labels = new Set(
     all.map(part => container ? undefined : text(part.title)).filter(label => label !== undefined),
   );
@@ -510,12 +513,14 @@ function combinedFacts(
   const [type, ...others] = new Set(
     all.flatMap(part => [part.type].flat()).filter(name => name !== undefined && name !== 'null'),
   );
-  const open = !container && (others.length > 0 || !scalars.includes(type) || units.size > 1);
+  const open = !container && (others.length > 0 || !scalars.includes(type) || units.size > 1
+    || identities(all).conflicting.length > 0 || unreadable(units));
   return labels.size > Number(own.label !== undefined) + (own.replaced?.length ?? 0)
       || scopes.some(scope => !own.scopes.includes(scope)) || units.size > own.units.size
       || inside.some(part => {
-        const id = identity(part)?.id;
-        return id !== undefined && id !== own.identity?.id;
+        const found = identity(part);
+        return found !== undefined
+          && (found.id !== own.identity?.id || found.version !== own.identity.version);
       })
       || numeric !== (own.type !== undefined) || textual !== own.textual
     ? { labels, scopes, units, ids, numeric, textual, open }
@@ -578,11 +583,20 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
     textual: declaresText(parts, inner),
     values: listedValues(last, units),
   };
+  const overlooked = overlooks(chain);
+  // A label in an `anyOf`, or a unit only there, is left out, because a split field can have either.
+  const unreadable = (stated: Set<unknown>) =>
+    overlooked
+    || (number !== undefined && conflictsWithNumber(
+      nested.map(({ nested }) => ({ nested, below: false })),
+      number,
+      stated,
+      () => allows(schema, 'other', outer),
+    ));
   const withCombined = (facts: Facts, direct: Json[]): Facts => {
-    const combined = combinedFacts(facts, direct, nested, group);
+    const combined = combinedFacts(facts, direct, nested, group, unreadable);
     return combined ? { ...facts, combined } : facts;
   };
-  const overlooked = overlooks(chain);
   // The first rows can have another shape. A list that may be null is not read either.
   const item = record(last.items);
   const readsRows = type === 'array' && item !== undefined && hasFields(inner(item).last)

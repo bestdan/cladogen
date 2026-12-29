@@ -375,8 +375,8 @@ the two lists stands on its own.
 - **Check it in CI.** Compare the new contract with the last one. An operation, or an output's label, scope and unit or type, that is no
   longer published needs a notice, or a person to confirm that it was renamed. Cladogen sees one contract at a time, so it
   cannot do this.
-- **A notice also conflicts with a live output whose title, scope or unit is stated in a combined schema.** The read
-  is refused as `invalid_publication`.
+- **A notice also conflicts with a live output whose title, scope, unit or type is stated in a combined schema.** The
+  read is refused as `invalid_publication`. A number that could not be read even if written in full does not conflict.
 - **A live output behind a `$ref` that can't be [followed](#a-shared-definition) may go unrecognized.** Its caller
   is then told `removed` if a notice describes it.
 
