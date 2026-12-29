@@ -248,6 +248,9 @@ export function validateCall(
   if (omitted.some(p => p.in === 'query' && query.has(p.name))) {
     refuse('invalid_publication', 'duplicate query parameter', { kind: 'operation' });
   }
+  if (operation.requiresBody) {
+    refuse('incompatible_definition', 'operation requires a request body', { kind: 'operation' });
+  }
   if (omitted.some(p => p.required)) {
     refuse('incompatible_definition', 'operation requires another input', { kind: 'operation' });
   }

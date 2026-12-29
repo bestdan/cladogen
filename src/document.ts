@@ -148,6 +148,7 @@ export type Operation = {
   route: string;
   operationId: string;
   parameters: ParameterElement[];
+  requiresBody?: boolean;
 } & ReplySource;
 
 // What an operation says about its reply, however its inputs are read.
@@ -174,9 +175,22 @@ export function openOperation(
   const fault = (reason: string) =>
     new ReadError('invalid_publication', stage, reason, { target: { kind: 'operation' } });
   if (operationId === undefined) throw fault('missing operation ID');
+  const follow = follower(doc);
+  // Validation refuses a required body, once it has found that only one operation is meant.
+  let requiresBody = false;
+  if (body.requestBody !== undefined) {
+    const written = record(body.requestBody);
+    if (!written) throw fault('malformed request body');
+    const { last, broken, limited } = follow(written);
+    if (broken || limited) throw fault('unresolved request body reference');
+    const { required } = last;
+    if (required !== undefined && typeof required !== 'boolean') {
+      throw fault('malformed request body');
+    }
+    requiresBody = required === true;
+  }
   const listed = body.parameters === undefined ? [] : body.parameters;
   if (!Array.isArray(listed)) throw fault('malformed parameters');
-  const follow = follower(doc);
   const parameters = listed.flatMap((value): ParameterElement[] => {
     const written = record(value);
     if (!written) throw fault('malformed parameter');
@@ -214,7 +228,7 @@ export function openOperation(
     ));
     return [own, ...others];
   });
-  return { doc, route, operationId, parameters, ...replySource(body) };
+  return { doc, route, operationId, parameters, requiresBody, ...replySource(body) };
 }
 
 export type Field = Element & {

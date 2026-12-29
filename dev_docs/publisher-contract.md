@@ -10,7 +10,7 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 | A new contract version, in `info.version`, for every contract change                                       | Cladogen keeps using the old contract and can return the wrong value                         |
 | Each reply names the contract version that produced it                                                     | A missing or different contract version is refused. A false one can hide a changed value     |
 | The unit an output states is true of every reply from its contract version                                 | **Cannot detect this.** The number is returned as if it were in the stated unit              |
-| Leaving out an optional parameter never changes what an output means                                       | **Cannot detect this.** A default that changes the meaning returns the wrong value           |
+| Leaving out an optional parameter or request body never changes what an output means                       | **Cannot detect this.** A default that changes the meaning returns the wrong value           |
 | An `operationId` that no other operation under `paths` uses, whatever its method                           | Refused                                                                                      |
 | Labels in wording the caller accepts, for the first read in each session                                   | Refused                                                                                      |
 | Each output is a `number` or an `integer` that states one unit, or text that lists every value it can hold | Refused                                                                                      |
@@ -125,10 +125,11 @@ operation's own parameters and the schema of its JSON reply.
 | An object that lists its fields                                                                                                          | Never selects it. Refuses the read if it shares the ID in the same scope. Its own `title` labels no value                                                                             |
 | An operation, input or field with no label                                                                                               | Matches it to no wording. A known ID still finds it                                                                                                                                   |
 | An optional parameter of the wanted operation that no input names, even one with a schema that can't be [followed](#a-shared-definition) | Leaves it out of the request. Refuses the read if it shares an input's label, ID or query name                                                                                        |
-| A `$ref` in the reply, in the wanted operation's parameters, or in place of a path                                                       | [Follows it](#a-shared-definition). Refuses the read if it can't                                                                                                                      |
+| The wanted operation's request body, unless the host makes the call                                                                      | Refuses the read if the body is required, because Cladogen sends none, or if the body or its `required` is malformed. Never reads its `content`                                       |
+| A `$ref` in the reply, in the wanted operation's parameters or request body, or in place of a path                                       | [Follows it](#a-shared-definition). Refuses the read if it can't                                                                                                                      |
 | A `$ref` in place of an operation                                                                                                        | Refuses every read of the document. OpenAPI has no such reference                                                                                                                     |
 | A key under `paths` that doesn't start with `/`, such as `x-notes`                                                                       | Skips it and compares nothing in it. It is not a path                                                                                                                                 |
-| Anything else, such as `webhooks`, `callbacks`, request bodies, other responses or a schema under `not`                                  | Skips it and compares nothing in it. A caller cannot request it, or it does not describe the reply                                                                                    |
+| Anything else, such as `webhooks`, `callbacks`, other request bodies, other responses or a schema under `not`                            | Skips it and compares nothing in it. A caller cannot request it, or it does not describe the reply                                                                                    |
 
 ### A shared definition
 
@@ -170,7 +171,7 @@ What you write beside the `$ref` of a single value depends on the version of Ope
 Beside the `$ref` of an object that lists its fields, or of a list of rows, words
 [don't affect the fields inside](decisions/2026-12-27-ignore-words-beside-a-reference-to-an-object.md), in any version.
 
-Beside the `$ref` of a whole response, parameter or path, only words and `x-` keys are allowed. Anything else, such as `headers` or
+Beside the `$ref` of a whole response, parameter, request body or path, only words and `x-` keys are allowed. Anything else, such as `headers` or
 `required`, refuses the read. [For a parameter](decisions/2026-12-27-read-a-shared-parameter-by-its-nearest-description.md):
 
 - **A `description` is its label** in OpenAPI 3.1 and later. An app that asks for the definition's own is refused. In OpenAPI 3.0, or with
@@ -379,9 +380,12 @@ input here is a parameter or, if the host makes the call, also a property of the
 | --------------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------- |
 | An optional input is new, or its default or description changed | A request without it still means the same | Keep the old meaning as the default, or give the output a new label, scope or unit |
 | A required input is new, or was optional                        | Every installed app already sends it      | Keep it optional                                                                   |
+| A request body is now required                                  | Every installed app sends it itself       | Keep it optional                                                                   |
 
 - **If an app doesn't send a required input,** Cladogen refuses its read. If the host makes the call, Cladogen doesn't check the
   inputs, and the call may fail at the service.
+- **A request body that becomes required stops every app that lets Cladogen make the read.** Cladogen sends none, and
+  [refuses it in every version of OpenAPI](decisions/2026-12-29-refuse-a-required-body-on-a-get.md).
 - **State each default in `default`,** and not only in the description, so that a tool can find a change.
 - **An existing tool can list the changes.** [oasdiff](https://github.com/oasdiff/oasdiff) 1.46.0 finds all of them with
   `oasdiff diff`. `oasdiff changelog` misses a default that only a description states. To stop a release, `diff`

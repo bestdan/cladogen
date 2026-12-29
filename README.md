@@ -279,6 +279,8 @@ document's `info.title`. The operation can use any method, and its inputs can ta
 - **So does [a whole list](#read-a-whole-list).**
 - **You are responsible for the call.** Cladogen does not see the inputs. It cannot tell whether you sent the right ones,
   or called the operation that `operationId` names. It does refuse an operation whose meaning version changed.
+- **A required request body is not refused here.** Cladogen sends none, so `read` refuses such an operation as
+  `incompatible_definition`. A call you make can send one.
 - **Only a `200` JSON reply can be read.** Do not pass the body of any other. An operation that
   declares its outputs only under another status, such as `201`, is refused.
 - A custom proposer given to `session` is not used here.
