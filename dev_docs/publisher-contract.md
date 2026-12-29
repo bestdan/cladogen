@@ -35,8 +35,9 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   - **Adding `x-scope` later refuses every caller that uses `null`**, even if the value means the same.
   - **A new meaning needs a new title, unit or scope.** If all three stay the same, only a new meaning version can stop a
     `null` read, and only in a session that already knows the ID.
-  - **Put `x-scope` on the output itself.** Cladogen ignores one on the object that holds it, on the operation or inside
-    an `allOf` or `oneOf`, so a `null` read still returns the value. An output with one inside an `anyOf` is not read.
+  - **Put `x-scope` on the output itself.** Cladogen ignores one on the object that holds it or on the operation. One
+    inside an `allOf` or `oneOf` never selects the output, so a `null` read still returns the value, but it counts for
+    ties, repeated IDs and removal notices. An output with one inside an `anyOf` is not read.
 - **Unit:** `x-unit`, or a `description` that is only `Unit: <unit>`. Both are compared exactly, so `MM` is not `mm`.
   An output that has both and disagrees has no unit. A description that begins with `Unit:` and a space
   states a unit. All of the text after them is that unit, so `Unit: mm, hourly` disagrees with `mm`. Any other
