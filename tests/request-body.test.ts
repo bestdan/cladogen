@@ -1,5 +1,6 @@
 import { expect, it, jest } from '@jest/globals';
-import { offline, type Requirement, session } from '../src';
+import { offline, type Requirement, session, validate } from '../src';
+import { propose } from '../src/propose';
 
 const wanted: Requirement = {
   allowedProviders: ['Weather'],
@@ -92,6 +93,32 @@ it.each(
   expect(reader.read('Weather', source, { ...wanted, operation: 'Other' })).toEqual(reply);
   expect(dispatch).toHaveBeenCalledTimes(1);
 });
+
+it('refuses a proposal for an operation that requires a request body', () => {
+  const doc = publication({ required: true, content });
+  const binding = propose(wanted, doc, new Map());
+  expect(() => validate(wanted, doc, new Map(), binding)).toThrow(
+    expect.objectContaining({ code: 'incompatible_definition', stage: 'validate' }),
+  );
+});
+
+it.each(['first', 'second'])(
+  'reports a tie when the operation that requires a body is published %s',
+  place => {
+    const { paths, ...doc } = publication({ required: true, content });
+    const needs = paths['/rain'];
+    const free = { get: { ...paths['/other'].get, summary: 'Rain' } };
+    const tied = place === 'first'
+      ? { '/rain': needs, '/other': free }
+      : { '/other': free, '/rain': needs };
+    const dispatch = jest.fn(() => reply);
+    const source = offline(() => ({ ...doc, paths: tied }), dispatch);
+    expect(() => session().read('Weather', source, wanted)).toThrow(
+      expect.objectContaining({ code: 'ambiguous_match', dispatched: false }),
+    );
+    expect(dispatch).not.toHaveBeenCalled();
+  },
+);
 
 it('reads a reply to a call the host made with a required request body', () => {
   const doc = publication({ required: true, content });

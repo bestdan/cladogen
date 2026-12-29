@@ -148,6 +148,7 @@ export type Operation = {
   route: string;
   operationId: string;
   parameters: ParameterElement[];
+  requiresBody?: boolean;
 } & ReplySource;
 
 // What an operation says about its reply, however its inputs are read.
@@ -175,18 +176,18 @@ export function openOperation(
     new ReadError('invalid_publication', stage, reason, { target: { kind: 'operation' } });
   if (operationId === undefined) throw fault('missing operation ID');
   const follow = follower(doc);
+  // Validation refuses a required body, once it has found that only one operation is meant.
+  let requiresBody = false;
   if (body.requestBody !== undefined) {
     const written = record(body.requestBody);
     if (!written) throw fault('malformed request body');
     const { last, broken, limited } = follow(written);
     if (broken || limited) throw fault('unresolved request body reference');
     const { required } = last;
-    if (required === true) {
-      throw new ReadError('incompatible_definition', stage, 'operation requires a request body', {
-        target: { kind: 'operation' },
-      });
+    if (required !== undefined && typeof required !== 'boolean') {
+      throw fault('malformed request body');
     }
-    if (required !== undefined && required !== false) throw fault('malformed request body');
+    requiresBody = required === true;
   }
   const listed = body.parameters === undefined ? [] : body.parameters;
   if (!Array.isArray(listed)) throw fault('malformed parameters');
@@ -227,7 +228,7 @@ export function openOperation(
     ));
     return [own, ...others];
   });
-  return { doc, route, operationId, parameters, ...replySource(body) };
+  return { doc, route, operationId, parameters, requiresBody, ...replySource(body) };
 }
 
 export type Field = Element & {

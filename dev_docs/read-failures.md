@@ -32,7 +32,7 @@ condition to its code and gives the rules to follow when changing the read path.
 | A path anywhere in the document that can't be followed, or a `$ref` in place of an operation, unless a removal notice describes the operation and nothing live fits | `propose` or `validate`                        | `invalid_publication`     | Host fills it in, or publisher fixes the contract      |
 | Text that is not read, or whose list has none of the caller's values                                                                                                | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                        |
 | Scope, unit, format or meaning version differs, or the operation requires a parameter that the read does not fill                                                   | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                        |
-| The operation requires a request body                                                                                                                               | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                        |
+| The operation requires a request body                                                                                                                               | `validate`                                     | `incompatible_definition` | Require a compatible definition                        |
 | Malformed proposal, one that selects an ineligible element, or one for a series without exactly the wanted columns                                                  | `validate`                                     | `invalid_proposal`        | Reject the proposal                                    |
 | Binding or catalog facts for another contract version                                                                                                               | `validate`                                     | `stale_binding`           | Rebuild against the current contract version           |
 | Reply without the expected contract version, refresh succeeded                                                                                                      | `dispatch`, body never read                    | `stale_reply`             | Withhold data. A separate read may proceed             |
@@ -52,7 +52,8 @@ The stages are those `session.read` reports. A host that calls `propose` directl
 
 `session.checkOutputs` and `session.readReply` serve a host that [makes the call itself](../README.md#when-the-host-makes-the-call).
 They have two stages. `validate` covers the contract and what the caller asked for. `reply` covers the reply, and replaces
-`dispatch` and `decode`. At both, `dispatched` is false, because Cladogen sent nothing.
+`dispatch` and `decode`. At both, `dispatched` is false, because Cladogen sent nothing. Neither refuses an operation that
+requires a request body, because the host can send one.
 
 ## Rules
 
