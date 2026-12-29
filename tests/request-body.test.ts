@@ -124,6 +124,8 @@ it('reads a reply to a call the host made with a required request body', () => {
   const doc = publication({ required: true, content });
   const received = { contractVersion: '1', body: reply };
   const { outputs } = wanted;
+  expect(() => session().checkOutputs('Weather', doc, { operationId: 'rain', outputs })).not
+    .toThrow();
   expect(session().readReply('Weather', doc, { operationId: 'rain', outputs }, received)).toEqual(
     reply,
   );

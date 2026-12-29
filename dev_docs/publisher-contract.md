@@ -125,10 +125,11 @@ operation's own parameters and the schema of its JSON reply.
 | An object that lists its fields                                                                                                          | Never selects it. Refuses the read if it shares the ID in the same scope. Its own `title` labels no value                                                                             |
 | An operation, input or field with no label                                                                                               | Matches it to no wording. A known ID still finds it                                                                                                                                   |
 | An optional parameter of the wanted operation that no input names, even one with a schema that can't be [followed](#a-shared-definition) | Leaves it out of the request. Refuses the read if it shares an input's label, ID or query name                                                                                        |
-| A `$ref` in the reply, in the wanted operation's parameters, or in place of a path                                                       | [Follows it](#a-shared-definition). Refuses the read if it can't                                                                                                                      |
+| The wanted operation's request body, unless the host makes the call                                                                      | Refuses the read if the body is required, because Cladogen sends none, or if the body or its `required` is malformed. Never reads its `content`                                       |
+| A `$ref` in the reply, in the wanted operation's parameters or request body, or in place of a path                                       | [Follows it](#a-shared-definition). Refuses the read if it can't                                                                                                                      |
 | A `$ref` in place of an operation                                                                                                        | Refuses every read of the document. OpenAPI has no such reference                                                                                                                     |
 | A key under `paths` that doesn't start with `/`, such as `x-notes`                                                                       | Skips it and compares nothing in it. It is not a path                                                                                                                                 |
-| Anything else, such as `webhooks`, `callbacks`, request bodies, other responses or a schema under `not`                                  | Skips it and compares nothing in it. A caller cannot request it, or it does not describe the reply                                                                                    |
+| Anything else, such as `webhooks`, `callbacks`, other request bodies, other responses or a schema under `not`                            | Skips it and compares nothing in it. A caller cannot request it, or it does not describe the reply                                                                                    |
 
 ### A shared definition
 
@@ -170,7 +171,7 @@ What you write beside the `$ref` of a single value depends on the version of Ope
 Beside the `$ref` of an object that lists its fields, or of a list of rows, words
 [don't affect the fields inside](decisions/2026-12-27-ignore-words-beside-a-reference-to-an-object.md), in any version.
 
-Beside the `$ref` of a whole response, parameter or path, only words and `x-` keys are allowed. Anything else, such as `headers` or
+Beside the `$ref` of a whole response, parameter, request body or path, only words and `x-` keys are allowed. Anything else, such as `headers` or
 `required`, refuses the read. [For a parameter](decisions/2026-12-27-read-a-shared-parameter-by-its-nearest-description.md):
 
 - **A `description` is its label** in OpenAPI 3.1 and later. An app that asks for the definition's own is refused. In OpenAPI 3.0, or with
