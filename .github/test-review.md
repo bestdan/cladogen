@@ -50,12 +50,14 @@ Read that section first. The saved files are `lost-checks.json` and `test-integr
 - **Each new or changed expected answer.** Compare it with the README and the documents in `dev_docs` of the old version, and
   quote their exact words. If they say something else, that is `contradict`, even if the code agrees with the test. If no
   document settles it, that is `do not say`. It is noted, and does not block.
-- **Each promise that the change drops,** even when no test changes. Compare the README and the other documents too. Write its
-  `question` so that the owner can answer yes or no without reading any code. Look for the owner's agreement in
-  `dev_docs/designs` of the old version, because a design on `main` is agreed. If one says so, give `agreement` with the link
-  `https://github.com/bestdan/cladogen/blob/main/<path>` and its exact words. Otherwise leave `agreement` out.
+- **Each promise in `dev_docs/promises.md` of the base branch as it is now,** one by one, even if nothing seems to touch it. Say
+  `broken` if the new version no longer keeps the promise, no longer checks it or says something else in a document. Otherwise say
+  `kept`. Give your `reason` in a sentence that needs no reading of code. Judge what the change does, whatever it does to
+  the entry in that file. The command finds which entries changed, and writes the questions for the owner.
+- **Each other detail of a document that the change drops,** even when no test changes. Compare the README and the other documents
+  too. If it belongs to one of those promises, it is not a detail, and the promise is `broken`.
 
 ## Before you finish
 
 Try a draft early. One that is not JSON makes the command list the tests that need an entry. Correct everything that it lists
-for the reviewing agent. What it lists for the author or the owner is for them, so leave it.
+for the reviewing agent. What it lists for the author is for the author, so leave it. So are the questions for the owner.

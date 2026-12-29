@@ -7,6 +7,7 @@ maps the reusable code to its sources and describes current regression coverage.
 | --------------------------------------------- | ----------------------------------------------------------------------- |
 | [read failures](read-failures.md)             | Which code each refusal gets, and the rules for changing them           |
 | [publisher contract](publisher-contract.md)   | What a publisher must provide, and what is optional                     |
+| [promises](promises.md)                       | What Cladogen promises, which only the owner can drop                   |
 | [verification](verification.md)               | The checks a change to the read path must pass, and how to run them     |
 | [decisions](decisions/README.md)              | Why a choice was made and what would reopen it                          |
 | [designs](designs/README.md)                  | Proposed changes, deleted once they land                                |

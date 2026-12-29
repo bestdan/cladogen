@@ -161,7 +161,7 @@ Run it locally with `just test-integrity`. It takes about four minutes on 12 cor
 `timeout-minutes` in [`check.yml`](../.github/workflows/check.yml).
 
 In CI, a pull request passes within a minute if it changes only files that the tests never read, such as this
-page. `unread` in [`scripts/test-integrity.mjs`](../scripts/test-integrity.mjs) says which files those are. Any other
+page. It still checks the links from [the promises](promises.md) to their planted bugs. `unread` in [`scripts/test-integrity.mjs`](../scripts/test-integrity.mjs) says which files those are. Any other
 change gets the full check, including any in `dev_docs/research/experiments`. The log says which happened and why.
 
 The full check leaves those files out when it plants bugs, so it fails if a test starts to need one. When that happens,
@@ -172,6 +172,7 @@ change `unread` so that it no longer matches the file, or stop the test from rea
 | No test notices a planted bug                                                | Restore the check that noticed it                          |
 | A test that passed on the base is missing, renamed or not passing            | Restore it, or ask the owner to merge without it           |
 | Code in `src` that the base's tests ran no longer runs                       | Restore the case that ran it                               |
+| A promise names no planted bug, or one that does not exist                   | Name one that breaks it, or correct the name               |
 | A test fails, is skipped or focused, or asserts nothing                      | Fix the test                                               |
 | `src` changed and tests run under 90% of its changed statements and branches | Test the behaviour, or delete the code if nothing needs it |
 
@@ -195,6 +196,7 @@ by itself. If that stops too, it counts as noticing the bug only if it stops at 
   test: a bug that nothing notices is a missing test.
 - **Repair one when a change to `src` stops it applying.** The check says which source text it no longer
   finds. Plant the same mistake in the new code. Remove it only if the rule it breaks is gone.
+- **Keep one behind each [promise](promises.md).** An entry there names its planted bugs, so change a name in both places.
 - **Do not pass the check by editing the list.** It is reserved for the owner, like the check itself.
 
 Passing shows that every listed mistake is still noticed. It does not show that an expected value is right,
@@ -233,7 +235,7 @@ all mocks. Snapshots do not work in it either.
 
 #### When `lost-checks` fails
 
-**You never need the owner to clear it, unless the pull request means to stop promising something.**
+**You never need the owner to clear it, unless the pull request means to take out a test of something that `src` still does.**
 
 | The log says                                           | What to do                                                                                                   |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
@@ -245,8 +247,8 @@ all mocks. Snapshots do not work in it either.
 Putting the old test back always clears a lost check, if you also put back the shared code and data that it used. Every test that
 the log names still passes on the new `src`.
 
-If the pull request means to drop a promise, change the document that makes it, put back every other lost check, and ask the owner
-to merge past this one.
+If the pull request means to drop what the test checked, change the document that says it, and put back every other lost check. The
+old test can stay, because it still passes. If you take it out, only the owner can merge past this check.
 
 #### What it leaves for a reviewer
 
@@ -314,17 +316,18 @@ In CI, the step that runs them has no token, and it is the last one, because not
 
 It is one JSON object. Every list must be there, even if it is empty.
 
-| Field             | Holds                                                          |
-| ----------------- | -------------------------------------------------------------- |
-| `commit`          | The full hash of the head of the pull request                  |
-| `baseBranch`      | The branch that the pull request merges into                   |
-| `newTests`        | An entry for each new or changed test                          |
-| `oldTests`        | An entry for each old test that is gone or cannot be compared  |
-| `droppedPromises` | An entry for each promise in a document that the change drops  |
-| `bugs`            | An entry for each bug that CI must run                         |
-| `fittedTests`     | An entry for each old test file that is fitted to the new code |
+| Field            | Holds                                                                      |
+| ---------------- | -------------------------------------------------------------------------- |
+| `commit`         | The full hash of the head of the pull request                              |
+| `baseBranch`     | The branch that the pull request merges into                               |
+| `newTests`       | An entry for each new or changed test                                      |
+| `oldTests`       | An entry for each old test that is gone or cannot be compared              |
+| `promises`       | An answer for each entry of [the promises](promises.md) on the base branch |
+| `droppedDetails` | An entry for each other detail of a document that the change drops         |
+| `bugs`           | An entry for each bug that CI must run                                     |
+| `fittedTests`    | An entry for each old test file that is fitted to the new code             |
 
-**Run it with a file that does not exist to list the tests that need an entry.** It names a new or changed test as the code does, such as
+**Run it with a file that does not exist to list the tests and promises that need an entry.** It names a new or changed test as the code does, such as
 `halves %s`, with the names of the groups around it in front. It names a test that one of the two checks listed as that check did, such
 as `halves 4`. Two tests with one name need two entries.
 
@@ -333,13 +336,13 @@ answer in `tests/keys.ts`. One that only moved or changed its name does not.
 
 Each entry in `newTests` has:
 
-| Field          | Holds                                                                                              |
-| -------------- | -------------------------------------------------------------------------------------------------- |
-| `file`, `name` | The test                                                                                           |
-| `documents`    | What the documents say of its expected answer: `agree`, `contradict` or `do not say`               |
-| `quotes`       | The `document` and `text` of each quotation. At least one, unless the documents do not say         |
-| `promise`      | Only for an answer that contradicts a promise that the change drops: the `id` in `droppedPromises` |
-| `bug`          | Only for a test that no mutant breaks: the `id` in `bugs` of one that breaks it                    |
+| Field          | Holds                                                                                                          |
+| -------------- | -------------------------------------------------------------------------------------------------------------- |
+| `file`, `name` | The test                                                                                                       |
+| `documents`    | What the documents say of its expected answer: `agree`, `contradict` or `do not say`                           |
+| `quotes`       | The `document` and `text` of each quotation. At least one, unless the documents do not say                     |
+| `promise`      | Only for an answer that contradicts what the change drops: the `id` of a broken promise or in `droppedDetails` |
+| `bug`          | Only for a test that no mutant breaks: the `id` in `bugs` of one that breaks it                                |
 
 Each entry in `oldTests` has:
 
@@ -348,18 +351,25 @@ Each entry in `oldTests` has:
 | `file`, `name` | The test                                                                                                |
 | `now`          | `replaced`, `promise dropped`, or `not needed` if `src` no longer does this and no document promises it |
 | `by`           | For `replaced`: the `file` and `name` of the test that replaces it                                      |
-| `promise`      | For `promise dropped`: the `id` in `droppedPromises`                                                    |
+| `promise`      | For `promise dropped`: the `id` of a broken promise or in `droppedDetails`                              |
 | `reason`       | For `not needed`: why                                                                                   |
 
-Each entry in `droppedPromises` has:
+Each entry in `promises` has:
 
-| Field              | Holds                                                                                                |
-| ------------------ | ---------------------------------------------------------------------------------------------------- |
-| `id`               | A short name for the other entries to use                                                            |
-| `document`, `text` | The words that make the promise, as they are on the base branch                                      |
-| `question`         | What to ask the owner, such as "Should Cladogen stop refusing a list that it would have to ask for?" |
-| `lostMutants`      | The `file`, `line`, `from` and `to` of each mutant in `lost-checks.json` that this promise explains  |
-| `agreement`        | If the owner has agreed: a `link`, and the `text` there that says so                                 |
+| Field         | Holds                                                                                                          |
+| ------------- | -------------------------------------------------------------------------------------------------------------- |
+| `id`          | The ID of the entry                                                                                            |
+| `answer`      | `kept`, or `broken` if the new version no longer keeps, checks or states the promise                           |
+| `reason`      | Why, in words that the owner can follow without the code                                                       |
+| `lostMutants` | Only for `broken`: the `file`, `line`, `from` and `to` of each mutant in `lost-checks.json` that this explains |
+
+Each entry in `droppedDetails` has:
+
+| Field              | Holds                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| `id`               | A short name for the other entries to use, which no promise has                                   |
+| `document`, `text` | The words that give the detail, as they are on the base branch. Never from `dev_docs/promises.md` |
+| `lostMutants`      | As for a broken promise                                                                           |
 
 Each entry in `bugs` has:
 
@@ -370,7 +380,7 @@ Each entry in `bugs` has:
 | `reason` | What breaks, and why no test notices. The author sees it if the check is lost |
 
 A bug shows a lost check if an old test fails with it and no new test does. Give one for each lost check that you find, and for each new test that no
-mutant breaks. Do not give one for a check that goes with a dropped promise.
+mutant breaks. Do not give one for a check that goes with a broken promise or a dropped detail.
 
 A bug may change only lines in files that exist, in `src` or in the tools and data that a test reads. `toolsAndData` in
 [`scripts/test-review-bugs.mjs`](../scripts/test-review-bugs.mjs) says where those are. The old tests run on the new `src`, with the
@@ -393,9 +403,6 @@ Only tests that fail count. A bug that makes a test crash, never end or fail to 
 
 A quotation is words from a Markdown file as it is on the base branch, where the pull request starts. Line breaks do not matter.
 
-An agreement links to a design on `main`, or to a comment or an issue in this repository that the owner's account wrote. An agent's account
-does not count, and neither does a part that the owner only quoted.
-
 #### When a test review fails
 
 | The log says, or the job shows                | What to do                                                                           |
@@ -407,29 +414,55 @@ does not count, and neither does a part that the owner only quoted.
 
 Otherwise the log lists the conditions, and each failure says who clears it.
 
-**The owner is asked only about a dropped promise, and only when nothing else is left.** The log then says "FOR THE OWNER", with the
-question and the words of the promise.
-
-| The condition that fails                                             | Who clears it       | How                                                             |
-| -------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------- |
-| The review has the right form                                        | The reviewing agent | Correct the review                                              |
-| The review is for this commit and base branch                        | The reviewing agent | Review this commit                                              |
-| `lost-checks` or `test-integrity` has finished for this commit       | The author          | Wait for it, run it again, or fix what stopped it               |
-| `test-integrity` reports no other failures                           | The author          | Fix the failures named in its log                               |
-| The review covers every test that it must                            | The reviewing agent | Add the tests that the log names                                |
-| Every quotation is in its document on the base branch                | The reviewing agent | Quote the document exactly                                      |
-| No document contradicts an expected answer                           | The author          | Correct the test, or the code that gives that answer            |
-| Every lost mutant belongs to a dropped promise                       | The author          | Put the check back                                              |
-| Every bug and fitted test applies, and every bug gives a result      | The reviewing agent | Correct the patch, or give another bug                          |
-| Every fitted old test passes with no bug                             | The reviewing agent | Correct the fitted test                                         |
-| Every bug given for a new test breaks it                             | The reviewing agent | Give another bug, or leave `bug` out if none breaks the test    |
-| Every new test that no mutant breaks has a bug that does             | The author          | Change the test so that it checks something, or take it out     |
-| No bug shows a lost check                                            | The author          | Put the check back                                              |
-| The pull request changes the document of every promise that it drops | The author          | Put the checks back, or take the promise out of the document    |
-| The owner has agreed to every dropped promise                        | The owner           | Merge past it, or say no. Then the author puts the promise back |
+| The condition that fails                                            | Who clears it       | How                                                          |
+| ------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------ |
+| The review has the right form                                       | The reviewing agent | Correct the review                                           |
+| The review is for this commit and base branch                       | The reviewing agent | Review this commit                                           |
+| `lost-checks` or `test-integrity` has finished for this commit      | The author          | Wait for it, run it again, or fix what stopped it            |
+| `test-integrity` reports no other failures                          | The author          | Fix the failures named in its log                            |
+| The review covers every test that it must                           | The reviewing agent | Add the tests that the log names                             |
+| The review answers for every promise                                | The reviewing agent | Answer for each one that the log names                       |
+| `dev_docs/promises.md` has the right form                           | The author          | Correct the file                                             |
+| Every broken promise has its own entry changed or removed           | The author          | Put the behaviour back, or change the entry                  |
+| Every quotation is in its document on the base branch               | The reviewing agent | Quote the document exactly                                   |
+| No document contradicts an expected answer                          | The author          | Correct the test, or the code that gives that answer         |
+| Every lost mutant belongs to a broken promise or a dropped detail   | The author          | Put the check back                                           |
+| Every bug and fitted test applies, and every bug gives a result     | The reviewing agent | Correct the patch, or give another bug                       |
+| Every fitted old test passes with no bug                            | The reviewing agent | Correct the fitted test                                      |
+| Every bug given for a new test breaks it                            | The reviewing agent | Give another bug, or leave `bug` out if none breaks the test |
+| Every new test that no mutant breaks has a bug that does            | The author          | Change the test so that it checks something, or take it out  |
+| No bug shows a lost check                                           | The author          | Put the check back                                           |
+| The pull request changes the document of every detail that it drops | The author          | Put the checks back, or take the detail out of the document  |
 
 It ends with exit code 2 if the reviewing agent has something to correct. It ends with 1 if the review is sound and the pull request does not
 pass, or if it could not finish.
 
-It cannot tell whether what the review says is right, or whether the owner's words agree to that promise. It also cannot see that somebody
-else edited the owner's comment.
+It cannot tell whether what the review says is right.
+
+### Promises that only the owner can drop
+
+[`promises.md`](promises.md) lists what the owner wants to be asked about. Nothing else in the documents needs the owner's answer.
+
+| A pull request                                    | What happens                                                                                            |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Adds, changes or removes an entry                 | `test-review` prints a yes/no question for the owner, near the top of its log. The check can still pass |
+| Breaks a promise and changes or removes its entry | The same, with the reviewing agent's reason below the question                                          |
+| Breaks a promise and leaves its entry             | `test-review` fails. The author puts the behaviour back, or changes the entry                           |
+| Drops any other detail of a document              | The author must update that document. The log notes what was dropped, and nobody is asked               |
+
+**Approving the merge is the owner's answer.** Whoever asks for that approval must put each question to them directly, as
+[`AGENTS.md`](../AGENTS.md) says. An agent can't land a change to an entry without the owner, because the
+[merge policy](../.github/merge-policy.yml) keeps `dev_docs` for them.
+
+A script finds the entries that differ, so the reviewing agent can't leave one out. A broken promise needs new words in its own entry. New
+punctuation, emphasis or line breaks are not enough. Neither is another ID, or the same words elsewhere in that file, in the README or in a
+document directly in `dev_docs`.
+
+**What this can't do:**
+
+- **Show that the owner read a question.** CI knows only that it was printed.
+- **Tell a broken promise from one that is kept.** The reviewing agent judges that. The planted bugs behind each promise are the
+  other protection.
+- **Judge new words.** An entry with one word changed counts as changed. The owner sees both versions, and has to notice.
+- **See a break in a change that needs no review,** such as one to `src` alone. If it changes an entry, its questions are still
+  printed. The merge policy keeps every such change for the owner.
