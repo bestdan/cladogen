@@ -111,6 +111,13 @@ describe.each(['allOf', 'anyOf', 'oneOf'])('%s in an output', keyword => {
     expect(fixture({ a: rain, b: inches }).read()).toEqual({ rain: 13 });
   });
 
+  it('keeps a rival when its only unit is nested and differs', () => {
+    const b = split({ ...rain, description: 'Unit: in' }, keyword, ['description']);
+    const { read, execute } = fixture({ a: rain, b });
+    expect(read).toThrow(refusal('ambiguous_match'));
+    expect(execute).not.toHaveBeenCalled();
+  });
+
   it('keeps facts about a property or list item with that value', () => {
     const { 'x-scope': scope, ...unscoped } = rain;
     const b = {
