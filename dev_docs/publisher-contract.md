@@ -35,8 +35,9 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   - **Adding `x-scope` later refuses every caller that uses `null`**, even if the value means the same.
   - **A new meaning needs a new title, unit or scope.** If all three stay the same, only a new meaning version can stop a
     `null` read, and only in a session that already knows the ID.
-  - **Put `x-scope` on the output itself.** Cladogen ignores one on the object that holds it, on the operation or inside
-    an `allOf` or `oneOf`, so a `null` read still returns the value. An output with one inside an `anyOf` is not read.
+  - **Put `x-scope` on the output itself.** Cladogen ignores one on the object that holds it or on the operation. One
+    inside an `allOf` or `oneOf` never selects the output, so a `null` read still returns the value, but it counts for
+    ties, repeated IDs and removal notices. An output with one inside an `anyOf` is not read.
 - **Unit:** `x-unit`, or a `description` that is only `Unit: <unit>`. Both are compared exactly, so `MM` is not `mm`.
   An output that has both and disagrees has no unit. A description that begins with `Unit:` and a space
   states a unit. All of the text after them is that unit, so `Unit: mm, hourly` disagrees with `mm`. Any other
@@ -49,6 +50,9 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   different types here. So is a unit that only a nested schema states. A null branch can repeat nullability already
   declared on the number, if the schema still admits a number. The number's own `type` decides whether a reply may
   be null. A schema inside an `anyOf` must not have a label, scope or ID of its own.
+- **Split descriptions:** for a tie or a repeated ID, a title, scope, unit or ID stated in an `allOf`, `anyOf` or `oneOf`
+  counts as the field's own, as does its type. It can only refuse a read, and never lets a field be selected. A title
+  inside an object that lists its fields still labels no value.
 - **Text:** a caller asks for a `string` and lists the values it can handle. [Text needs a list too](#text-that-lists-its-values).
 - **Null:** if a reply sends null for a numeric field, the field must declare it or the read fails with `invalid_reply`.
   Declare it as `["number", "null"]` or `["integer", "null"]`, or as an `anyOf` of one `number` or
@@ -372,8 +376,10 @@ the two lists stands on its own.
 - **Check it in CI.** Compare the new contract with the last one. An operation, or an output's label, scope and unit or type, that is no
   longer published needs a notice, or a person to confirm that it was renamed. Cladogen sees one contract at a time, so it
   cannot do this.
-- **A live output that is split across an `allOf`, or behind a `$ref` that can't be [followed](#a-shared-definition), may not be
-  recognized as live.** Its caller is then told `removed` if a notice describes it.
+- **A notice also conflicts with a live output whose title, scope, unit or type is stated in a combined schema.** The
+  read is refused as `invalid_publication`. A number that could not be read even if written in full does not conflict.
+- **A live output behind a `$ref` that can't be [followed](#a-shared-definition) may go unrecognized.** Its caller
+  is then told `removed` if a notice describes it.
 
 ## Checking the inputs before each release
 

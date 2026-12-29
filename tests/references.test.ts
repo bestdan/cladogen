@@ -227,6 +227,18 @@ const moved: [string, Loose, Loose, Loose, unknown, Asked?][] = [
     { c: { day: { at: 99 } }, other: { rain: 13 } },
     'ambiguous_match',
   ],
+  [
+    'words used for two lists, and once more inside text',
+    object({
+      a: object({ day: object({ at: { type: 'array', allOf: [to('Words')] } }) }),
+      b: object({ day: object({ at: { type: 'array', allOf: [to('Words')] } }) }),
+      c: object({ day: object({ at: { type: 'string', allOf: [to('Words')] } }) }),
+      other: Day,
+    }),
+    { Words: { allOf: [{ title: 'Rainfall' }] } },
+    { c: { day: { at: 'wet' } }, other: { rain: 13 } },
+    'ambiguous_match',
+  ],
   // A definition that holds itself.
   [
     'a station that lists stations',

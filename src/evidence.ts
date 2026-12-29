@@ -386,6 +386,47 @@ export function outputs(
   // the output, so it comes first.
   if (!removed && fields.some(isReference)) throw unresolved(stage, target);
   const inScope = (field: Field) => context(c, operation, field) === wanted.scope;
+  const combinedInScope = (field: Field, combined: NonNullable<Field['combined']>) =>
+    context(c, operation, { scopes: combined.scopes, holder: field.holder }) === wanted.scope;
+  const lists = rows ? 1 : 0;
+  // As for a field written in full, one that cannot be read competes whatever its unit or type. It
+  // does not make a removed output live.
+  const combinedMatches = (tie = false) =>
+    searched.filter(field => {
+      const { combined } = field;
+      return combined && field.path.length && field.lists === lists && !isReference(field)
+        && combinedInScope(field, combined) && accepts(wanted, [...combined.labels])
+        && ((tie && field.unfit)
+          || (acceptedValues(wanted)
+            ? combined.textual
+            : combined.numeric && combined.units.has(wanted.unit)));
+    });
+  // A part of a number can fit a notice although the whole cannot be read.
+  const unfit = new Set(searched.filter(field => field.unfit).map(field => field.value));
+  const stillLive = (field: Field) => !!acceptedValues(wanted) || !unfit.has(field.value);
+  if (removed && combinedMatches().some(stillLive)) {
+    throw new ReadError('invalid_publication', stage, 'removal notice for a live output', {
+      target,
+    });
+  }
+  // Compare IDs against the whole reply, without using a nested ID to select or learn a field.
+  const withCombinedIds = compared.filter(field =>
+    field.combined?.ids.size && combinedInScope(field, field.combined)
+  );
+  const repeatsCombinedId = (item: Field) => {
+    const own = item.combined;
+    const scopesMatch = own !== undefined && own.ids.size > 0 && combinedInScope(item, own);
+    return withCombinedIds.some(other =>
+      item.value !== other.value && (
+        item.identity && other.combined!.ids.has(item.identity.id)
+        || scopesMatch && [...own.ids].some(id => other.combined!.ids.has(id))
+      )
+    ) || (scopesMatch
+      && compared.some(other =>
+        item.value !== other.value && other.identity && own.ids.has(other.identity.id)
+        && inScope(other)
+      ));
+  };
   const named = candidates(
     stage,
     target,
@@ -410,20 +451,30 @@ export function outputs(
   // Only fields in the same number of lists compete: none for a single value, and one for a column.
   // This comes after the IDs of the whole reply are compared.
   const eligible = scoped.filter(({ item }) => item.lists === (rows ? 1 : 0))
-    .map(match => ({ ...match, repeated: isRepeated(match.item, compared, inScope) }));
+    .map(match => ({
+      ...match,
+      repeated: isRepeated(match.item, compared, inScope) || repeatsCombinedId(match.item),
+    }));
   // If there is none, what was found cannot be read, but it still decides the refusal.
   const rivals = eligible.length ? eligible : scoped.map(match => ({ ...match, unreadable: true }));
   const reason = 'incompatible representation';
+  // A split description can be a rival only after an ordinary match has made the read possible.
+  const withCombinedRival = (found: typeof eligible): typeof eligible => {
+    const [choice, ...others] = found;
+    if (others.length || choice.basis === 'id' || choice.repeated) return found;
+    const rival = combinedMatches(true).find(field => field.value !== choice.item.value);
+    return rival ? [...found, { ...choice, item: rival, unreadable: true }] : found;
+  };
   const values = acceptedValues(wanted);
   if (!values) {
-    return readable(
+    return withCombinedRival(readable(
       stage,
       target,
       rivals,
       removed,
       reason,
       ({ item }) => item.type !== undefined && wanted.unit !== null && item.units.has(wanted.unit),
-    );
+    ));
   }
   // Text that is still there contradicts its notice, even if it cannot be read. Validation refuses it.
   const live = (rows ? eligible : scoped)
@@ -431,7 +482,9 @@ export function outputs(
   if (removed && live.length) return live;
   // All text competes, whatever it lists. A list changes more often than a unit, so choosing by it
   // could switch to another field without warning.
-  const found = readable(stage, target, rivals, removed, reason, ({ item }) => item.textual);
+  const found = withCombinedRival(
+    readable(stage, target, rivals, removed, reason, ({ item }) => item.textual),
+  );
   const [{ item: { values: listed } }, ...others] = found;
   if (!others.length && !listed?.some(value => values.includes(value))) {
     throw new ReadError(

@@ -568,7 +568,7 @@ export const plantedBugs = [
         'units: units.size < 2 ? units : new Set() };',
       ]],
       ['a type hides the schemas combined with it', 'document.ts', [
-        "!conflictsWithNumber(chain, number, units, follow, () => allows(schema, 'other', outer))",
+        "!conflictsWithNumber(nested, number, units, () => allows(schema, 'other', outer))",
         'true',
       ]],
       ['a type beside an anyOf is dropped from a tie', 'document.ts', [
@@ -1011,7 +1011,7 @@ export const plantedBugs = [
         "text(record(doc)?.openapi) ?? '3.1.0'",
       ]],
       ['what OpenAPI 3.0 reads is not compared', 'document.ts', [
-        '...(overlooked ? [{ ...own, ...say([last]), identity: identity(last) }] : []),',
+        '...(overlooked\n        ? [withCombined({ ...own, ...say([last]), identity: identity(last) }, [last])]\n        : []),',
         '',
       ]],
     ],
