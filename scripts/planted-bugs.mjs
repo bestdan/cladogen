@@ -1011,7 +1011,7 @@ export const plantedBugs = [
         "text(record(doc)?.openapi) ?? '3.1.0'",
       ]],
       ['what OpenAPI 3.0 reads is not compared', 'document.ts', [
-        '...(overlooked ? [{ ...own, ...say([last]), identity: identity(last) }] : []),',
+        '...(overlooked\n        ? [withCombined({ ...own, ...say([last]), identity: identity(last) }, [last])]\n        : []),',
         '',
       ]],
     ],

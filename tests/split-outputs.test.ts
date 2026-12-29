@@ -169,6 +169,108 @@ it('counts split descriptions of listed text as rivals', () => {
   expect(execute).not.toHaveBeenCalled();
 });
 
+it.each([
+  ['several types', { ...rain, type: ['number', 'string'] }, ['title']],
+  ['no type', { title: 'Rainfall', 'x-scope': 'Observed' }, ['x-scope']],
+  ['a type that is no scalar', { ...rain, type: 'object', description: 'Unit: in' }, ['title']],
+  ['two types', { ...rain, type: 'integer', allOf: [{ type: 'number' }] }, ['title']],
+])('counts a split rival that cannot be read, with %s', (_name, b, keys) => {
+  expect(fixture({ a: rain, b }).read).toThrow(refusal('ambiguous_match'));
+  const { read, execute } = fixture({ a: rain, b: split(b, 'allOf', keys) });
+  expect(read).toThrow(refusal('ambiguous_match'));
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['a string', { type: 'string' }],
+  ['a boolean', { type: 'boolean' }],
+  ['a number in another unit', { description: 'Unit: in' }],
+  ['an object that lists its fields', { type: 'object', properties: {} }],
+])('does not count %s with a split title', (_name, change) => {
+  const b = { ...rain, ...change };
+  expect(fixture({ a: rain, b }).read()).toEqual({ rain: 13 });
+  expect(fixture({ a: rain, b: split(b, 'allOf', ['title']) }).read()).toEqual({ rain: 13 });
+});
+
+it('does not judge a part of a split string without its type', () => {
+  const part = { 'x-scope': 'Observed', allOf: [{ title: 'Rainfall' }] };
+  const b = { type: 'string', allOf: [part] };
+  expect(fixture({ a: rain, b }).read()).toEqual({ rain: 13 });
+});
+
+it('counts a split rival where nothing can be read, whatever its unit', () => {
+  const b = { ...rain, description: 'Unit: in' };
+  const map = (value: Schema) => ({ type: 'object', additionalProperties: value });
+  expect(fixture({ a: rain, b: map(b) }).read).toThrow(refusal('ambiguous_match'));
+  expect(fixture({ a: rain, b: map(split(b, 'allOf', ['title'])) }).read)
+    .toThrow(refusal('ambiguous_match'));
+});
+
+it('refuses split text as a tie before it looks at the accepted values', () => {
+  const a = { title: 'Condition', 'x-scope': 'Observed', type: 'string', enum: ['wet'] };
+  const output = {
+    name: 'condition',
+    label: 'Condition',
+    scope: 'Observed',
+    type: 'string',
+    values: ['dry'],
+  };
+  const request = { ...caller, outputs: [output] };
+  for (const b of [a, split(a, 'allOf', ['title'])]) {
+    expect(fixture({ a, b }, [], request).read).toThrow(refusal('ambiguous_match'));
+  }
+});
+
+it.each(['title', 'ID'])('compares a nested %s beside overridden words in OpenAPI 3.0', name => {
+  const nestedKey = name === 'ID' ? 'x-identity' : 'title';
+  const extra = { 'x-identity': identity };
+  const a = name === 'ID' ? { ...rain, ...extra } : rain;
+  const full = name === 'ID' ? { ...rain, title: 'Snowfall', ...extra } : rain;
+  const code = name === 'ID' ? 'invalid_publication' : 'ambiguous_match';
+  for (const definition of [full, split(full, 'allOf', [nestedKey])]) {
+    const b = { $ref: '#/components/schemas/D', 'x-scope': 'Forecast' };
+    const doc = {
+      openapi: '3.0.3',
+      info: { title: 'A', version: '1' },
+      components: { schemas: { D: definition } },
+      paths: {
+        '/rain': {
+          get: {
+            operationId: 'rain',
+            summary: caller.operation,
+            responses: {
+              200: {
+                content: {
+                  'application/json': { schema: { type: 'object', properties: { a, b } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    } as unknown as Publication;
+    const source = offline(() => doc, () => ({ a: 13, b: 99 }));
+    expect(() => session().read('A', source, caller)).toThrow(refusal(code));
+  }
+});
+
+it.each([
+  ['title in anyOf', 'anyOf', ['title']],
+  ['title and unit', 'allOf', ['title', 'description']],
+])('refuses a removal notice for a live output with its %s nested', (_name, keyword, keys) => {
+  const notice = { labels: ['Rainfall'], scope: 'Observed', unit: 'mm' };
+  expect(fixture({ b: split(rain, keyword, keys) }, [notice]).read)
+    .toThrow(refusal('invalid_publication', 'removal notice for a live output'));
+});
+
+it('leaves a split field that cannot be read removed, as when written in full', () => {
+  const notice = { labels: ['Rainfall'], scope: 'Observed', unit: 'mm' };
+  const b = { ...rain, type: ['number', 'string'] };
+  for (const schema of [b, split(b, 'allOf', ['title'])]) {
+    expect(fixture({ b: schema }, [notice]).read).toThrow(refusal('removed'));
+  }
+});
+
 it.each(['title', 'x-scope', 'description'])(
   'refuses a removal notice for a live output with nested %s',
   key => {

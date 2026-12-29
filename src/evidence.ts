@@ -389,14 +389,17 @@ export function outputs(
   const combinedInScope = (field: Field, combined: NonNullable<Field['combined']>) =>
     context(c, operation, { scopes: combined.scopes, holder: field.holder }) === wanted.scope;
   const lists = rows ? 1 : 0;
-  const combinedMatches = () =>
+  // As for a field written in full, one that cannot be read competes whatever its unit or type. It
+  // does not make a removed output live.
+  const combinedMatches = (tie = false) =>
     searched.filter(field => {
       const { combined } = field;
       return combined && field.path.length && field.lists === lists && !isReference(field)
         && combinedInScope(field, combined) && accepts(wanted, [...combined.labels])
-        && (acceptedValues(wanted)
-          ? combined.textual
-          : combined.numeric && combined.units.has(wanted.unit));
+        && ((tie && field.unfit)
+          || (acceptedValues(wanted)
+            ? combined.textual
+            : combined.numeric && combined.units.has(wanted.unit)));
     });
   if (removed && combinedMatches().length) {
     throw new ReadError('invalid_publication', stage, 'removal notice for a live output', {
@@ -409,7 +412,7 @@ export function outputs(
   );
   const repeatsCombinedId = (item: Field) => {
     const own = item.combined;
-    const scopesMatch = own?.ids.size && combinedInScope(item, own);
+    const scopesMatch = own !== undefined && own.ids.size > 0 && combinedInScope(item, own);
     return withCombinedIds.some(other =>
       item.value !== other.value && (
         item.identity && other.combined!.ids.has(item.identity.id)
@@ -447,7 +450,7 @@ export function outputs(
   const eligible = scoped.filter(({ item }) => item.lists === (rows ? 1 : 0))
     .map(match => ({
       ...match,
-      repeated: isRepeated(match.item, compared, inScope) || !!repeatsCombinedId(match.item),
+      repeated: isRepeated(match.item, compared, inScope) || repeatsCombinedId(match.item),
     }));
   // If there is none, what was found cannot be read, but it still decides the refusal.
   const rivals = eligible.length ? eligible : scoped.map(match => ({ ...match, unreadable: true }));
@@ -456,7 +459,7 @@ export function outputs(
   const withCombinedRival = (found: typeof eligible): typeof eligible => {
     const [choice, ...others] = found;
     if (others.length || choice.basis === 'id' || choice.repeated) return found;
-    const rival = combinedMatches().find(field => field.value !== choice.item.value);
+    const rival = combinedMatches(true).find(field => field.value !== choice.item.value);
     return rival ? [...found, { ...choice, item: rival, unreadable: true }] : found;
   };
   const values = acceptedValues(wanted);
@@ -476,7 +479,9 @@ export function outputs(
   if (removed && live.length) return live;
   // All text competes, whatever it lists. A list changes more often than a unit, so choosing by it
   // could switch to another field without warning.
-  const found = readable(stage, target, rivals, removed, reason, ({ item }) => item.textual);
+  const found = withCombinedRival(
+    readable(stage, target, rivals, removed, reason, ({ item }) => item.textual),
+  );
   const [{ item: { values: listed } }, ...others] = found;
   if (!others.length && !listed?.some(value => values.includes(value))) {
     throw new ReadError(
@@ -486,5 +491,5 @@ export function outputs(
       { target },
     );
   }
-  return withCombinedRival(found);
+  return found;
 }

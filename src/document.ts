@@ -242,6 +242,8 @@ export type Field = Element & {
   scopes: unknown[];
   // Every unit it states. One that is not text is kept, because it still contradicts another.
   units: Set<unknown>;
+  // Whether its split description, taken whole, could not be read even if it were written in full.
+  unfit?: boolean;
   // Facts stated across a combination can only be used to refuse a read.
   combined?: {
     labels: Set<string>;
@@ -250,6 +252,8 @@ export type Field = Element & {
     ids: Set<string>;
     numeric: boolean;
     textual: boolean;
+    // Whether, as one description, it is no plain value of one type and unit.
+    open: boolean;
   };
   // Set only for a number. A reply may hold null only if the publisher declared it.
   type?: Numeric;
@@ -481,7 +485,7 @@ function overlooks({ parts, counted }: Chain) {
 // What a schema says about a field, wherever the field is.
 type Facts = Omit<
   Field,
-  'value' | 'path' | 'holder' | 'skipped' | 'lists' | 'list' | 'nullableParents'
+  'value' | 'path' | 'holder' | 'skipped' | 'unfit' | 'lists' | 'list' | 'nullableParents'
 >;
 
 function combinedFacts(
@@ -493,14 +497,20 @@ function combinedFacts(
   if (!nested.length) return undefined;
   const inside = nested.flatMap(({ nested }) => nested.parts);
   const all = [...parts, ...inside];
+  // An object that lists its fields is only their container, so no title of it labels a value.
+  const container = group || inside.some(hasFields);
   const labels = new Set(
-    all.map(part => group ? undefined : text(part.title)).filter(label => label !== undefined),
+    all.map(part => container ? undefined : text(part.title)).filter(label => label !== undefined),
   );
   const scopes = all.map(part => part['x-scope']).filter(scope => scope !== undefined);
   const units = new Set([...own.units, ...inside.flatMap(declaredUnits)]);
   const ids = new Set(all.map(part => identity(part)?.id).filter(id => id !== undefined));
   const numeric = own.type !== undefined || inside.some(part => declaredNumber(part.type));
   const textual = own.textual || inside.some(saysText);
+  const [type, ...others] = new Set(
+    all.flatMap(part => [part.type].flat()).filter(name => name !== undefined && name !== 'null'),
+  );
+  const open = !container && (others.length > 0 || !scalars.includes(type) || units.size > 1);
   return labels.size > Number(own.label !== undefined) + (own.replaced?.length ?? 0)
       || scopes.some(scope => !own.scopes.includes(scope)) || units.size > own.units.size
       || inside.some(part => {
@@ -508,7 +518,7 @@ function combinedFacts(
         return id !== undefined && id !== own.identity?.id;
       })
       || numeric !== (own.type !== undefined) || textual !== own.textual
-    ? { labels, scopes, units, ids, numeric, textual }
+    ? { labels, scopes, units, ids, numeric, textual, open }
     : undefined;
 }
 
@@ -568,7 +578,10 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
     textual: declaresText(parts, inner),
     values: listedValues(last, units),
   };
-  const combined = combinedFacts(own, parts, nested, group);
+  const withCombined = (facts: Facts, direct: Json[]): Facts => {
+    const combined = combinedFacts(facts, direct, nested, group);
+    return combined ? { ...facts, combined } : facts;
+  };
   const overlooked = overlooks(chain);
   // The first rows can have another shape. A list that may be null is not read either.
   const item = record(last.items);
@@ -604,10 +617,12 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
   });
   return {
     facts: [
-      combined ? { ...own, combined } : own,
+      withCombined(own, parts),
       ...conflicting.map(identity => ({ ...own, label: undefined, replaced: [], identity })),
       // What the definition says without the words beside the reference.
-      ...(overlooked ? [{ ...own, ...say([last]), identity: identity(last) }] : []),
+      ...(overlooked
+        ? [withCombined({ ...own, ...say([last]), identity: identity(last) }, [last])]
+        : []),
     ],
     nullableObject,
     readable: plain && !listsFields && !conflicting.length && !overlooked,
@@ -621,6 +636,8 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
 type Visit = {
   schema: Json;
   value: object;
+  // Whether it describes only a part of a value.
+  part?: boolean;
   path: string[];
   // The name of whatever directly holds the field.
   holder?: string;
@@ -674,6 +691,9 @@ function gather(root: Json, shapeOf: (schema: Json, rebased: boolean) => Shape, 
       path: path as Field['path'],
       holder,
       nullableParents: visit.nullableParents,
+      // A part alone lacks what is around it, such as the type, so this is judged only for the whole.
+      unfit: !visit.part && !!facts.combined
+        && (facts.combined.open || closed !== undefined || (shape.readable && !readable)),
       skipped: closed ?? (!i && readable && path.length ? undefined : 'unsupported'),
       ...inside,
     }));
@@ -714,6 +734,7 @@ function gather(root: Json, shapeOf: (schema: Json, rebased: boolean) => Shape, 
       const next: Visit = {
         schema: to,
         value: same ? visit.value : {},
+        part: same,
         path: way === 'field' ? [...path, field!] : path,
         holder: nextHolder,
         closed: nextClosed,

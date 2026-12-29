@@ -49,7 +49,9 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   different types here. So is a unit that only a nested schema states. A null branch can repeat nullability already
   declared on the number, if the schema still admits a number. The number's own `type` decides whether a reply may
   be null. A schema inside an `anyOf` must not have a label, scope or ID of its own.
-  When checking for a tie or a repeated ID, Cladogen compares the field and its combined schemas together.
+- **Split descriptions:** for a tie or a repeated ID, a title, scope, unit or ID stated in an `allOf`, `anyOf` or `oneOf`
+  counts as the field's own, as does its type. It can only refuse a read, and never lets a field be selected. A title
+  inside an object that lists its fields still labels no value.
 - **Text:** a caller asks for a `string` and lists the values it can handle. [Text needs a list too](#text-that-lists-its-values).
 - **Null:** if a reply sends null for a numeric field, the field must declare it or the read fails with `invalid_reply`.
   Declare it as `["number", "null"]` or `["integer", "null"]`, or as an `anyOf` of one `number` or
