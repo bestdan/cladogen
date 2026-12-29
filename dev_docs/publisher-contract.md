@@ -10,7 +10,7 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 | A new contract version, in `info.version`, for every contract change                                       | Cladogen keeps using the old contract and can return the wrong value                         |
 | Each reply names the contract version that produced it                                                     | A missing or different contract version is refused. A false one can hide a changed value     |
 | The unit an output states is true of every reply from its contract version                                 | **Cannot detect this.** The number is returned as if it were in the stated unit              |
-| Leaving out an optional parameter never changes what an output means                                       | **Cannot detect this.** A default that changes the meaning returns the wrong value           |
+| Leaving out an optional parameter or request body never changes what an output means                       | **Cannot detect this.** A default that changes the meaning returns the wrong value           |
 | An `operationId` that no other operation under `paths` uses, whatever its method                           | Refused                                                                                      |
 | Labels in wording the caller accepts, for the first read in each session                                   | Refused                                                                                      |
 | Each output is a `number` or an `integer` that states one unit, or text that lists every value it can hold | Refused                                                                                      |
@@ -380,9 +380,12 @@ input here is a parameter or, if the host makes the call, also a property of the
 | --------------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------- |
 | An optional input is new, or its default or description changed | A request without it still means the same | Keep the old meaning as the default, or give the output a new label, scope or unit |
 | A required input is new, or was optional                        | Every installed app already sends it      | Keep it optional                                                                   |
+| A request body is now required                                  | Every installed app sends it itself       | Keep it optional                                                                   |
 
 - **If an app doesn't send a required input,** Cladogen refuses its read. If the host makes the call, Cladogen doesn't check the
   inputs, and the call may fail at the service.
+- **A request body that becomes required stops every app that lets Cladogen make the read.** Cladogen sends none, and
+  [refuses it in every version of OpenAPI](decisions/2026-12-29-refuse-a-required-body-on-a-get.md).
 - **State each default in `default`,** and not only in the description, so that a tool can find a change.
 - **An existing tool can list the changes.** [oasdiff](https://github.com/oasdiff/oasdiff) 1.46.0 finds all of them with
   `oasdiff diff`. `oasdiff changelog` misses a default that only a description states. To stop a release, `diff`

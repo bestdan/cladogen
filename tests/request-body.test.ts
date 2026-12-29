@@ -44,6 +44,8 @@ it.each(
         Required: { required: true, content },
       }),
     ],
+    // The type names only 3.1, but a session also reads 3.0.
+    ['OpenAPI 3.0', { ...publication({ required: true, content }), openapi: '3.0.3' as '3.1.0' }],
   ] as const,
 )('refuses a required %s request body before dispatch', (_kind, doc) => {
   const dispatch = jest.fn(() => reply);
