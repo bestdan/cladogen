@@ -124,6 +124,41 @@ const unreadable: [string, Loose][] = [
     anyOf: [{ ...number, anyOf: [{ type: 'string' }, none] }, none],
   }],
   ['a oneOf', { 'x-unit': 'mm', oneOf: [number, none] }],
+  // A label, scope or ID inside an anyOf could contradict the one beside it, whatever the type says.
+  ['a type beside an anyOf with its own label', {
+    ...number,
+    'x-unit': 'mm',
+    anyOf: [{ ...number, title: 'Snow' }],
+  }],
+  ['a type beside an anyOf with its own scope', {
+    ...number,
+    'x-unit': 'mm',
+    anyOf: [{ ...number, 'x-scope': 'Forecast' }],
+  }],
+  ['a type beside an anyOf with its own ID', {
+    ...number,
+    'x-unit': 'mm',
+    anyOf: [{ ...number, 'x-identity': { id: 'snow', version: '1' } }],
+  }],
+  ['an anyOf whose number has a label inside its own anyOf', {
+    'x-unit': 'mm',
+    anyOf: [{ ...number, anyOf: [{ ...number, title: 'Snow' }] }, none],
+  }],
+  ['a nullable type beside an allOf of only null', {
+    type: ['number', 'null'],
+    'x-unit': 'mm',
+    allOf: [none],
+  }],
+  ['a nullable type beside an anyOf of only null', {
+    type: ['number', 'null'],
+    'x-unit': 'mm',
+    anyOf: [none],
+  }],
+  ['a nullable type beside an allOf of both a number and null', {
+    type: ['number', 'null'],
+    'x-unit': 'mm',
+    allOf: [number, none],
+  }],
 ];
 it.each(unreadable)('refuses %s without dispatching', (_, form) => {
   const { read, execute } = fixture({ ...facts, ...form });
@@ -212,6 +247,20 @@ it('refuses a nested nullable type beside a non-nullable number', () => {
   expect(execute).not.toHaveBeenCalled();
 });
 
+it('refuses a label reached through an allOf and also through an anyOf', () => {
+  const shared = { $ref: definitions + 'Snow' };
+  const { schema, read, execute } = fixture({
+    ...facts,
+    ...number,
+    'x-unit': 'mm',
+    allOf: [shared],
+    anyOf: [shared],
+  });
+  schema.$defs = { Snow: { ...number, title: 'Snow' } };
+  expect(read).toThrow(refusal('incompatible_definition', 'incompatible representation'));
+  expect(execute).not.toHaveBeenCalled();
+});
+
 it('matches no unit when a malformed requirement names none', () => {
   const { caller, read } = fixture({ ...facts, ...number, description: prose });
   delete (caller.outputs[0] as Loose).unit;
@@ -242,6 +291,11 @@ const rivals: [string, FailureCode, Loose][] = [
     ...number,
     'x-unit': 'mm',
     anyOf: [number, none],
+  }],
+  // It states no unit of its own, so it cannot be read, but it may be the one the caller wants.
+  ['the label on a number whose only unit is inside an anyOf', 'ambiguous_match', {
+    ...number,
+    anyOf: [{ ...number, 'x-unit': 'mm' }],
   }],
   ['the ID on an anyOf in another unit', 'invalid_publication', {
     title: 'Snow',

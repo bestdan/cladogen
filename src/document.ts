@@ -264,12 +264,15 @@ function alternativeToNull(anyOf: unknown, follow: (node: Json) => Chain) {
   return other.limited || other.broken ? undefined : value;
 }
 
+function labelled(part: Json) {
+  return text(part.title) !== undefined || part['x-scope'] !== undefined
+    || identity(part) !== undefined;
+}
+
 // A label, scope or ID of its own could contradict the ones beside the `anyOf`.
 function numberOrNull(number: Chain | undefined) {
   if (!number || !numbers.includes(number.last.type)) return undefined;
-  const named = number.parts.some(part =>
-    text(part.title) !== undefined || part['x-scope'] !== undefined || identity(part) !== undefined
-  );
+  const named = number.parts.some(labelled);
   return named || number.limited || overlooks(number) ? undefined : number;
 }
 
@@ -391,16 +394,20 @@ function declaredUnits(schema: Json) {
   ];
 }
 
-// These parts describe the same value. A field or an item describes a different value.
+// These parts describe the same value. A field or an item describes a different value. Inside an
+// `anyOf`, a part must not have a label, scope or ID of its own either.
 function conflictsWithNumber(
   chain: Chain,
   number: NonNullable<ReturnType<typeof declaredNumber>>,
   units: Set<unknown>,
   follow: Follow,
+  admitsNumber: () => boolean,
 ) {
-  const seen = new Set([chain]);
-  const pending = [chain];
-  for (const { counted, rebased } of pending) {
+  // Kept apart, because a part reached both ways must still be checked as part of an `anyOf`.
+  const seen = [new Set<Chain>(), new Set<Chain>()];
+  const pending = [{ counted: chain.counted, rebased: chain.rebased, inAnyOf: false }];
+  let namesNull = false;
+  for (const { counted, rebased, inAnyOf } of pending) {
     for (const part of counted) {
       for (const keyword of combinations) {
         const branches = part[keyword];
@@ -409,23 +416,26 @@ function conflictsWithNumber(
           const schema = record(branch);
           if (!schema) continue;
           const nested = follow(schema, rebased);
-          if (seen.has(nested)) continue;
-          for (const part of nested.counted) {
-            const type = part.type;
+          const below = inAnyOf || keyword === 'anyOf';
+          if (seen[Number(below)].has(nested)) continue;
+          seen[Number(below)].add(nested);
+          if (below && nested.parts.some(labelled)) return true;
+          for (const { type, ...rest } of nested.counted) {
             const numeric = declaredNumber(type);
             const agrees = type === 'null'
               ? number.nullable
               : numeric?.type === number.type && (!numeric.nullable || number.nullable);
             if (type !== undefined && !agrees) return true;
-            if (units.size && declaredUnits(part).some(unit => !units.has(unit))) return true;
+            if (declaredUnits(rest).some(unit => !units.has(unit))) return true;
+            namesNull ||= type === 'null';
           }
-          seen.add(nested);
-          pending.push(nested);
+          pending.push({ counted: nested.counted, rebased: nested.rebased, inAnyOf: below });
         }
       }
     }
   }
-  return false;
+  // A part that is only null agrees only if the whole schema still admits a number.
+  return namesNull && !admitsNumber();
 }
 
 // Whether the publisher wrote something beside a reference that OpenAPI 3.0 says to ignore, but that
@@ -475,7 +485,8 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
   const units = unitsOf(parts);
   // A number whose declarations disagree may be the one the caller wants, so it still counts as a tie.
   const plain = number
-    ? units.size < 2 && !conflictsWithNumber(chain, number, units, follow)
+    ? units.size < 2
+      && !conflictsWithNumber(chain, number, units, follow, () => allows(schema, 'other', outer))
     : scalars.includes(type);
   // An object that lists its fields is only their container, so its own title labels no value.
   // It can still publish an ID, which must not also belong to a field. So can a list of such objects.

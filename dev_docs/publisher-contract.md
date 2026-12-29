@@ -45,8 +45,10 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   `percent` to tell 0.35 from 35. `"x-unit": null` [matches nothing](decisions/2026-12-25-keep-a-unit-on-every-number.md).
 - **Type:** a caller asks for a `number`, and an `integer` output satisfies it. The reply must then hold an integer.
 - **Combined number schemas:** A number may have `allOf`, `anyOf` or `oneOf` beside its type. If any of those
-  schemas states a different unit or type for the value, the number cannot be read. A null branch can repeat
-  nullability already declared on the number.
+  schemas states a different unit or type for the value, the number cannot be read. `integer` and `number` are
+  different types here. So is a unit that only a nested schema states. A null branch can repeat nullability already
+  declared on the number, if the schema still admits a number. The number's own `type` decides whether a reply may
+  be null. A schema inside an `anyOf` must not have a label, scope or ID of its own.
 - **Text:** a caller asks for a `string` and lists the values it can handle. [Text needs a list too](#text-that-lists-its-values).
 - **Null:** if a reply sends null for a numeric field, the field must declare it or the read fails with `invalid_reply`.
   Declare it as `["number", "null"]` or `["integer", "null"]`, or as an `anyOf` of one `number` or
