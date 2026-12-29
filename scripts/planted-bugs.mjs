@@ -587,7 +587,7 @@ export const plantedBugs = [
         'pending.push({ counted: nested.counted, rebased: nested.rebased, inAnyOf: below });',
         '',
       ]],
-      ['a label inside an anyOf beside a type is ignored', 'document.ts', [
+      ['a label, scope or ID inside an anyOf is ignored', 'document.ts', [
         'if (below && nested.parts.some(labelled)) return true;',
         '',
       ]],
@@ -602,10 +602,6 @@ export const plantedBugs = [
       ['a nested null alone passes for a number', 'document.ts', [
         'namesNull && !admitsNumber()',
         'false',
-      ]],
-      ['a label, scope or ID inside an anyOf is ignored', 'document.ts', [
-        'named || number.limited',
-        'number.limited',
       ]],
       ['a null that was not declared is returned', 'decode.ts', [
         '(value === null && nullable)',

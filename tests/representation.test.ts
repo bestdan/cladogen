@@ -256,7 +256,8 @@ it('refuses a label reached through an allOf and also through an anyOf', () => {
     allOf: [shared],
     anyOf: [shared],
   });
-  schema.$defs = { Snow: { ...number, title: 'Snow' } };
+  // The label is one level down, so both ways reach the same schema and not only equal references.
+  schema.$defs = { Snow: { allOf: [{ ...number, title: 'Snow' }] } };
   expect(read).toThrow(refusal('incompatible_definition', 'incompatible representation'));
   expect(execute).not.toHaveBeenCalled();
 });

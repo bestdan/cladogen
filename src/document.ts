@@ -269,11 +269,9 @@ function labelled(part: Json) {
     || identity(part) !== undefined;
 }
 
-// A label, scope or ID of its own could contradict the ones beside the `anyOf`.
 function numberOrNull(number: Chain | undefined) {
   if (!number || !numbers.includes(number.last.type)) return undefined;
-  const named = number.parts.some(labelled);
-  return named || number.limited || overlooks(number) ? undefined : number;
+  return number.limited || overlooks(number) ? undefined : number;
 }
 
 function declaredNumber(type: unknown): { type: Numeric; nullable: boolean } | undefined {
@@ -395,7 +393,7 @@ function declaredUnits(schema: Json) {
 }
 
 // These parts describe the same value. A field or an item describes a different value. Inside an
-// `anyOf`, a part must not have a label, scope or ID of its own either.
+// `anyOf`, a label, scope or ID of its own could contradict the ones beside it.
 function conflictsWithNumber(
   chain: Chain,
   number: NonNullable<ReturnType<typeof declaredNumber>>,
