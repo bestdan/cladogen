@@ -49,6 +49,7 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   different types here. So is a unit that only a nested schema states. A null branch can repeat nullability already
   declared on the number, if the schema still admits a number. The number's own `type` decides whether a reply may
   be null. A schema inside an `anyOf` must not have a label, scope or ID of its own.
+  When checking for a tie or a repeated ID, Cladogen compares the field and its combined schemas together.
 - **Text:** a caller asks for a `string` and lists the values it can handle. [Text needs a list too](#text-that-lists-its-values).
 - **Null:** if a reply sends null for a numeric field, the field must declare it or the read fails with `invalid_reply`.
   Declare it as `["number", "null"]` or `["integer", "null"]`, or as an `anyOf` of one `number` or
@@ -372,8 +373,10 @@ the two lists stands on its own.
 - **Check it in CI.** Compare the new contract with the last one. An operation, or an output's label, scope and unit or type, that is no
   longer published needs a notice, or a person to confirm that it was renamed. Cladogen sees one contract at a time, so it
   cannot do this.
-- **A live output that is split across an `allOf`, or behind a `$ref` that can't be [followed](#a-shared-definition), may not be
-  recognized as live.** Its caller is then told `removed` if a notice describes it.
+- **A notice also conflicts with a live output whose title, scope or unit is stated in a combined schema.** The read
+  is refused as `invalid_publication`.
+- **A live output behind a `$ref` that can't be [followed](#a-shared-definition) may go unrecognized.** Its caller
+  is then told `removed` if a notice describes it.
 
 ## Checking the inputs before each release
 
