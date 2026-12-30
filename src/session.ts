@@ -77,7 +77,8 @@ function hasBody({ body }: { body?: unknown }) {
 type Entry = { caller: SeriesRequirement; binding: SeriesBinding; meanings: Prior };
 type Selection = { parts: [string, Entry][]; checked: ValidatedSeries };
 type State = {
-  doc?: Publication;
+  doc?: Publication; // The contract in force, retained if discovery fails.
+  usable: boolean;
   rejected: Set<string>;
   prior: Prior;
   entries: Map<string, Entry>;
@@ -105,7 +106,7 @@ export function session(
   function stateOf(name: string) {
     let state = providers.get(name);
     if (!state) {
-      state = { rejected: new Set(), prior: new Map(), entries: new Map() };
+      state = { usable: false, rejected: new Set(), prior: new Map(), entries: new Map() };
       providers.set(name, state);
     }
     return state;
@@ -135,8 +136,9 @@ export function session(
     const entries = state.entries;
     // A failed discovery must leave the old document unusable. Keep its
     // entries quarantined until a later discovery can revalidate them.
-    state.doc = undefined;
+    state.usable = false;
     state.doc = discover(name, source, stage);
+    state.usable = true;
     const doc = forOneRead(state.doc);
     state.rejected.clear();
     state.entries = new Map();
@@ -156,6 +158,104 @@ export function session(
       }
     }
     return doc;
+  }
+
+  function contractForRead(state: State, lookup: string) {
+    if (!state.doc || !state.usable) return undefined;
+    // A rejected requirement may never reach dispatch to learn about drift.
+    // Only a later attempt for this requirement, values included, forces another
+    // discovery. So does a full set. Dropping old attempts instead could leave a
+    // caller that cycles through many values refused forever.
+    return state.rejected.size < maxRejected && !state.rejected.has(lookup)
+      ? forOneRead(state.doc)
+      : undefined;
+  }
+
+  function select(
+    name: string,
+    caller: SeriesRequirement,
+    c: SeriesRequirement,
+    doc: Publication,
+    prior: Prior,
+    entries: State['entries'],
+    reuse = true,
+  ): Selection {
+    const shape = withoutValues(c);
+    const parts: Selection['parts'] = [];
+    let reused = false;
+    // Each output has its own dependency set. Validate the assembled binding
+    // again before dispatch so independently proposed pieces cannot disagree.
+    for (const wanted of c.outputs) {
+      const single = { ...c, outputs: [wanted] };
+      const general = { ...shape, outputs: [wanted] };
+      // The built-in proposer cannot see values, so one binding serves them all.
+      // Any other proposer is given them and may refuse some, so ask it about each.
+      const key = JSON.stringify(proposer === propose ? general : single);
+      counts.lookups++;
+      let entry = reuse ? entries.get(key) : undefined;
+      if (
+        entry && entry.binding.contractVersion === doc.info.version
+        && [...entry.meanings].every(([id, m]) =>
+          !prior.has(id) || prior.get(id)?.version === m.version
+        )
+      ) {
+        counts.hits++;
+        reused = true;
+      } else {
+        counts.proposals++;
+        const binding = proposer(
+          // A proposer is given requests for text and series too, if the host makes any.
+          copyJson(single) as Requirement,
+          // Another one could change what it is given. The built-in one does not.
+          proposer === propose ? doc : copyJson(doc),
+          copyPrior(prior),
+        );
+        const checked = validate(single, doc, prior, binding);
+        entry = {
+          caller: general,
+          binding: copyJson(binding),
+          meanings: checked.identities,
+        };
+      }
+      parts.push([key, entry]);
+    }
+    if (!parts.length) {
+      throw new ReadError('invalid_request', 'validate', 'missing selection');
+    }
+    const first = parts[0][1].binding;
+    const binding: SeriesBinding = {
+      ...first,
+      outputs: [first.outputs[0], ...parts.slice(1).map(([, e]) => e.binding.outputs[0])],
+    };
+    if (!caller.allowedProviders.includes(name)) {
+      throw new ReadError('permission_denied', 'validate', 'unauthorized provider');
+    }
+    if (JSON.stringify(caller) !== JSON.stringify(c)) {
+      throw new ReadError('invalid_request', 'validate', 'caller changed during proposal');
+    }
+    try {
+      return { parts, checked: validate(caller, doc, prior, binding) };
+    } catch (error) {
+      // Reading another output can teach an ID that displaces a reused selection.
+      // A new proposal would follow that ID, so make one before refusing.
+      if (reused && error instanceof ReadError && error.code === 'invalid_proposal') {
+        return select(name, caller, c, doc, prior, entries, false);
+      }
+      throw error;
+    }
+  }
+
+  function finishReply(
+    reply: HeldReply,
+    selected: Selection,
+    prior: Prior,
+    entries: State['entries'],
+  ) {
+    const { parts, checked } = selected;
+    const values = checked.decode(reply.body);
+    for (const [id, meaning] of checked.identities) prior.set(id, meaning);
+    for (const [key, entry] of parts) entries.set(key, entry);
+    return values;
   }
 
   function read(
@@ -186,91 +286,20 @@ export function session(
     const c = copyJson(caller);
     const state = stateOf(name);
     const lookup = JSON.stringify(c);
-    // A rejected requirement may never reach dispatch to learn about drift.
-    // Only a later attempt for this requirement, values included, forces another
-    // discovery. So does a full set. Dropping old attempts instead could leave a
-    // caller that cycles through many values refused forever.
-    let doc = state.doc && state.rejected.size < maxRejected && !state.rejected.has(lookup)
-      ? forOneRead(state.doc)
-      : refresh(name, state, source, 'discover');
+    let doc = contractForRead(state, lookup) ?? refresh(name, state, source, 'discover');
     const { prior } = state;
     let { entries } = state;
-    function select(reuse: boolean): Selection {
-      const shape = withoutValues(c);
-      const parts: Selection['parts'] = [];
-      let reused = false;
-      // Each output has its own dependency set. Validate the assembled binding
-      // again before dispatch so independently proposed pieces cannot disagree.
-      for (const wanted of c.outputs) {
-        const single = { ...c, outputs: [wanted] };
-        const general = { ...shape, outputs: [wanted] };
-        // The built-in proposer cannot see values, so one binding serves them all.
-        // Any other proposer is given them and may refuse some, so ask it about each.
-        const key = JSON.stringify(proposer === propose ? general : single);
-        counts.lookups++;
-        let entry = reuse ? entries.get(key) : undefined;
-        if (
-          entry && entry.binding.contractVersion === doc.info.version
-          && [...entry.meanings].every(([id, m]) =>
-            !prior.has(id) || prior.get(id)?.version === m.version
-          )
-        ) {
-          counts.hits++;
-          reused = true;
-        } else {
-          counts.proposals++;
-          const binding = proposer(
-            // A proposer is given requests for text and series too, if the host makes any.
-            copyJson(single) as Requirement,
-            // Another one could change what it is given. The built-in one does not.
-            proposer === propose ? doc : copyJson(doc),
-            copyPrior(prior),
-          );
-          const checked = validate(single, doc, prior, binding);
-          entry = {
-            caller: general,
-            binding: copyJson(binding),
-            meanings: checked.identities,
-          };
-        }
-        parts.push([key, entry]);
-      }
-      if (!parts.length) {
-        throw new ReadError('invalid_request', 'validate', 'missing selection');
-      }
-      const first = parts[0][1].binding;
-      const binding: SeriesBinding = {
-        ...first,
-        outputs: [first.outputs[0], ...parts.slice(1).map(([, e]) => e.binding.outputs[0])],
-      };
-      if (!caller.allowedProviders.includes(name)) {
-        throw new ReadError('permission_denied', 'validate', 'unauthorized provider');
-      }
-      if (JSON.stringify(caller) !== JSON.stringify(c)) {
-        throw new ReadError('invalid_request', 'validate', 'caller changed during proposal');
-      }
-      try {
-        return { parts, checked: validate(caller, doc, prior, binding) };
-      } catch (error) {
-        // Reading another output can teach an ID that displaces a reused selection.
-        // A new proposal would follow that ID, so make one before refusing.
-        if (reused && error instanceof ReadError && error.code === 'invalid_proposal') {
-          return select(false);
-        }
-        throw error;
-      }
-    }
     // After a reply, whatever stops a selection leaves that reply stale. Another read meets the cause itself.
     function selectAgain() {
       try {
-        return select(true);
+        return select(name, caller, c, doc, prior, entries);
       } catch {
         return undefined;
       }
     }
     let selected: Selection;
     try {
-      selected = select(true);
+      selected = select(name, caller, c, doc, prior, entries);
     } catch (error) {
       // An unexpected fault counts too. A malformed publication would otherwise
       // be reused forever, because this requirement never reaches dispatch.
@@ -302,11 +331,7 @@ export function session(
       }
       selected = current;
     }
-    const { parts, checked } = selected;
-    const values = checked.decode(reply.body);
-    for (const [id, meaning] of checked.identities) prior.set(id, meaning);
-    for (const [key, entry] of parts) entries.set(key, entry);
-    return values;
+    return finishReply(reply, selected, prior, entries);
   }
 
   function requireProvider(name: string, doc: OpenApiDocument) {
