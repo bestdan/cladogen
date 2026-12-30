@@ -282,8 +282,8 @@ with [a bug that CI can run](decisions/2026-12-30-block-over-a-lost-check-only-w
 [Co-review runs the agent and CI judges the review](decisions/2026-12-30-run-the-agent-in-co-review.md). Co-review follows the
 rules in [`.github/test-review.md`](../.github/test-review.md) and posts the review as a comment.
 
-**`test-review` is a required check on `main`, with GitHub Actions as its source.** After the trial record merges, update
-open pull requests from `main` before the owner adds the check to `protect-main`.
+**`test-review` is a required check on `main`, with GitHub Actions as its source.** For now, the owner
+[still reads every test change](#changing-tests).
 
 It passes if the change needs no review, or if the review for this commit and base branch holds up. It reads only the newest
 such review from an account that can push here. It is red while a check or the review is missing. The log then says "WAITING FOR",

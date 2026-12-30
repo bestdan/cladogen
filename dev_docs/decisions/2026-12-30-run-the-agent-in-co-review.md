@@ -23,7 +23,8 @@ quotations and runs its bug patches using the results of `lost-checks` and `test
 - Good, because the model needs no key in this repository and GitHub Actions supplies the check that gates the merge.
 - Good, because a push or a change of base needs a matching review. The job runs again when the result or a prerequisite arrives.
 - Bad, because a pull request that needs a review waits if the agent cannot run. Co-review must run again to supply it.
-- Running bug patches requires a read-only job. The step that runs them has no token and runs last.
+- Bad, because the bug patches come from a comment, so the job that runs them must be read-only. The step that runs them has
+  no token and runs last.
 
 ## Revisit when
 

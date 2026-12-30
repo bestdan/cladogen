@@ -19,8 +19,9 @@ been without the check. Record each block, whether it was right, who cleared it 
 
 On December 30, 2026, the posted reviews and check logs confirmed the test counts, the blocks over dropped promises and the
 outdated contract in PR #112. GitHub shows when comments were posted and jobs ran. The agent durations, job waits and estimates
-of added delay below come from the reports for each pull request. Those reports also give the first block in PR #114, judge
-whether each block was right and say that the owner answered questions on all three without reading a test diff.
+of added delay below come from reports by the agent threads that ran each pull request. Those reports also give the first block
+in PR #114, judge whether each block was right and say that the owner answered questions on all three without reading a test
+diff. The reports are not saved in this repository, so nothing here can check what comes only from them.
 
 ## Findings
 
