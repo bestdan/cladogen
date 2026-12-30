@@ -74,8 +74,10 @@ const reading = client.readAsync('A', source, requirement, { signal: screen.sign
 screen.abort();
 ```
 
-The read rejects with the signal's own reason, even if the provider keeps running. Cladogen ignores a reply that arrives after
-cancellation. If other reads still need a shared download, it continues for them. If all its waiters cancel, the next read that needs
+The read rejects with the signal's own reason, even if the provider keeps running. React Native 0.88.2's `AbortSignal` has a
+`reason`. A signal without a `reason` rejects the read with `undefined`. Check `signal.aborted` before handling a failure, as in the
+[Expo example](../example/index.tsx). Cladogen ignores a reply that arrives after cancellation.
+If other reads still need a shared download, it continues for them. If all its waiters cancel, the next read that needs
 the contract starts another download, and Cladogen ignores the dropped download's result. The provider still controls the lifetime of
 its network requests. The exported `CancelSignal` type describes the part of an `AbortSignal` that Cladogen uses.
 

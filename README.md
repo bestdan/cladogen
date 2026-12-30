@@ -59,10 +59,9 @@ pnpm install --frozen-lockfile
 just check
 ```
 
-Run `pnpm start` for the optional [Expo example](example/index.tsx), the only part that depends on React Native and Expo. Tap
-**Read observation** twice. The synthetic reading changes from 13 to 14 mm and the binding hit count increases from zero to one,
-because the second read reuses what the first one worked out. To check Metro compatibility separately, `pnpm bundle` exports temporary
-example bundles under `example/dist`. Neither command is part of library validation.
+Run `pnpm start` for the optional [Expo example](example/index.tsx), the only part that depends on React Native and Expo. The first
+synthetic rainfall request fails on purpose, so that you can try the retry. Tap **Try again** to read 13 mm, then **Read observation** to read 14 mm.
+`pnpm bundle` checks Metro compatibility by exporting temporary example bundles under `example/dist`. Neither command is part of `just check`.
 
 ## Documentation
 
