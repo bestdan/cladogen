@@ -107,7 +107,7 @@ requires a request body, because the host can send one.
 - **Never let a removal notice return a value or block a read by its shape.** A malformed notice matches nothing.
 - **Never make a host repeat its own call.** Keep every refusal of a reply it already has repeatable without one, and compare
   the contract version before anything else. A fault in the wrong contract says nothing about the reply.
-- **Read a reply that names a newer contract version only if the new contract asks for it in the same way.** After one download, the
+- **Read a reply that names another contract version only if the downloaded contract asks for it in the same way.** After one download, the
   two must name the same version, the request must be exactly the same, every output must be selected again under the normal rules,
   and the reply must have a body. Otherwise refuse with `stale_reply`, whatever the reason,
   [and teach nothing](decisions/2026-12-30-read-a-reply-after-the-contract-changed.md).
