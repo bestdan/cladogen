@@ -51,6 +51,10 @@ export type Provider = {
 
 // A reply to a call that the host made, and the contract version it names.
 export type HeldReply = { contractVersion?: string; body?: unknown };
+export type AsyncProvider = {
+  discover(): Publication | Promise<Publication>;
+  dispatch(request: Request): HeldReply | Promise<HeldReply>;
+};
 
 export function offline(current: () => Publication, execute: (request: Request) => unknown) {
   let executions = 0;
@@ -78,11 +82,13 @@ type Entry = { caller: SeriesRequirement; binding: SeriesBinding; meanings: Prio
 type Selection = { parts: [string, Entry][]; checked: ValidatedSeries };
 type State = {
   doc?: Publication; // The contract in force, retained if discovery fails.
+  download?: Promise<void>;
   usable: boolean;
   rejected: Set<string>;
   prior: Prior;
   entries: Map<string, Entry>;
 };
+type DiscoveryStage = 'discover' | 'refresh';
 const maxRejected = 1000;
 
 // Provider state owns exactly one discovered contract version. Each entry carries the
@@ -112,13 +118,17 @@ export function session(
     return state;
   }
 
-  function discover(name: string, source: Provider, stage: 'discover' | 'refresh') {
+  function discover(name: string, source: Provider, stage: DiscoveryStage) {
     let doc: Publication;
     try {
       doc = copyJson(source.discover() ?? null);
     } catch (cause) {
       throw new ReadError('provider_failed', stage, 'discovery failed', { cause });
     }
+    return checkDiscovery(name, doc, stage);
+  }
+
+  function checkDiscovery(name: string, doc: Publication, stage: DiscoveryStage) {
     counts.discoveries++;
     counts.discoveryBytes += utf8Length(JSON.stringify(doc));
     if (documentInfo(stage, doc).title !== name) {
@@ -131,13 +141,73 @@ export function session(
     name: string,
     state: State,
     source: Provider,
-    stage: 'discover' | 'refresh',
+    stage: DiscoveryStage,
   ) {
     const entries = state.entries;
     // A failed discovery must leave the old document unusable. Keep its
     // entries quarantined until a later discovery can revalidate them.
     state.usable = false;
     return adopt(state, discover(name, source, stage), entries);
+  }
+
+  function startDownload(name: string, state: State, source: AsyncProvider) {
+    const before = state.doc;
+    // Register the download before calling the host, which can start another read.
+    let start!: () => void;
+    const incoming = new Promise<Publication>((resolve, reject) => {
+      start = () => {
+        try {
+          resolve(source.discover());
+        } catch (cause) {
+          reject(cause);
+        }
+      };
+    });
+    const running = (async () => {
+      try {
+        let found: Publication;
+        try {
+          found = copyJson(await incoming ?? null);
+        } catch (cause) {
+          throw new ReadError('provider_failed', 'discover', 'discovery failed', { cause });
+        }
+        checkDiscovery(name, found, 'discover');
+        // A synchronous read may have installed another contract while this one waited.
+        if (state.doc === before) adopt(state, found, state.entries);
+      } catch (error) {
+        if (state.doc === before) state.usable = false;
+        throw error;
+      } finally {
+        delete state.download;
+      }
+    })();
+    state.download = running;
+    start();
+    return running;
+  }
+
+  async function download(
+    name: string,
+    state: State,
+    source: AsyncProvider,
+    stage: DiscoveryStage,
+  ) {
+    try {
+      await (state.download ?? startDownload(name, state, source));
+    } catch (error) {
+      // The same download can serve a new read and a read that already dispatched.
+      if (stage === 'refresh' && error instanceof ReadError) {
+        throw new ReadError(
+          error.code,
+          stage,
+          error.message,
+          error.code === 'provider_failed'
+            ? { cause: error.cause }
+            : {},
+        );
+      }
+      throw error;
+    }
   }
 
   // Puts a contract that has arrived in force, and keeps the entries that still hold under it.
@@ -263,6 +333,24 @@ export function session(
     return values;
   }
 
+  function matchingReply(
+    named: string | undefined,
+    doc: Publication,
+    sent: string,
+    selectAgain: () => Selection,
+  ) {
+    if (doc.info.version !== named) return undefined;
+    // Another read can meet the cause of a failed selection itself.
+    let current: Selection;
+    try {
+      current = selectAgain();
+    } catch {
+      return undefined;
+    }
+    if (JSON.stringify(current.checked.request) !== sent) return undefined;
+    return current;
+  }
+
   function read(
     name: string,
     source: Provider,
@@ -294,14 +382,6 @@ export function session(
     let doc = contractForRead(state, lookup) ?? refresh(name, state, source, 'discover');
     const { prior } = state;
     let { entries } = state;
-    // After a reply, whatever stops a selection leaves that reply stale. Another read meets the cause itself.
-    function selectAgain() {
-      try {
-        return select(name, caller, c, doc, prior, entries);
-      } catch {
-        return undefined;
-      }
-    }
     let selected: Selection;
     try {
       selected = select(name, caller, c, doc, prior, entries);
@@ -330,13 +410,93 @@ export function session(
       entries = state.entries;
       // The reply already holds what another read would ask for, if the contract that it names asks
       // for it in the same way.
-      const current = named === doc.info.version && hasBody(reply) ? selectAgain() : undefined;
-      if (!current || JSON.stringify(current.checked.request) !== sent) {
+      const current = named === doc.info.version && hasBody(reply)
+        ? matchingReply(named, doc, sent, () => select(name, caller, c, doc, prior, entries))
+        : undefined;
+      if (!current) {
         throw new ReadError('stale_reply', 'dispatch', 'stale contract version');
       }
       selected = current;
     }
     return finishReply(reply, selected, prior, entries);
+  }
+
+  function readAsync(
+    name: string,
+    source: AsyncProvider,
+    caller: Requirement,
+  ): Promise<Record<string, number | null>>;
+  function readAsync(
+    name: string,
+    source: AsyncProvider,
+    caller: MixedRequirement,
+  ): Promise<Record<string, number | string | null>>;
+  function readAsync(
+    name: string,
+    source: AsyncProvider,
+    caller: SeriesRequirement,
+  ): Promise<Record<string, number | string | null | Row[]>>;
+  async function readAsync(name: string, source: AsyncProvider, caller: SeriesRequirement) {
+    const permitted = () => caller.allowedProviders.includes(name);
+    if (!permitted()) throw new ReadError('permission_denied', 'request', 'unauthorized provider');
+    const c = copyJson(caller);
+    const state = stateOf(name);
+    const lookup = JSON.stringify(c);
+    let doc = contractForRead(state, lookup);
+    if (!doc) {
+      await download(name, state, source, 'discover');
+      if (!state.usable || !state.doc) {
+        throw new ReadError('stale_reply', 'validate', 'contract is no longer usable');
+      }
+      doc = forOneRead(state.doc);
+    }
+    const { prior } = state;
+    const requirePermission = () => {
+      if (!permitted()) {
+        throw new ReadError('permission_denied', 'validate', 'unauthorized provider');
+      }
+    };
+    requirePermission();
+    let selected: Selection;
+    try {
+      selected = select(name, c, c, doc, prior, state.entries);
+    } catch (error) {
+      state.rejected.add(lookup);
+      throw error;
+    }
+    requirePermission();
+    const sent = JSON.stringify(selected.checked.request);
+    const version = doc.info.version;
+    counts.dispatches++;
+    let reply: HeldReply;
+    try {
+      reply = await source.dispatch({
+        ...selected.checked.request,
+        provider: name,
+        expectedContractVersion: version,
+      });
+    } catch (cause) {
+      throw new ReadError('provider_failed', 'dispatch', 'request failed', { cause });
+    }
+
+    const stale = () => new ReadError('stale_reply', 'dispatch', 'reply no longer fits the read');
+    if (!permitted()) throw stale();
+    const named = reply?.contractVersion;
+    // A reply from the contract that was used to send it says nothing new.
+    if (named !== version && named !== state.doc!.info.version) {
+      state.usable = false;
+      await download(name, state, source, 'refresh');
+    }
+    const current = forOneRead(state.doc!);
+    if (named !== version && (!reply || !hasBody(reply))) throw stale();
+    const matched = matchingReply(
+      named,
+      current,
+      sent,
+      () => select(name, c, c, current, prior, state.entries),
+    );
+    if (!matched || !permitted()) throw stale();
+    return finishReply(reply, matched, prior, state.entries);
   }
 
   function requireProvider(name: string, doc: OpenApiDocument) {
@@ -396,5 +556,5 @@ export function session(
     for (const [key, meaning] of identities) prior.set(key, meaning);
     return values;
   }
-  return { read, checkOutputs, readReply, counts };
+  return { read, readAsync, checkOutputs, readReply, counts };
 }

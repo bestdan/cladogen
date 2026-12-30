@@ -34,6 +34,19 @@ each state was reached with each proposer.
 PROPERTY_SEED=$(date +%s) PROPERTY_RUNS=10000 pnpm test reuse
 ```
 
+For changes to overlapping reads, also search [the overlap property](../tests/overlap.test.ts). It compares
+requests and delivered replies against fresh proposals from the contract and IDs available at each step.
+CI runs 800 generated schedules. The test requires at least five visits to each tracked outcome, including
+overtaken replies, shared downloads and reads that follow a changed contract.
+
+```sh
+OVERLAP_SEED=$(date +%s) OVERLAP_RUNS=10000 pnpm test overlap
+```
+
+To replay, pass the failure's seed and path as `OVERLAP_SEED` and `OVERLAP_PATH`. For the manual model check, start from
+[the overlap experiment](research/experiments/overlapping-reads/README.md). Its runner uses the historical prototype.
+Use the delivery harness against the changed runtime when checking new code.
+
 ## Check real documents
 
 Run the library on four public OpenAPI documents before merging a change to `src/document.ts`, `src/evidence.ts` or
@@ -104,7 +117,7 @@ Use it when **all four** are true:
 | A new session operation, or a change to refresh or learning  | Property test, then tla-ts                                          |
 | A new cache key or eviction rule                             | Property test. Add tla-ts if a sequence of calls could break it     |
 | Matching, labels, units or scopes in `validate` or `propose` | Examples and the property test. Their inputs are too varied to list |
-| Asynchronous reads or shared state                           | Compare Quint first. tla-ts runs an `async` function as one step    |
+| Asynchronous reads or shared downloads                       | Overlap property, then tla-ts with deliveries as actions            |
 | Speed, wording or types                                      | Neither                                                             |
 
 ### Is a run worth trusting?

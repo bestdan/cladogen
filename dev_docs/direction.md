@@ -79,8 +79,8 @@ meaning of the request, authorization and checks on the result.
 | Evidence disappears                            | Try the same request without IDs and with conflicting scopes. Accept a unique justified mapping, or refuse before dispatch.                              |
 | New capability while existing reads still work | An unchanged host can list and offer a compatible new read without waiting for an error. Cladogen never adds or swaps in a read by itself.               |
 
-The [current library](usage.md) implements synchronous resolution against supplied contracts.
-It has no live discovery service or automatic catalog escalation.
+The [current library](usage.md) resolves reads against supplied contracts. Hosts can use synchronous providers or supply
+asynchronous discovery and dispatch to `readAsync`. The library has no discovery service or automatic catalog escalation.
 [How far away it is](#how-far-away-it-is) lists the other gaps.
 The [weather example](../example/index.tsx) demonstrates repeated local reads. It cannot establish
 that an installed app survives arbitrary upgrades.

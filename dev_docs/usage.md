@@ -32,22 +32,45 @@ status. Cladogen has no network client.
 
 ### When the request is asynchronous
 
-`read` can't wait for a `fetch`. If `dispatch` returns a promise, the read is refused as `stale_reply`. Until there is an
-asynchronous `read`, a live host can do the same steps itself:
+Use `readAsync` with an `AsyncProvider` when the host's transport returns promises. A synchronous `Provider` also works.
 
 ```ts
-import { propose, validate } from 'cladogen';
+import { type AsyncProvider, session } from 'cladogen';
 
-const call = validate(requirement, contract, known, propose(requirement, contract, known));
-const response = await send(call.request); // The host's own GET.
-if (response.contractVersion !== contract.info.version) throw new Error('stale reply');
-const { amount } = call.decode(response.body);
-known = call.identities; // Keep these only after the decode succeeds.
+const source: AsyncProvider = {
+  async discover() {
+    const response = await fetch(base + '/openapi.json', { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) throw new Error('contract: ' + response.status);
+    return response.json();
+  },
+  async dispatch({ path, query }) {
+    const url = base + path + '?' + new URLSearchParams(query);
+    const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) throw new Error('reply: ' + response.status);
+    const contractVersion = response.headers.get('contract-version') ?? undefined;
+    return { contractVersion, body: await response.json() };
+  },
+};
+
+const client = session();
+const { amount } = await client.readAsync('A', source, requirement);
 ```
 
-`contract` is the parsed OpenAPI document, and `known` starts as `new Map()`, one for each provider. The host must do what a session
-would have done: check the contract version, keep each provider's IDs apart and fetch the contract again when it changes. This example
-discards every reply that names another version. A session [reads some of them](#when-the-contract-changes).
+The example takes the version from a header. The provider can get it [elsewhere in the reply](publisher-contract.md).
+Every refusal from `readAsync` is a rejected promise. The host supplies time limits for both calls. A hung discovery holds up
+reads that need it. A hung dispatch holds up only its own read.
+
+Reads that need the same provider's contract share one download, including a failure. The next read that needs it can try
+again. A read with a usable contract can proceed during a download. Pass the same provider for each read under one name.
+
+When a reply arrives, the session checks its version and selects again using its current contract and learned IDs. It reads
+the reply if that selection leads to the exact request it sent. A newer contract can lead to the same request and a different
+field. A reply from a replaced version is refused as `stale_reply` without another download. Once a reply indicates an unknown
+version or supplies none, new sends wait for discovery. Replies already in flight can still use the held contract until it is replaced.
+
+Each read uses a snapshot of its requirement. The host can edit the object while the read waits. The read checks the live
+`allowedProviders` before sending and when the reply arrives. Permission withdrawn before the send gives `permission_denied`.
+Permission withdrawn by the time the reply arrives gives `stale_reply`.
 
 ### What you ask for
 
@@ -61,7 +84,7 @@ discards every reply that names another version. A session [reads some of them](
 
 ### What can be read
 
-The synchronous API accepts plain JSON in a narrow OpenAPI subset:
+The read methods accept plain JSON in a narrow OpenAPI subset:
 
 - **Inputs:** string path and query parameters.
 - **Outputs:** finite numbers, integers or a declared null, [text that lists its values](#read-text-that-lists-its-values), and

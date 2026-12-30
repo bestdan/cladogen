@@ -41,11 +41,23 @@ condition to its code and gives the rules to follow when changing the read path.
 | Text that the publisher lists and the caller does not                                                                                                               | `decode`                                       | `incompatible_definition` | Accept the value, or do without it                     |
 | Missing field, invalid scalar, undeclared null, a fraction for an `integer`, or text the publisher does not list                                                    | `decode`                                       | `invalid_reply`           | Withhold the result and investigate the response       |
 | In a series: no list, a row that is not an object, or a key that is null or repeated                                                                                | `decode`                                       | `invalid_reply`           | Withhold the whole series and investigate the response |
-| Provider throws, or its publication is not JSON                                                                                                                     | `discover`, `refresh` or `dispatch`            | `provider_failed`         | Host owns transport retry policy                       |
+| Provider throws or rejects, or its publication is not JSON                                                                                                          | `discover`, `refresh` or `dispatch`            | `provider_failed`         | Host owns transport retry policy                       |
 | Optional catalog has no usable evidence                                                                                                                             | Not a read stage                               | None. Returns null        | Authorize nothing on that basis                        |
 | Unexpected exception                                                                                                                                                | Unknown                                        | None. Same object thrown  | Debug it. Never treat it as a missing match            |
 
-The stages are those `session.read` reports. A host that calls `propose` directly gets
+Both read methods report these stages. `session.read` throws refusals and `session.readAsync` rejects with them.
+A failed shared download reports `discover` to reads that have yet to dispatch and `refresh` to reads that already sent
+a request. A transport failure keeps the provider's error in `cause`.
+
+| Additional condition for `readAsync`                                                                            | Stage      | Code                |
+| --------------------------------------------------------------------------------------------------------------- | ---------- | ------------------- |
+| Permission was withdrawn before dispatch                                                                        | `validate` | `permission_denied` |
+| A synchronous read installed a contract and then made it unusable while this read waited for its first contract | `validate` | `stale_reply`       |
+| Permission was withdrawn before the reply could be read                                                         | `dispatch` | `stale_reply`       |
+| The reply names the version used to send the request, and the session has since replaced it                     | `dispatch` | `stale_reply`       |
+| The current selection fails or leads to a different request                                                     | `dispatch` | `stale_reply`       |
+
+A host that calls `propose` directly gets
 `permission_denied` at stage `propose`. `propose` selects a series as validation does, so its refusals of one name stage
 `validate`. `dispatched` is true exactly at `dispatch`, `refresh` and
 `decode`.

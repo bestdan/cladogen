@@ -20,4 +20,11 @@ export type {
 } from './evidence';
 export { propose } from './propose';
 export type { HeldMixedRequirement, HeldRequirement, HeldSeriesRequirement } from './reply';
-export { type HeldReply, offline, type Provider, type Request, session } from './session';
+export {
+  type AsyncProvider,
+  type HeldReply,
+  offline,
+  type Provider,
+  type Request,
+  session,
+} from './session';
