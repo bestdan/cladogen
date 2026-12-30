@@ -30,14 +30,14 @@ const run = (
   ...rest,
 });
 
-async function find(runs, { artifact = 'file', broken } = {}) {
+async function find(runs, { artifact = 'file', broken, count } = {}) {
   const dir = mkdtempSync(join(temp, 'run-'));
   const server = createServer((request, response) => {
     const { pathname, searchParams } = new URL(request.url, 'http://localhost');
     const path = pathname.replace('/repos/o/r/actions/', '');
     const [, id, kind] = path.match(/^runs\/(\d+)\/(jobs|artifacts)$/) ?? [];
     const answer = path === 'workflows/check.yml/runs' && searchParams.get('head_sha') === commit
-      ? { workflow_runs: runs }
+      ? { total_count: count ?? runs.length, workflow_runs: runs }
       : kind && { [kind]: runs.find(each => each.id === Number(id))[kind] };
     response.statusCode = path.endsWith(broken) ? 500 : answer ? 200 : 404;
     response.end(JSON.stringify(answer ?? {}));
@@ -108,6 +108,11 @@ describe('earlier-result', { concurrency: 8 }, () => {
         run(5, 'success', { into: '#7 into main: #7 into next/one: Title' }),
         run(4, 'success', { into: 'x #7 into next/one: Title' }),
       ]],
+      ['it moved to another base branch and back', [
+        run(3, 'success'),
+        run(4, 'success', { into: '#7 into main: Title' }),
+        run(5, 'cancelled', { job: null }),
+      ]],
       ['another base branch starts the same', [
         run(5, 'success', { into: '#7 into next/one-b: T' }),
       ]],
@@ -121,6 +126,7 @@ describe('earlier-result', { concurrency: 8 }, () => {
         run(5, 'success'),
         run(3, 'success', { created_at: daysAgo(8) }),
       ]],
+      ['GitHub lists only some of the runs', [run(5, 'success')], { count: 101 }],
       ['GitHub does not list the runs', [run(5, 'success')], { broken: 'runs' }],
       ['GitHub does not list the jobs', [run(5, 'success')], { broken: 'jobs' }],
       ['GitHub does not list the files', [run(5, 'success')], { broken: 'artifacts' }],

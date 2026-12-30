@@ -27,14 +27,14 @@ async function find() {
     readFileSync(env.GITHUB_EVENT_PATH, 'utf8'),
   );
   const [, workflow] = env.GITHUB_WORKFLOW_REF.match(/\/([^/]+\.yml)@/);
-  const { workflow_runs: all } = await get(
+  const { workflow_runs: all, total_count: count } = await get(
     `actions/workflows/${workflow}/runs?event=pull_request&head_sha=${head.sha}&per_page=100`,
   );
+  if (count > all.length) return { why: 'this commit has more runs than GitHub lists at once' };
   // The `run-name` of both workflows starts like this. GitHub's list of a run's pull requests may give the base branch
   // as it is now, so the name is the record of it. A branch cannot have a colon in its name, so no title can pass for one.
-  const start = `#${number} into ${base.ref}: `;
   const runs = all
-    .filter(run => run.head_sha === head.sha && run.display_title.startsWith(start))
+    .filter(run => run.head_sha === head.sha && run.display_title.startsWith(`#${number} into `))
     .filter(run => run.run_number < Number(env.GITHUB_RUN_NUMBER))
     .sort((a, b) => b.run_number - a.run_number);
   // The newest result can be a copy itself, so the first run counts.
@@ -42,6 +42,8 @@ async function find() {
     return { why: 'the first run for this commit is more than seven days old' };
   }
   for (const run of runs) {
+    // After a move to another base branch and back, everything runs again.
+    if (!run.display_title.startsWith(`#${number} into ${base.ref}: `)) break;
     const { jobs } = await get(`actions/runs/${run.id}/jobs?per_page=100`);
     const job = jobs.find(({ name }) => name === jobName);
     // A newer edit replaces one that still waits, which then has no result.
@@ -58,7 +60,7 @@ async function find() {
     }
     return { result: job.conclusion, run: run.id, link: job.html_url };
   }
-  return { why: 'it has no result yet for this commit and base branch' };
+  return { why: 'it has no result yet since this commit came to this base branch' };
 }
 
 const { result = '', run = '', link, why } = await find().catch(error => ({ why: error.message }));

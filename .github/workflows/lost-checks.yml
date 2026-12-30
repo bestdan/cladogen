@@ -123,6 +123,10 @@ jobs:
       - name: Did every part finish?
         run: |
           if [ "$PLAN/$EARLIER" = success/success ]; then echo 'It passed in the run before.'; exit; fi
+          if [ "$EARLIER" = failure ]; then
+            echo '::error::The run before this one failed. To run this check in full, use "Re-run failed jobs".'
+            exit 1
+          fi
           echo "plan: $PLAN, compare ($WANTED): $COMPARE, tests of this check ($CHANGED): $ITSELF"
           [ "$PLAN" = success ] || unfinished=1
           [ "$WANTED/$COMPARE" = true/success ] || [ "$WANTED/$COMPARE" = false/skipped ] || unfinished=1
