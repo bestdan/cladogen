@@ -56,6 +56,7 @@ const env = Object.fromEntries(
 // How long a test may go on with a planted bug, in ms, beyond ten times what it takes with none. The second is for
 // a test that has already run out of time once.
 const { run, stop } = startRunner({ temp, patience: [10_000, 30_000], log: console.log });
+const running = new Set(); // Every Jest process that is running.
 
 function git(...args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -106,9 +107,11 @@ async function runTests(dir, name, ...flags) {
     [jest, '--runInBand', '--json', '--outputFile=' + output, ...flags],
     { cwd: dir, env, stdio: ['ignore', 'ignore', 'pipe'], timeout },
   );
+  running.add(child);
   let log = '';
   child.stderr.on('data', chunk => log += chunk);
-  await new Promise((done, stop) => child.on('close', done).on('error', stop));
+  await new Promise((done, stop) => child.on('close', done).on('error', stop))
+    .finally(() => running.delete(child));
   let suites;
   try {
     suites = JSON.parse(readFileSync(output, 'utf8')).testResults;
@@ -129,7 +132,6 @@ async function runTests(dir, name, ...flags) {
 
 // Every statement and branch of src, by position, and whether the tests ran it.
 async function measure(dir, name) {
-  build(dir);
   const coverage = join(temp, name + '-coverage');
   const tests = await runTests(
     dir,
@@ -177,7 +179,9 @@ function checkResults(tests) {
   );
 }
 
-async function compare(head) {
+// Unpacks, builds and measures the base. Nothing here waits until its tests have started, so that `measureBoth`
+// can always stop them.
+async function measureBase() {
   const untracked = git('ls-files', '--others', '--exclude-standard', '--', 'src').trim();
   if (untracked) throw Error('git add these files first, or the diff misses them:\n' + untracked);
   const commit = git('rev-parse', '--verify', base + '^{commit}').trim();
@@ -187,8 +191,25 @@ async function compare(head) {
   git('archive', '--output=' + archive, commit);
   execFileSync('tar', ['-xf', archive, '-C', dir]);
   symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
-  const before = await measure(dir, 'base');
+  build(dir);
+  return { commit, ...await measure(dir, 'base') };
+}
 
+// Measures this version and any base at the same time. An error here comes before one in the base, as if the base
+// ran second. Both have ended when this returns or throws, so nothing still writes to `temp`.
+async function measureBoth() {
+  build(root);
+  const here = measure(root, 'head');
+  here.catch(() => running.forEach(child => child.kill('SIGKILL')));
+  const there = base === undefined ? undefined : measureBase();
+  const [head, before] = await Promise.allSettled([here, there]);
+  if (head.status === 'rejected') throw head.reason;
+  checkResults(head.value.tests);
+  if (before.status === 'rejected') throw before.reason;
+  return { head: head.value, before: before.value };
+}
+
+function compare(head, before) {
   // Two tests can share a name, so count them.
   const left = new Map();
   for (const { fullName, status } of head.tests) {
@@ -207,7 +228,7 @@ async function compare(head) {
     '--no-renames',
     '--src-prefix=a/',
     '--dst-prefix=b/',
-    commit,
+    before.commit,
     '--',
     'src',
   );
@@ -396,9 +417,8 @@ try {
       }`,
     );
   } else {
-    const head = await measure(root, 'head');
-    checkResults(head.tests);
-    if (base !== undefined) await compare(head);
+    const { head, before } = await measureBoth();
+    if (before) compare(head, before);
     // A failing suite would seem to notice every bug.
     const passes = head.tests.every(t => t.status !== 'failed');
     if (passes) {
