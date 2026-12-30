@@ -190,6 +190,13 @@ it.each([
   expect(execute).not.toHaveBeenCalled();
 });
 
+it('counts a split integer rival against a wanted number', () => {
+  const b = { ...rain, type: 'integer' };
+  for (const schema of [b, split(b, 'allOf', ['title'])]) {
+    expect(fixture({ a: rain, b: schema }).read).toThrow(refusal('ambiguous_match'));
+  }
+});
+
 it.each([
   ['a string', { type: 'string' }],
   ['a boolean', { type: 'boolean' }],
