@@ -342,8 +342,9 @@ output or column, `dispatched` says whether Cladogen attempted a request, and `a
   and publication prose. `cause` is the provider's own error and can contain any of them, so redact
   it before logging.
 - Any other exception is a fault in the library, a custom proposer or a malformed requirement. It
-  propagates unchanged and has no `dispatched` field. Compare `counts.dispatches` before and after
-  the read to learn whether a request was attempted.
+  propagates unchanged and has no `dispatched` field. To learn whether `read` attempted a request, compare
+  `counts.dispatches` before and after it. That doesn't work for `readAsync`, because other reads can add to the count while it waits.
+  Note the request in the `dispatch` that you pass for that read instead.
 - `catalog` returns null when it has no usable evidence. That authorizes nothing.
 
 ### When something was removed
