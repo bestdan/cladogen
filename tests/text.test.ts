@@ -539,3 +539,4 @@ it('asks a custom proposer for text too, and checks what it answers', () => {
   expect(() => client.read('A', source, caller)).toThrow(refusal('invalid_proposal', 'correction'));
   expect(asked).toEqual(['amount', 'correction']);
 });
+// Throwaway: makes lost-checks compare this file.
