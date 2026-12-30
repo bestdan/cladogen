@@ -48,6 +48,8 @@ condition to its code and gives the rules to follow when changing the read path.
 Both read methods report these stages. `session.read` throws refusals and `session.readAsync` rejects with them.
 A failed shared download reports `discover` to reads that have yet to dispatch and `refresh` to reads that already sent
 a request. A transport failure keeps the provider's error in `cause`.
+`session.update` rejects with `provider_failed` at `discover` for any failure, including an invalid publication, which is then in
+`cause`. [Updating a contract](usage.md#update-a-contract-before-a-read).
 If the app cancels a waiting `readAsync`, the promise rejects with the signal's own reason. Handle that reason separately from
 `ReadError` codes and stages. [Cancelling an asynchronous read](usage.md#when-the-request-is-asynchronous).
 

@@ -133,7 +133,7 @@ export const plantedBugs = [
         'const checked = { identities: entry.meanings };',
       ]],
       ['a failed refresh leaves the old publication usable', 'session.ts', [
-        'state.usable = false;\n    return adopt',
+        'distrust(state);\n    return adopt',
         'return adopt',
       ]],
       ['permission is checked only when the read starts', 'session.ts', [
@@ -183,8 +183,8 @@ export const plantedBugs = [
         'let shared: Download | undefined;',
       ]],
       ['a failed async download is never forgotten', 'session.ts', [
-        'if (!updating && state.doc === before) state.usable = false;\n        throw error;\n      } finally {',
-        'if (!updating && state.doc === before) state.usable = false;\n        throw error;\n      }\n      {',
+        'if (!shared.updating && state.doc === before) state.usable = false;\n        throw error;\n      } finally {',
+        'if (!shared.updating && state.doc === before) state.usable = false;\n        throw error;\n      }\n      {',
       ]],
       ['a cancelled read still teaches', 'session.ts', [
         'if (signal) stopIfCancelled(signal);\n    ' + learn,

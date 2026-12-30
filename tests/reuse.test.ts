@@ -46,9 +46,11 @@ type Trouble =
   | 'republished'
   | 'withdrawn'
   | 'edited';
+type Answer = 'document' | 'unchanged' | 'outage';
 type HeldTrouble = 'none' | 'garbled' | 'empty' | 'fractional' | 'corrected' | 'drifted';
 type Step =
   | { act: 'publish'; name: Name; contract: number }
+  | { act: 'update'; name: Name; answer: Answer }
   | { act: 'held'; name: Name; shape: number; trouble: HeldTrouble }
   | { act: 'series'; name: Name; repeated: boolean }
   | { act: 'read'; name: Name; shape: number; station: string; trouble: Trouble };
@@ -197,10 +199,18 @@ const series = fc.record({
   repeated: pick(false, false, false, true),
 });
 const publish = fc.record({ act: fc.constant('publish' as const), name, contract: fc.nat(2) });
+// The host updates the contract. `unchanged` is for a source that can confirm the version it is given.
+const update = fc.record({
+  act: fc.constant('update' as const),
+  name,
+  answer: pick<Answer[]>('document', 'document', 'unchanged', 'unchanged', 'outage'),
+});
 const reading = (shape: number, station = 'S17'): Step => (
   { act: 'read', name: 'A', shape, station, trouble: 'none' }
 );
-const worlds: fc.Arbitrary<World> = fc.record<World>({
+const worlds: fc.Arbitrary<World> = fc.record<World & { updating: boolean }>({
+  // Most hosts never update, and an update can hide a mistake that only they would meet.
+  updating: pick(true, false, false),
   contracts: fc.record({ A: contracts, B: contracts }),
   shapes: fc.tuple(
     fc.record({ outputs: fc.constant<Kind[]>(['Observed']), alias }),
@@ -235,10 +245,12 @@ const worlds: fc.Arbitrary<World> = fc.record<World>({
       { weight: 2, arbitrary: publish },
       { weight: 4, arbitrary: held },
       { weight: 1, arbitrary: series },
+      { weight: 2, arbitrary: update },
     ),
     { minLength: 1, maxLength: 35, size: 'max' },
   ),
-}).map(world => {
+}).map(({ updating, ...world }) => {
+  if (!updating) world.steps = world.steps.filter(step => step.act !== 'update');
   const { outputs } = world.shapes[1];
   if (outputs.includes('correction')) {
     // Without this, too few replies that hold text arrive just after the contract changed.
@@ -248,7 +260,20 @@ const worlds: fc.Arbitrary<World> = fc.record<World>({
     ]);
     return { ...world, steps: [...world.steps, ...steps] };
   }
-  if (!outputs.includes('hours')) return world;
+  if (!outputs.includes('hours')) {
+    if (!updating) return world;
+    // Without this, too few updates come after a read that could not replace its contract.
+    const steps = [1, 0].flatMap((contract): Step[] => [
+      { act: 'update', name: 'A', answer: 'document' },
+      reading(0),
+      { act: 'publish', name: 'A', contract },
+      { act: 'read', name: 'A', shape: 0, station: 'S17', trouble: 'outage' },
+      { act: 'publish', name: 'A', contract: 1 - contract },
+      { act: 'update', name: 'A', answer: contract ? 'document' : 'unchanged' },
+      reading(0),
+    ]);
+    return { ...world, steps: [...world.steps, ...steps] };
+  }
   // Without this, too few worlds that ask for a series read it again after it changes.
   const publishing = (c: Contract): Contract => ({
     ...c,
@@ -487,6 +512,11 @@ function withoutInputs(doc: Publication): Publication {
 }
 
 const states = [
+  'an update confirmed the contract with no document',
+  'an update brought a contract back into use',
+  'an update failed and the contract stayed in use',
+  'read with no download after an update changed the contract',
+  'reused a binding after an update changed the contract',
   'read again with another input value',
   'reused a binding',
   'reused a binding after drift',
@@ -580,7 +610,7 @@ const proposers = {
 };
 type Proposer = keyof typeof proposers;
 
-function run(
+async function run(
   { contracts, shapes, steps, ...world }: World,
   proposer: Proposer,
   reach: (state: string) => void,
@@ -589,6 +619,10 @@ function run(
   type Provider = {
     live: Contract;
     held?: Publication;
+    // The version that the session was last given, even if a failed download has stopped its use.
+    latest?: string;
+    // Whether an update has brought another contract since the last read.
+    updated?: boolean;
     history: Prior;
     // The same for what series teach. It is kept apart, so that each read of a single value below
     // checks that no series changed what it returns.
@@ -646,6 +680,36 @@ function run(
     const provider = providers[step.name];
     if (step.act === 'publish') {
       provider.live = contracts[step.name][step.contract];
+      continue;
+    }
+    if (step.act === 'update') {
+      const { held, latest } = provider;
+      const doc = evolve(step.name, provider.live);
+      const { version } = doc.info;
+      const confirmed = step.answer === 'unchanged' && latest === version;
+      const { revalidations } = client.counts;
+      const outcome = await client.update(step.name, {
+        discover(known) {
+          expect(known).toBe(latest);
+          if (step.answer === 'outage') throw Error('outage');
+          return confirmed ? 'unchanged' : doc;
+        },
+      }).catch((error: ReadError) => error.code);
+      if (step.answer === 'outage') {
+        expect(outcome).toBe('provider_failed');
+        if (held) reach('an update failed and the contract stayed in use');
+        continue;
+      }
+      const changed = version !== latest;
+      const dropped = changed ? expect.any(Number) : 0;
+      expect(outcome).toEqual({ changed, kept: expect.any(Number), dropped });
+      if (!changed) expect(client.counts.revalidations).toBe(revalidations);
+      if (confirmed) reach('an update confirmed the contract with no document');
+      if (latest && !held) reach('an update brought a contract back into use');
+      given.set(version, provider.live);
+      provider.held = doc;
+      provider.latest = version;
+      if (changed) provider.updated = true;
       continue;
     }
     if (step.act === 'held') {
@@ -763,6 +827,7 @@ function run(
     const asked = structuredClone(caller);
 
     let discoveries = 0;
+    let downloadedFirst = false;
     const sent: { request: Request; basis?: Publication; reply?: ReturnType<typeof reply> }[] = [];
     let interrupted = false;
     let crashedLate = false;
@@ -783,6 +848,7 @@ function run(
       client.read(step.name, {
         discover() {
           discoveries++;
+          if (!sent.length) downloadedFirst = true;
           interrupt();
           provider.held = undefined;
           if (trouble === 'outage') throw Error('outage');
@@ -792,6 +858,7 @@ function run(
           }
           const doc = evolve(step.name, provider.live);
           given.set(doc.info.version, provider.live);
+          provider.latest = doc.info.version;
           return provider.held = doc;
         },
         // Unlike `offline`, this provider answers with data even when its contract version has moved on.
@@ -820,6 +887,12 @@ function run(
       expect({ discoveries, sent }).toEqual({ discoveries: 0, sent: [] });
       if (reads.length) reach('permission withdrawn between reads');
       continue;
+    }
+    const { updated } = provider;
+    provider.updated = false;
+    if (updated) {
+      expect(downloadedFirst).toBe(false);
+      reach('read with no download after an update changed the contract');
     }
     // The contract that the session read, which may no longer be the live one.
     const contractOf = (doc: Publication) => given.get(doc.info.version)!;
@@ -1019,6 +1092,9 @@ function run(
     const last = reads.at(-1);
     if (reused) {
       reach('reused a binding');
+      if (updated && last && !drifted) {
+        reach('reused a binding after an update changed the contract');
+      }
       if (last && last.contractVersion !== contractVersion) reach('reused a binding after drift');
       if (last && last.form !== live.form) reach('reused a binding for another published form');
       if (last?.shared === 'none' && live.shared !== 'none') {
@@ -1157,8 +1233,9 @@ it('warms a session without teaching it and preserves bindings on an unchanged u
   await expect(fresh.update('A', { discover: () => 'unchanged' })).rejects.toMatchObject({
     code: 'provider_failed',
   });
+  const { discoveries } = fresh.counts;
   expect(fresh.read('A', source, observed)).toHaveProperty('Observed');
-  expect(fresh.counts.discoveries).toBe(1);
+  expect(fresh.counts.discoveries).toBe(discoveries + 1);
 });
 
 it('rechecks each binding when an update changes the contract and agrees with discovery during a read', async () => {
@@ -1247,10 +1324,10 @@ const runs = process.env.PROPERTY_RUNS;
 const path = process.env.PROPERTY_PATH;
 it.each(Object.keys(proposers) as Proposer[])(
   'reads what a fresh proposal from the same evidence would, whatever the cache holds (%s proposer)',
-  proposer => {
+  async proposer => {
     const reached: Record<string, number> = {};
-    fc.assert(
-      fc.property(worlds, world =>
+    await fc.assert(
+      fc.asyncProperty(worlds, world =>
         run(world, proposer, state => {
           reached[state] = (reached[state] ?? 0) + 1;
         })),

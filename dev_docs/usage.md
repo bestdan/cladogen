@@ -103,12 +103,16 @@ checks. A changed version rechecks each binding, so a later read can propose any
 The same provider you pass to `read` or `readAsync` works with `update`. You can also give `update` a source with only
 `discover(knownVersion)`. It receives the held `info.version`, or `undefined` on the first download. Return the parsed document
 or return `'unchanged'` if the publisher confirms the held version, for example through a conditional GET with a validator the host
-associates with that version. Either result can be a promise.
+associates with that version. Either result can be a promise. `read` and `readAsync` give no version and always need the document, so
+they refuse `'unchanged'` as `invalid_publication`.
 
 An update sends no read request and learns no IDs, labels, or scopes. It shares an in-flight download with asynchronous reads that
 need the contract. Reads with a usable contract can proceed while it runs. A failed update rejects with a `provider_failed`
-`ReadError` at stage `discover`. If the update started the download, its failure leaves a usable contract available. Reads
-waiting on the download still receive its failure at their own stage.
+`ReadError` at stage `discover`, with the reason in `cause`. A usable contract stays usable, even if a read started the download.
+Reads waiting on the download still receive its failure at their own stage.
+
+An update that resolves leaves a usable contract. If a reply names another version while the source is answering `'unchanged'`, the
+answer may be older than the reply, so the update fails and the next read downloads the contract.
 
 Each read still checks its reply against the contract. Everything the session holds is in memory, so a new session starts empty.
 

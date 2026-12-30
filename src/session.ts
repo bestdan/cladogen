@@ -130,7 +130,13 @@ function hasBody({ body }: { body?: unknown }) {
 
 type Entry = { caller: SeriesRequirement; binding: SeriesBinding; meanings: Prior };
 type Selection = { parts: [string, Entry][]; checked: ValidatedSeries };
-type Download = { result: Promise<UpdateResult>; waiting: number; updating: boolean };
+// The result is absent if the session was left without a usable contract.
+type Download = {
+  result: Promise<UpdateResult | undefined>;
+  waiting: number;
+  updating: boolean;
+  doubted?: boolean;
+};
 type State = {
   doc?: Publication; // The contract in force, retained if discovery fails.
   download?: Download;
@@ -188,6 +194,12 @@ export function session(
     return doc;
   }
 
+  // An answer that a source gives after this may be about the time before it.
+  function distrust(state: State) {
+    state.usable = false;
+    if (state.download) state.download.doubted = true;
+  }
+
   function refresh(
     name: string,
     state: State,
@@ -197,22 +209,23 @@ export function session(
     const entries = state.entries;
     // A failed discovery must leave the old document unusable. Keep its
     // entries quarantined until a later discovery can revalidate them.
-    state.usable = false;
+    distrust(state);
     return adopt(state, discover(name, source, stage), entries);
   }
 
-  function unchanged(state: State): UpdateResult {
-    return { changed: false, kept: state.entries.size, dropped: 0 };
+  function unchanged({ usable, entries }: State): UpdateResult | undefined {
+    return usable ? { changed: false, kept: entries.size, dropped: 0 } : undefined;
   }
 
   function startDownload(name: string, state: State, source: UpdateSource, updating: boolean) {
     const before = state.doc;
+    const known = updating ? before?.info.version : undefined;
     // Register the download before calling the host, which can start another read.
     let start!: () => void;
     const incoming = new Promise<Publication | 'unchanged'>((resolve, reject) => {
       start = () => {
         try {
-          resolve(updating ? source.discover(before?.info.version) : source.discover());
+          resolve(known === undefined ? source.discover() : source.discover(known));
         } catch (cause) {
           reject(cause);
         }
@@ -225,9 +238,9 @@ export function session(
         try {
           const doc = await incoming;
           if (!wanted()) return unchanged(state);
-          if (updating && doc === 'unchanged') {
-            if (!before) throw new Error('unchanged without a known contract');
-            if (state.doc === before) state.usable = true;
+          if (known !== undefined && doc === 'unchanged') {
+            // The source may have answered before a reply named another version.
+            if (state.doc === before && !shared.doubted) state.usable = true;
             return unchanged(state);
           }
           found = copyJson(doc ?? null) as Publication;
@@ -247,7 +260,8 @@ export function session(
         return { changed: true, kept: state.entries.size, dropped: previous - state.entries.size };
       } catch (error) {
         if (!wanted()) return unchanged(state);
-        if (!updating && state.doc === before) state.usable = false;
+        // No reply has shown that the contract is out of date, so a failed update leaves it as it is.
+        if (!shared.updating && state.doc === before) state.usable = false;
         throw error;
       } finally {
         if (wanted()) delete state.download;
@@ -300,7 +314,9 @@ export function session(
 
   async function update(name: string, source: UpdateSource): Promise<UpdateResult> {
     try {
-      return { ...await download(name, stateOf(name), source, 'update') };
+      const result = await download(name, stateOf(name), source, 'update');
+      if (!result) throw new Error('the update left no usable contract');
+      return { ...result };
     } catch (cause) {
       if (cause instanceof ReadError && cause.code === 'provider_failed') throw cause;
       throw new ReadError('provider_failed', 'discover', 'discovery failed', { cause });
@@ -322,8 +338,11 @@ export function session(
         state.entries.set(key, { ...entry, binding, meanings: checked.identities });
       } catch (error) {
         if (error instanceof ReadError) counts.evictions++;
-        // Keep the entry on read-driven discovery. A subsequent read will meet the fault
-        // if it needs this binding. An update reports only bindings that passed as kept.
+        // An unexpected fault says nothing about this entry's meaning, and must
+        // not block unrelated reads. If the contract version changed, the entry's old one
+        // forces a new proposal. If not, validation before dispatch still applies.
+        // Either way a read that needs the faulty part meets the fault itself.
+        // An update drops the entry, because it reports as kept only those that passed.
         else if (!updating) state.entries.set(key, entry);
       }
     }
@@ -595,7 +614,7 @@ export function session(
         const named = reply?.contractVersion;
         // A reply from the contract that was used to send it says nothing new.
         if (named !== version && named !== state.doc!.info.version) {
-          state.usable = false;
+          distrust(state);
           if (!permitted()) throw stale();
           done?.(); // The download listens while this read waits for it.
           await download(name, state, source, 'refresh', signal);
