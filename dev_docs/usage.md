@@ -70,7 +70,8 @@ version or supplies none, new sends wait for discovery. Replies already in fligh
 
 Each read uses a snapshot of its requirement. The host can edit the object while the read waits. The read checks the live
 `allowedProviders` before sending and when the reply arrives. Permission withdrawn before the send gives `permission_denied`.
-Permission withdrawn by the time the reply arrives gives `stale_reply`.
+Permission withdrawn by the time the reply arrives gives `stale_reply`. If that reply indicates an unknown version, an
+authorized read must download the contract before sending again.
 
 ### What you ask for
 
@@ -109,8 +110,8 @@ The read methods accept plain JSON in a narrow OpenAPI subset:
 
 ### When the contract changes
 
-Each read validates the assembled binding and requests fresh values. If a reply names another contract version, or none, Cladogen
-discovers the contract again, once, and revalidates entries. It then [reads that reply](decisions/2026-12-30-read-a-reply-after-the-contract-changed.md)
+Each read validates the assembled binding and requests fresh values. When `read` gets a reply that names another contract version,
+or none, it discovers the contract again, once, and revalidates entries. It then [reads that reply](decisions/2026-12-30-read-a-reply-after-the-contract-changed.md)
 only if all of these are true:
 
 - The reply and the new contract name the same version.
@@ -120,6 +121,8 @@ only if all of these are true:
 
 Otherwise it discards the reply and refuses the read as `stale_reply`. The caller decides whether to try another read. Failed
 discovery leaves old entries unavailable. There is no automatic retry.
+
+[`readAsync`](#when-the-request-is-asynchronous) can also use a matching contract that another read installed while it waited.
 
 ### Use a publisher's alias catalog
 
