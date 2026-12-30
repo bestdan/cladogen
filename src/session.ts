@@ -137,9 +137,14 @@ export function session(
     // A failed discovery must leave the old document unusable. Keep its
     // entries quarantined until a later discovery can revalidate them.
     state.usable = false;
-    state.doc = discover(name, source, stage);
+    return adopt(state, discover(name, source, stage), entries);
+  }
+
+  // Puts a contract that has arrived in force, and keeps the entries that still hold under it.
+  function adopt(state: State, found: Publication, entries: State['entries']) {
+    state.doc = found;
     state.usable = true;
-    const doc = forOneRead(state.doc);
+    const doc = forOneRead(found);
     state.rejected.clear();
     state.entries = new Map();
     for (const [key, entry] of entries) {
