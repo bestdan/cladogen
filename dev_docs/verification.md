@@ -172,7 +172,8 @@ CI runs `test-integrity` on every pull request. It looks for signs that a change
 protecting less than they did. **It misses some, so for now the owner reads every test change, even one that passes.** Of 30
 edits that weakened a test on purpose in December 2026, it [missed 14](decisions/2026-12-23-judge-test-changes-by-planted-bugs.md).
 
-Run it locally with `just test-integrity`. It takes about four minutes on 12 cores and in CI, which stops the job at the
+You need not run it before a push. `just test-integrity` runs it locally, for example to find out why CI failed, or while
+you add a planted bug. It takes about four minutes on 12 cores and in CI, which stops the job at the
 `timeout-minutes` in [`check.yml`](../.github/workflows/check.yml).
 
 In CI, a pull request passes within a minute if it changes only files that the tests never read, such as this
