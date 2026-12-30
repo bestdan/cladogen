@@ -914,123 +914,119 @@ const steps = fc.array(
   { minLength: 10, maxLength: 35 },
 );
 
-it(
-  'matches a fresh proposal across deliveries, reads and cancellations',
-  async () => {
-    const seed = Number(process.env.OVERLAP_SEED ?? 118);
-    const runs = Number(process.env.OVERLAP_RUNS ?? 800);
-    const path = process.env.OVERLAP_PATH;
-    const total: Record<string, number> = {};
-    const cause = new Error('transport failed');
-    const cancelled = new Error('screen closed');
-    await fc.assert(
-      fc.asyncProperty(steps, async order => {
-        const { client, contracts, replies, start } = host();
-        const expected = model();
-        const actual: (() => Outcome | undefined)[] = [];
-        const screens = new Map<Read, AbortController>();
-        const lesson = { operationId: 'rain', outputs: requirement().outputs };
-        for (const [at, step] of order.entries()) {
-          // Each reply holds its own numbers, so a value shows which one it came from.
-          const [rain, wet] = [1000 + at, 2000 + at];
-          if (step.do === 'start') {
-            // Every contract refuses the last one, which then looks for a newer contract each time.
-            const live = [requirement('S1'), requirement('S2'), {
-              ...requirement(),
-              operation: 'Daily rain',
-            }][[0, 0, 0, 1, 1, 1, 2][step.pick % 7]];
-            const screen = new AbortController();
-            screens.set(expected.start(live), screen);
-            actual.push(start(live, screen.signal));
-          } else if (step.do === 'download') {
-            const deliveries = expected.downloads.filter(download => !download.delivered);
-            if (!deliveries.length) continue;
-            const pending = deliveries[step.pick % deliveries.length];
-            const download = contracts[expected.downloads.indexOf(pending)];
-            // Usually the version that a waiting reply names, as a publisher would give.
-            const waiting = pending.waiting.find(read => read.incoming?.contractVersion);
-            const found = step.found === 'named'
-              ? (waiting?.incoming!.contractVersion ?? 'original') as Version
-              : step.found;
-            if (found === 'fails') {
-              expected.finishDownload(pending, undefined, { code: 'provider_failed', cause });
-              download.reject(cause);
-            } else if (found === 'nothing' || found === 'stranger') {
-              expected.finishDownload(pending, undefined, { code: 'invalid_publication' });
-              download.resolve(
-                found === 'nothing'
-                  ? undefined as unknown as Publication
-                  : publication('original', 'Another office'),
-              );
-            } else {
-              expected.finishDownload(pending, publication(found));
-              download.resolve(publication(found));
-            }
-          } else if (step.do === 'teach') {
-            const doc = publication('original');
-            const incoming = reply('original', rain, wet);
-            client.readReply(name, doc, lesson, incoming);
-            const c = requirement();
-            const checked = validate(c, doc, expected.history, propose(c, doc, expected.history));
-            expected.decode(checked, incoming);
-          } else if (step.do === 'read') {
-            syncRead(client, expected, step, reply('original', rain, wet).body, cause);
-          } else {
-            const open = expected.reads.filter(read =>
-              step.do === 'reply' ? read.sent && !read.sent.delivered : read.phase !== 'done'
+it('does what a fresh proposal allows in any order of reads, contracts and replies', async () => {
+  const seed = Number(process.env.OVERLAP_SEED ?? 118);
+  const runs = Number(process.env.OVERLAP_RUNS ?? 800);
+  const path = process.env.OVERLAP_PATH;
+  const total: Record<string, number> = {};
+  const cause = new Error('transport failed');
+  const cancelled = new Error('screen closed');
+  await fc.assert(
+    fc.asyncProperty(steps, async order => {
+      const { client, contracts, replies, start } = host();
+      const expected = model();
+      const actual: (() => Outcome | undefined)[] = [];
+      const screens = new Map<Read, AbortController>();
+      const lesson = { operationId: 'rain', outputs: requirement().outputs };
+      for (const [at, step] of order.entries()) {
+        // Each reply holds its own numbers, so a value shows which one it came from.
+        const [rain, wet] = [1000 + at, 2000 + at];
+        if (step.do === 'start') {
+          // Every contract refuses the last one, which then looks for a newer contract each time.
+          const live = [requirement('S1'), requirement('S2'), {
+            ...requirement(),
+            operation: 'Daily rain',
+          }][[0, 0, 0, 1, 1, 1, 2][step.pick % 7]];
+          const screen = new AbortController();
+          screens.set(expected.start(live), screen);
+          actual.push(start(live, screen.signal));
+        } else if (step.do === 'download') {
+          const deliveries = expected.downloads.filter(download => !download.delivered);
+          if (!deliveries.length) continue;
+          const pending = deliveries[step.pick % deliveries.length];
+          const download = contracts[expected.downloads.indexOf(pending)];
+          // Usually the version that a waiting reply names, as a publisher would give.
+          const waiting = pending.waiting.find(read => read.incoming?.contractVersion);
+          const found = step.found === 'named'
+            ? (waiting?.incoming!.contractVersion ?? 'original') as Version
+            : step.found;
+          if (found === 'fails') {
+            expected.finishDownload(pending, undefined, { code: 'provider_failed', cause });
+            download.reject(cause);
+          } else if (found === 'nothing' || found === 'stranger') {
+            expected.finishDownload(pending, undefined, { code: 'invalid_publication' });
+            download.resolve(
+              found === 'nothing'
+                ? undefined as unknown as Publication
+                : publication('original', 'Another office'),
             );
-            if (!open.length) continue;
-            const read = open[step.pick % open.length];
-            if (step.do === 'withdraw') {
-              read.live.allowedProviders = [];
-              continue;
-            }
-            if (step.do === 'cancel') {
-              expected.cancel(read, cancelled);
-              screens.get(read)!.abort(cancelled);
+          } else {
+            expected.finishDownload(pending, publication(found));
+            download.resolve(publication(found));
+          }
+        } else if (step.do === 'teach') {
+          const doc = publication('original');
+          const incoming = reply('original', rain, wet);
+          client.readReply(name, doc, lesson, incoming);
+          const c = requirement();
+          const checked = validate(c, doc, expected.history, propose(c, doc, expected.history));
+          expected.decode(checked, incoming);
+        } else if (step.do === 'read') {
+          syncRead(client, expected, step, reply('original', rain, wet).body, cause);
+        } else {
+          const open = expected.reads.filter(read =>
+            step.do === 'reply' ? read.sent && !read.sent.delivered : read.phase !== 'done'
+          );
+          if (!open.length) continue;
+          const read = open[step.pick % open.length];
+          if (step.do === 'withdraw') {
+            read.live.allowedProviders = [];
+            continue;
+          }
+          if (step.do === 'cancel') {
+            expected.cancel(read, cancelled);
+            screens.get(read)!.abort(cancelled);
+          } else {
+            const { request, index } = read.sent!;
+            if (step.body === 'fails') {
+              expected.answer(read, undefined, cause);
+              replies[index].reject(cause);
             } else {
-              const { request, index } = read.sent!;
-              if (step.body === 'fails') {
-                expected.answer(read, undefined, cause);
-                replies[index].reject(cause);
-              } else {
-                const contractVersion = step.named === 'none'
-                  ? undefined
-                  : step.named === 'sent'
-                  ? request.expectedContractVersion
-                  : step.named;
-                const body = {
-                  good: { rain, wet },
-                  bad: { rain: 'x', wet: 'x' },
-                  absent: undefined,
-                };
-                const incoming = { contractVersion, body: body[step.body] };
-                expected.answer(read, incoming);
-                replies[index].resolve(incoming);
-              }
+              const contractVersion = step.named === 'none'
+                ? undefined
+                : step.named === 'sent'
+                ? request.expectedContractVersion
+                : step.named;
+              const body = {
+                good: { rain, wet },
+                bad: { rain: 'x', wet: 'x' },
+                absent: undefined,
+              };
+              const incoming = { contractVersion, body: body[step.body] };
+              expected.answer(read, incoming);
+              replies[index].resolve(incoming);
             }
           }
-          await setImmediate();
-          expect(replies.map(({ request }) => request)).toEqual(expected.requests);
-          expect(contracts.length).toBe(expected.downloads.length);
-          expect(actual.map(result => result())).toEqual(expected.reads.map(r => r.outcome));
         }
-        for (const [state, times] of Object.entries(expected.reached)) {
-          total[state] = (total[state] ?? 0) + times;
-        }
-      }),
-      { seed, numRuns: runs, path },
-    );
-    if (process.env.OVERLAP_RUNS) console.log({ seed, runs, reached: total });
-    if (!path) {
-      const missed = Object.entries(total).filter(([, times]) => times < 10);
-      if (missed.length) {
-        throw new Error(`Seed ${seed} reaches too little: ${JSON.stringify(missed)}`);
+        await setImmediate();
+        expect(replies.map(({ request }) => request)).toEqual(expected.requests);
+        expect(contracts.length).toBe(expected.downloads.length);
+        expect(actual.map(result => result())).toEqual(expected.reads.map(r => r.outcome));
       }
+      for (const [state, times] of Object.entries(expected.reached)) {
+        total[state] = (total[state] ?? 0) + times;
+      }
+    }),
+    { seed, numRuns: runs, path },
+  );
+  if (process.env.OVERLAP_RUNS) console.log({ seed, runs, reached: total });
+  if (!path) {
+    const missed = Object.entries(total).filter(([, times]) => times < 10);
+    if (missed.length) {
+      throw new Error(`Seed ${seed} reaches too little: ${JSON.stringify(missed)}`);
     }
-  },
-  120_000,
-);
+  }
+}, 120_000);
 
 // A synchronous read of the same provider, which cannot join a download. It always asks for S9, so
 // that it is never the read whose reply is late.
