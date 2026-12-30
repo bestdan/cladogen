@@ -16,7 +16,8 @@ Planted bugs:
 
 ## permitted-providers
 
-Cladogen never uses a provider that the caller hasn't permitted. If the host makes the call, the host chooses the provider.
+Cladogen never uses a provider that the caller hasn't permitted. If your app makes the call itself, your app chooses the
+provider.
 
 Planted bugs:
 
