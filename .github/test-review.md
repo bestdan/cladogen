@@ -29,7 +29,7 @@ Read that section first. The saved files are `lost-checks.json` and `test-integr
   `target` or `cause` is no longer checked, or a list that is checked only by its length.
 - A case that is gone from a table, or an input that became easier.
 - Shared code or data in `tests` that now hides a mistake, such as an expected answer worked out by the code under test.
-- A random test that no longer tries some kind of input, or tries it less often. [Look for this](#when-a-random-test-changes)
+- A random test that no longer tries some kind of input, or tries it much less often. [Look for this](#when-a-random-test-changes)
   whenever a random test changed.
 - A check on `fixtures` or on another tool or data. No mutant covers those.
 - An old test that `lost-checks` could not compare, because it no longer passes on the new `src`.
@@ -52,14 +52,16 @@ most ten minutes on it.
 
 1. **Look for input that the new test never tries, or tries less than half as often as the old one** in a whole run. Read the whole
    test, not only what generates the inputs. An addition can do this too: if every case now has a new option, no case goes without
-   it. Leave out a smaller drop, such as when other inputs now share the cases. If you find no such input, stop here.
+   it. Leave out a smaller drop. If you find no such input, stop here.
 2. **Plant about five bugs in all that affect only such input,** at different steps of the code that handles it. A bug can have a
    condition that limits it to that input, if a later change could treat that input differently. Fixed examples catch the obvious
    bugs, so also combine the input with other things that the test varies.
 3. **Run the old and new tests with each bug and the default seed,** which is the only one that CI uses. If no old test fails, or a
-   new one does, the bug proves nothing. One bug that proves the loss is enough.
+   new one does, the bug proves nothing.
 4. **If the new test still tries that input, rule out luck.** Run the old version of that test with the bug on ten other seeds, and
    then the new version on the same seeds. Give the bug only if the old one fails on all ten and the new one passes on at least one.
+
+One bug that passes step 3, and step 4 where it applies, is enough.
 
 ## Which tests to run
 
