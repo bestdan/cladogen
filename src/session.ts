@@ -56,6 +56,52 @@ export type AsyncProvider = {
   dispatch(request: Request): HeldReply | Promise<HeldReply>;
 };
 
+export type CancelSignal = {
+  readonly aborted: boolean;
+  readonly reason?: unknown;
+  addEventListener(type: 'abort', listener: () => void): void;
+  removeEventListener(type: 'abort', listener: () => void): void;
+};
+type ReadAsyncOptions = { signal?: CancelSignal };
+
+function stopIfCancelled(signal?: CancelSignal) {
+  if (signal?.aborted) throw signal.reason;
+}
+
+function until<T>(
+  work: (done: () => void) => Promise<T>,
+  signal?: CancelSignal,
+  onCancel?: () => void,
+) {
+  return new Promise<T>((resolve, reject) => {
+    let waiting = true;
+    const done = () => {
+      if (!waiting) return;
+      waiting = false;
+      signal?.removeEventListener('abort', cancel);
+    };
+    const cancel = () => {
+      if (!waiting || !signal?.aborted) return;
+      done();
+      onCancel?.();
+      reject(signal.reason);
+    };
+    signal?.addEventListener('abort', cancel);
+    if (signal?.aborted) cancel();
+    // Observe even the work that outlives its read, so its rejection is handled.
+    void work(done).then(
+      value => {
+        done();
+        resolve(value);
+      },
+      error => {
+        done();
+        reject(error);
+      },
+    );
+  });
+}
+
 export function offline(current: () => Publication, execute: (request: Request) => unknown) {
   let executions = 0;
   return {
@@ -80,9 +126,10 @@ function hasBody({ body }: { body?: unknown }) {
 
 type Entry = { caller: SeriesRequirement; binding: SeriesBinding; meanings: Prior };
 type Selection = { parts: [string, Entry][]; checked: ValidatedSeries };
+type Download = { result: Promise<void>; waiting: number };
 type State = {
   doc?: Publication; // The contract in force, retained if discovery fails.
-  download?: Promise<void>;
+  download?: Download;
   usable: boolean;
   rejected: Set<string>;
   prior: Prior;
@@ -163,27 +210,31 @@ export function session(
         }
       };
     });
-    const running = (async () => {
+    const wanted = () => state.download === shared;
+    const result = (async () => {
       try {
         let found: Publication;
         try {
-          found = copyJson(await incoming ?? null);
+          const doc = await incoming;
+          if (!wanted()) return;
+          found = copyJson(doc ?? null);
         } catch (cause) {
           throw new ReadError('provider_failed', 'discover', 'discovery failed', { cause });
         }
+        if (!wanted()) return;
         checkDiscovery(name, found, 'discover');
         // A synchronous read may have installed another contract while this one waited.
         if (state.doc === before) adopt(state, found, state.entries);
       } catch (error) {
+        if (!wanted()) return;
         if (state.doc === before) state.usable = false;
         throw error;
       } finally {
-        delete state.download;
+        if (wanted()) delete state.download;
       }
     })();
-    state.download = running;
-    start();
-    return running;
+    const shared: Download = { result, waiting: 0 };
+    return { shared, start };
   }
 
   async function download(
@@ -191,10 +242,26 @@ export function session(
     state: State,
     source: AsyncProvider,
     stage: DiscoveryStage,
+    signal?: CancelSignal,
   ) {
+    stopIfCancelled(signal);
+    let shared = state.download;
+    let start;
+    if (!shared) {
+      ({ shared, start } = startDownload(name, state, source));
+      state.download = shared;
+    }
+    const joined = shared;
+    joined.waiting++;
+    const result = until(() => joined.result, signal, () => {
+      // Drop the last waiter during abort so even a read started by the same abort can move on.
+      if (--joined.waiting === 0 && state.download === joined) delete state.download;
+    });
+    start?.();
     try {
-      await (state.download ?? startDownload(name, state, source));
+      await result;
     } catch (error) {
+      stopIfCancelled(signal);
       // The same download can serve a new read and a read that already dispatched.
       if (stage === 'refresh' && error instanceof ReadError) {
         throw new ReadError(
@@ -325,9 +392,11 @@ export function session(
     selected: Selection,
     prior: Prior,
     entries: State['entries'],
+    signal?: CancelSignal,
   ) {
     const { parts, checked } = selected;
     const values = checked.decode(reply.body);
+    if (signal) stopIfCancelled(signal);
     for (const [id, meaning] of checked.identities) prior.set(id, meaning);
     for (const [key, entry] of parts) entries.set(key, entry);
     return values;
@@ -425,18 +494,27 @@ export function session(
     name: string,
     source: AsyncProvider,
     caller: Requirement,
+    options?: ReadAsyncOptions,
   ): Promise<Record<string, number | null>>;
   function readAsync(
     name: string,
     source: AsyncProvider,
     caller: MixedRequirement,
+    options?: ReadAsyncOptions,
   ): Promise<Record<string, number | string | null>>;
   function readAsync(
     name: string,
     source: AsyncProvider,
     caller: SeriesRequirement,
+    options?: ReadAsyncOptions,
   ): Promise<Record<string, number | string | null | Row[]>>;
-  async function readAsync(name: string, source: AsyncProvider, caller: SeriesRequirement) {
+  async function readAsync(
+    name: string,
+    source: AsyncProvider,
+    caller: SeriesRequirement,
+    { signal }: ReadAsyncOptions = {},
+  ) {
+    stopIfCancelled(signal);
     const permitted = () => caller.allowedProviders.includes(name);
     if (!permitted()) throw new ReadError('permission_denied', 'request', 'unauthorized provider');
     const c = copyJson(caller);
@@ -444,7 +522,8 @@ export function session(
     const lookup = JSON.stringify(c);
     let doc = contractForRead(state, lookup);
     if (!doc) {
-      await download(name, state, source, 'discover');
+      await download(name, state, source, 'discover', signal);
+      stopIfCancelled(signal);
       if (!state.usable || !state.doc) {
         throw new ReadError('stale_reply', 'validate', 'contract is no longer usable');
       }
@@ -455,44 +534,64 @@ export function session(
     try {
       selected = select(name, c, c, doc, prior, state.entries);
     } catch (error) {
+      stopIfCancelled(signal);
       state.rejected.add(lookup);
       throw error;
     }
     if (!permitted()) {
       throw new ReadError('permission_denied', 'validate', 'unauthorized provider');
     }
+    stopIfCancelled(signal);
     const sent = JSON.stringify(selected.checked.request);
     const version = doc.info.version;
     counts.dispatches++;
-    let reply: HeldReply;
-    try {
-      reply = await source.dispatch({
-        ...selected.checked.request,
-        provider: name,
-        expectedContractVersion: version,
-      });
-    } catch (cause) {
-      throw new ReadError('provider_failed', 'dispatch', 'request failed', { cause });
-    }
+    return signal ? until(receive, signal) : receive();
 
-    const stale = () => new ReadError('stale_reply', 'dispatch', 'reply no longer fits the read');
-    const named = reply?.contractVersion;
-    // A reply from the contract that was used to send it says nothing new.
-    if (named !== version && named !== state.doc!.info.version) {
-      state.usable = false;
-      if (!permitted()) throw stale();
-      await download(name, state, source, 'refresh');
+    // Judge the reply in its delivery continuation, before the cancellation wrapper settles.
+    async function receive(done?: () => void) {
+      try {
+        let reply: HeldReply;
+        try {
+          reply = await source.dispatch({
+            ...selected.checked.request,
+            provider: name,
+            expectedContractVersion: version,
+          });
+        } catch (cause) {
+          throw new ReadError('provider_failed', 'dispatch', 'request failed', { cause });
+        }
+        stopIfCancelled(signal);
+
+        const stale = () =>
+          new ReadError('stale_reply', 'dispatch', 'reply no longer fits the read');
+        const named = reply?.contractVersion;
+        // A reply from the contract that was used to send it says nothing new.
+        if (named !== version && named !== state.doc!.info.version) {
+          state.usable = false;
+          if (!permitted()) throw stale();
+          done?.(); // The download listens while this read waits for it.
+          await download(name, state, source, 'refresh', signal);
+        }
+        const current = forOneRead(state.doc!);
+        if (named !== version && (!reply || !hasBody(reply))) throw stale();
+        const matched = matchingReply(
+          named,
+          current,
+          sent,
+          () => select(name, c, c, current, prior, state.entries),
+        );
+        stopIfCancelled(signal);
+        if (!matched || !permitted()) throw stale();
+        return finishReply(reply, matched, prior, state.entries, signal);
+      } catch (error) {
+        // Nothing listens once a refresh ends, so a cancel just after it is found here.
+        stopIfCancelled(signal);
+        throw error;
+      } finally {
+        // A later abort cannot change a result that has already taught the session.
+        done?.();
+      }
     }
-    const current = forOneRead(state.doc!);
-    if (named !== version && (!reply || !hasBody(reply))) throw stale();
-    const matched = matchingReply(
-      named,
-      current,
-      sent,
-      () => select(name, c, c, current, prior, state.entries),
-    );
-    if (!matched || !permitted()) throw stale();
-    return finishReply(reply, matched, prior, state.entries);
   }
 
   function requireProvider(name: string, doc: OpenApiDocument) {

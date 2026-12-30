@@ -60,11 +60,27 @@ The example takes the version from a header. The provider can get it [elsewhere 
 Every refusal from `readAsync` is a rejected promise.
 
 **You must limit the time of `discover`,** as above. Cladogen has no timer. If a download never ends, every read that needs the contract
-waits forever, and no other download can start for that provider. Limit the time of `dispatch` too, although a hung one holds up only its
-own read.
+waits until the app cancels it. Limit the time of `dispatch` too, although a hung one holds up only its own read.
 
 Reads that need the same provider's contract share one download, including a failure. The next read that needs it can try
 again. A read with a usable contract can proceed during a download. Pass the same provider for each read under one name.
+
+Pass `{ signal }` as the fourth argument to stop waiting when the app no longer needs a read.
+
+```ts
+const screen = new AbortController();
+const reading = client.readAsync('A', source, requirement, { signal: screen.signal });
+// When the screen closes:
+screen.abort();
+```
+
+The read rejects with the signal's own reason, even if the provider keeps running. Cladogen ignores a reply that arrives after
+cancellation. If other reads still need a shared download, it continues for them. If all its waiters cancel, the next read that needs
+the contract starts another download, and Cladogen ignores the dropped download's result. The provider still controls the lifetime of
+its network requests. The exported `CancelSignal` type describes the part of an `AbortSignal` that Cladogen uses.
+
+**Don't give a read's signal to `discover`.** Other reads can be waiting for the same download, and they would fail with it. Give
+`discover` only its own time limit.
 
 When a reply arrives, the session checks its version and selects again using its current contract and learned IDs. It reads
 the reply if that selection leads to the exact request it sent. A newer contract can lead to the same request and a different

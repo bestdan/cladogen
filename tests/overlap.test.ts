@@ -1,5 +1,6 @@
 import { expect, it } from '@jest/globals';
 import * as fc from 'fast-check';
+import { getEventListeners } from 'node:events';
 import { setImmediate } from 'node:timers/promises';
 import {
   type AsyncProvider,
@@ -77,6 +78,7 @@ function requirement(station = 'S1'): Requirement {
 
 type Values = Record<string, number | null>;
 type Outcome = { value: Values } | { error: unknown };
+const errorOf = (result?: Outcome) => result && 'error' in result ? result.error : undefined;
 
 function pending<T>() {
   let resolve!: (value: T) => void;
@@ -110,7 +112,8 @@ function host() {
       return reply.promise;
     },
   };
-  const start = (c = requirement()) => observe(client.readAsync(name, source, c));
+  const start = (c = requirement(), signal?: AbortSignal) =>
+    observe(client.readAsync(name, source, c, { signal }));
   return { contracts, replies, client, source, start };
 }
 
@@ -496,13 +499,295 @@ it('shares the download with a read that discover starts', async () => {
   expect(calls).toBe(1);
 });
 
+it('rejects an already cancelled read before asking the provider for anything', async () => {
+  const { start, contracts, replies } = host();
+  const reason = { screen: 'closed' };
+  const read = start(requirement(), AbortSignal.abort(reason));
+  await setImmediate();
+  expect(errorOf(read())).toBe(reason);
+  expect(contracts).toHaveLength(0);
+  expect(replies).toHaveLength(0);
+});
+
+it('leaves a shared download running and removes each finished read’s listener', async () => {
+  const { start, contracts, replies } = host();
+  const screen = new AbortController();
+  const alive = new AbortController();
+  const cancelled = start(requirement(), screen.signal);
+  const surviving = start(requirement('S2'), alive.signal);
+  screen.abort();
+  await setImmediate();
+  expect(errorOf(cancelled())).toBe(screen.signal.reason);
+  expect(getEventListeners(screen.signal, 'abort')).toHaveLength(0);
+  expect(surviving()).toBeUndefined();
+  expect(contracts).toHaveLength(1);
+  contracts[0].resolve(original);
+  await setImmediate();
+  expect(replies.map(({ request }) => request.path)).toEqual(['/rain/S2']);
+  expect(getEventListeners(alive.signal, 'abort')).toHaveLength(1);
+  replies[0].resolve(reply('original'));
+  await setImmediate();
+  expect(surviving()).toEqual(value(11));
+  expect(getEventListeners(alive.signal, 'abort')).toHaveLength(0);
+  alive.abort();
+  expect(surviving()).toEqual(value(11));
+});
+
+it.each(['resolves', 'rejects'] as const)(
+  'ignores a dropped download that later %s while its replacement waits',
+  async outcome => {
+    const { start, client, contracts, replies } = host();
+    const screen = new AbortController();
+    const abandoned = start(requirement(), screen.signal);
+    screen.abort();
+    const next = start(requirement('S2'));
+    expect(contracts).toHaveLength(2);
+    if (outcome === 'resolves') contracts[0].resolve(original);
+    else contracts[0].reject(new Error('late discovery failure'));
+    await setImmediate();
+    expect(errorOf(abandoned())).toBe(screen.signal.reason);
+    expect(client.counts.discoveries).toBe(0);
+    expect(next()).toBeUndefined();
+    const another = start();
+    expect(contracts).toHaveLength(2);
+    contracts[1].resolve(publication('rerouted'));
+    await setImmediate();
+    expect(replies.map(({ request }) => request.path)).toEqual(['/hourly/S2', '/hourly/S1']);
+    replies[0].resolve(reply('rerouted'));
+    replies[1].resolve(reply('rerouted', 12));
+    await setImmediate();
+    expect(next()).toEqual(value(11));
+    expect(another()).toEqual(value(12));
+  },
+);
+
+it('keeps a usable contract when a dropped download fails later', async () => {
+  const { start, contracts, replies } = host();
+  const screen = new AbortController();
+  const absent = { ...requirement(), operation: 'Daily rain' };
+  start(absent);
+  contracts[0].resolve(original);
+  await setImmediate();
+  const searching = start(absent, screen.signal);
+  expect(contracts).toHaveLength(2);
+  screen.abort();
+  contracts[1].reject(new Error('late discovery failure'));
+  await setImmediate();
+  expect(errorOf(searching())).toBe(screen.signal.reason);
+  start();
+  expect(contracts).toHaveLength(2);
+  expect(replies).toHaveLength(1);
+});
+
+it.each(['late reply', 'late rejection', 'reply just delivered'] as const)(
+  'cancels its dispatch with a %s and lets another dispatch finish',
+  async delivery => {
+    const { start, contracts, replies } = host();
+    const screen = new AbortController();
+    const first = start(requirement(), screen.signal);
+    const second = start(requirement('S2'));
+    contracts[0].resolve(original);
+    await setImmediate();
+    if (delivery === 'reply just delivered') replies[0].resolve(reply('swapped'));
+    screen.abort();
+    await setImmediate();
+    expect(errorOf(first())).toBe(screen.signal.reason);
+    expect(second()).toBeUndefined();
+    expect(getEventListeners(screen.signal, 'abort')).toHaveLength(0);
+    if (delivery === 'late reply') replies[0].resolve(reply('swapped'));
+    if (delivery === 'late rejection') replies[0].reject(new Error('late request failure'));
+    replies[1].resolve(reply('original', 23));
+    await setImmediate();
+    expect(contracts).toHaveLength(1);
+    expect(second()).toEqual(value(23));
+  },
+);
+
+it('drops rediscovery if a read cancels after receiving a reply from a newer contract', async () => {
+  const { start, contracts, replies } = host();
+  const screen = new AbortController();
+  const read = start(requirement(), screen.signal);
+  contracts[0].resolve(original);
+  await setImmediate();
+  replies[0].resolve(reply('moved'));
+  await setImmediate();
+  expect(contracts).toHaveLength(2);
+  screen.abort();
+  await setImmediate();
+  expect(errorOf(read())).toBe(screen.signal.reason);
+  expect(getEventListeners(screen.signal, 'abort')).toHaveLength(0);
+  contracts[1].resolve(moved);
+  await setImmediate();
+  const next = start();
+  expect(contracts).toHaveLength(3);
+  contracts[2].resolve(swapped);
+  await setImmediate();
+  replies[1].resolve(reply('swapped'));
+  await setImmediate();
+  expect(next()).toEqual(value(11));
+});
+
+// Aborts at the moment that the session stops listening, so that no listener hears it.
+function abortOnceUnheard(screen: AbortController) {
+  const { signal } = screen;
+  const { removeEventListener } = signal;
+  signal.removeEventListener = (...listener: Parameters<typeof removeEventListener>) => {
+    removeEventListener.apply(signal, listener);
+    screen.abort();
+  };
+}
+
+it('rejects with the reason when a cancel comes just after rediscovery ends', async () => {
+  const { start, contracts, replies } = host();
+  const screen = new AbortController();
+  const read = start(requirement(), screen.signal);
+  contracts[0].resolve(original);
+  await setImmediate();
+  replies[0].resolve({ contractVersion: 'moved' });
+  await setImmediate();
+  abortOnceUnheard(screen);
+  contracts[1].resolve(moved);
+  await setImmediate();
+  expect(errorOf(read())).toBe(screen.signal.reason);
+});
+
+it('does not start rediscovery for a read that is cancelled just before it', async () => {
+  const { start, contracts, replies } = host();
+  const screen = new AbortController();
+  const read = start(requirement(), screen.signal);
+  contracts[0].resolve(original);
+  await setImmediate();
+  abortOnceUnheard(screen);
+  replies[0].resolve(reply('moved'));
+  await setImmediate();
+  expect(errorOf(read())).toBe(screen.signal.reason);
+  expect(contracts).toHaveLength(1);
+});
+
+it('cancels every read that shares a signal, whatever the provider does with it', async () => {
+  const { client, start, contracts, replies, source } = host();
+  const screen = new AbortController();
+  const fault = new Error('the provider stopped');
+  const stops: AsyncProvider = {
+    discover() {
+      screen.signal.addEventListener('abort', () => contracts.at(-1)!.reject(fault));
+      return source.discover();
+    },
+    dispatch(request) {
+      const at = replies.length;
+      screen.signal.addEventListener('abort', () => replies[at].reject(fault));
+      return source.dispatch(request);
+    },
+  };
+  const ask = (c = requirement()) =>
+    observe(client.readAsync(name, stops, c, { signal: screen.signal }));
+  const sent = ask();
+  contracts[0].resolve(original);
+  await setImmediate();
+  const absent = { ...requirement(), operation: 'Daily rain' };
+  const refused = ask(absent);
+  await setImmediate();
+  expect(refused()).toEqual(failure('no_match'));
+  const discovering = [ask(absent), ask(absent)];
+  expect(contracts).toHaveLength(2);
+  screen.abort();
+  const next = start(absent);
+  expect(contracts).toHaveLength(3);
+  await setImmediate();
+  for (const read of [sent, ...discovering]) expect(errorOf(read())).toBe(screen.signal.reason);
+  expect(next()).toBeUndefined();
+});
+
+it('judges a delivered reply before a lesson queued after its delivery', async () => {
+  const { start, client, contracts, replies } = host();
+  const screen = new AbortController();
+  const read = start(requirement(), screen.signal);
+  contracts[0].resolve(swapped);
+  await setImmediate();
+  replies[0].resolve(reply('swapped'));
+  queueMicrotask(() => {
+    const lesson = { operationId: 'rain', outputs: requirement().outputs };
+    client.readReply(name, original, lesson, reply('original'));
+    screen.abort();
+  });
+  await setImmediate();
+  expect(read()).toEqual(value(11));
+});
+
+it('learns nothing when reading the delivered body cancels the read', async () => {
+  const { start, contracts, replies } = host();
+  const screen = new AbortController();
+  const read = start(requirement(), screen.signal);
+  contracts[0].resolve(original);
+  await setImmediate();
+  replies[0].resolve({
+    contractVersion: 'original',
+    body: {
+      get rain() {
+        screen.abort();
+        return 11;
+      },
+    },
+  });
+  await setImmediate();
+  expect(errorOf(read())).toBe(screen.signal.reason);
+  const next = start();
+  replies[1].resolve(reply('swapped'));
+  await setImmediate();
+  contracts[1].resolve(swapped);
+  await setImmediate();
+  expect(next()).toEqual(value(11));
+});
+
+it('keeps caller inputs, reply contents and provider errors out of async refusal messages', async () => {
+  const station = 'private-station';
+  const body = 'private-reading';
+  const cause = new Error('private-transport-detail');
+  const signal = new AbortController().signal;
+  const { client, source, contracts, replies } = host();
+  const read = () => client.readAsync(name, source, requirement(station), { signal });
+  async function refusal(promise: Promise<Values>, code: string, stage: string, from?: Error) {
+    const error = await promise.catch((error: unknown) => error) as ReadError;
+    expect(error).toBeInstanceOf(ReadError);
+    expect(error).toMatchObject({ code, stage });
+    expect(error.cause).toBe(from);
+    for (const privateValue of [station, body, cause.message]) {
+      expect(error.message).not.toContain(privateValue);
+    }
+    expect(getEventListeners(signal, 'abort')).toHaveLength(0);
+  }
+  const discovering = read();
+  contracts[0].reject(cause);
+  await refusal(discovering, 'provider_failed', 'discover', cause);
+  const dispatching = read();
+  contracts[1].resolve(original);
+  await setImmediate();
+  replies[0].reject(cause);
+  await refusal(dispatching, 'provider_failed', 'dispatch', cause);
+  const decoding = read();
+  replies[1].resolve({ contractVersion: 'original', body: { rain: body } });
+  await refusal(decoding, 'invalid_reply', 'decode');
+  const refreshing = read();
+  replies[2].resolve({ contractVersion: 'moved', body: { wet: body } });
+  await setImmediate();
+  contracts[2].reject(cause);
+  await refusal(refreshing, 'provider_failed', 'refresh', cause);
+  const outdated = read();
+  contracts[3].resolve(original);
+  await setImmediate();
+  replies[3].resolve({ contractVersion: 'rerouted', body: { rain: body } });
+  await setImmediate();
+  contracts[4].resolve(publication('rerouted'));
+  await refusal(outdated, 'stale_reply', 'dispatch');
+});
+
 // What a host can see, worked out from the rule in the usage guide and a fresh proposal for each
 // selection. It shares no state with the session, and keeps only the IDs that a decoded reply taught.
 type Read = {
   live: Requirement;
   asked: Requirement;
   phase: 'discover' | 'dispatch' | 'refresh' | 'done';
-  sent?: { request: Request; index: number };
+  sent?: { request: Request; index: number; delivered?: boolean };
   incoming?: HeldReply;
   outcome?: Outcome | ReturnType<typeof failure>;
 };
@@ -520,13 +805,20 @@ function model() {
     invalidated: 0,
     relearned: 0,
     undecoded: 0,
+    cancelledDiscovery: 0,
+    cancelledDispatch: 0,
+    cancelledRefresh: 0,
+    keptDownload: 0,
+    droppedDownload: 0,
+    lateDownload: 0,
+    lateReply: 0,
   };
   // `arrivals` tells one contract from another that names the same version.
   let held: Publication | undefined;
   let usable = false;
   let arrivals = 0;
-  let downloads = 0;
-  let running: { since: number; waiting: Read[] } | undefined;
+  const downloads: { since: number; waiting: Read[]; delivered?: boolean }[] = [];
+  let running: typeof downloads[number] | undefined;
 
   const select = (c: Requirement) => validate(c, held!, history, propose(c, held!, history));
   function adopt(found: Publication) {
@@ -549,7 +841,7 @@ function model() {
     if (running) reached.shared++;
     else {
       running = { since: arrivals, waiting: [] };
-      downloads++;
+      downloads.push(running);
     }
     running.waiting.push(read);
   }
@@ -614,8 +906,7 @@ function model() {
     decode,
     adopt,
     usableFor,
-    downloads: () => downloads,
-    running: () => running,
+    downloads,
     refuse: (c: Requirement) => refused.add(JSON.stringify(c)),
     invalidate() {
       usable = false;
@@ -626,9 +917,34 @@ function model() {
       reads.push(read);
       if (usableFor(read.asked)) send(read);
       else join(read, 'discover');
+      return read;
     },
-    finishDownload(found: Publication | undefined, error?: object) {
-      const { since, waiting } = running!;
+    cancel(read: Read, reason: unknown) {
+      if (read.phase === 'dispatch') reached.cancelledDispatch++;
+      else {
+        if (read.phase === 'discover') reached.cancelledDiscovery++;
+        else reached.cancelledRefresh++;
+        const waiting = running!.waiting;
+        waiting.splice(waiting.indexOf(read), 1);
+        if (waiting.length) reached.keptDownload++;
+        else {
+          reached.droppedDownload++;
+          running = undefined;
+        }
+      }
+      end(read, { error: reason });
+    },
+    finishDownload(
+      download: typeof downloads[number],
+      found: Publication | undefined,
+      error?: object,
+    ) {
+      download.delivered = true;
+      if (download !== running) {
+        reached.lateDownload++;
+        return;
+      }
+      const { since, waiting } = download;
       running = undefined;
       const current = since === arrivals;
       if (current && found) adopt(found);
@@ -642,7 +958,13 @@ function model() {
         else end(read, failure('stale_reply', { dispatched: false }));
       }
     },
-    answer(read: Read, incoming: HeldReply) {
+    answer(read: Read, incoming?: HeldReply, cause?: Error) {
+      read.sent!.delivered = true;
+      if (read.phase === 'done') {
+        reached.lateReply++;
+        return;
+      }
+      if (!incoming) return end(read, failure('provider_failed', { stage: 'dispatch', cause }));
       read.incoming = incoming;
       const named = incoming.contractVersion;
       if (
@@ -663,10 +985,11 @@ const steps = fc.array(
       weight: 4,
       arbitrary: fc.record({
         do: fc.constant('download' as const),
+        pick,
         found: fc.constantFrom(
           ...Array(8).fill('named') as 'named'[],
           ...versions,
-          ...['swapped', 'swapped', 'fails', 'nothing', 'stranger'] as const,
+          ...['swapped', 'swapped', 'swapped', 'swapped', 'fails', 'nothing', 'stranger'] as const,
         ),
       }),
     },
@@ -689,6 +1012,7 @@ const steps = fc.array(
       }),
     },
     { weight: 1, arbitrary: fc.record({ do: fc.constant('withdraw' as const), pick }) },
+    { weight: 3, arbitrary: fc.record({ do: fc.constant('cancel' as const), pick }) },
     { weight: 1, arbitrary: fc.record({ do: fc.constant('teach' as const) }) },
     {
       weight: 1,
@@ -699,20 +1023,23 @@ const steps = fc.array(
       }),
     },
   ),
-  { minLength: 6, maxLength: 30 },
+  { minLength: 10, maxLength: 35 },
 );
 
 it('does what a fresh proposal allows in any order of reads, contracts and replies', async () => {
   const seed = Number(process.env.OVERLAP_SEED ?? 118);
-  const runs = Number(process.env.OVERLAP_RUNS ?? 800);
+  const runs = Number(process.env.OVERLAP_RUNS ?? 1600);
   const path = process.env.OVERLAP_PATH;
   const total: Record<string, number> = {};
   const cause = new Error('transport failed');
+  const cancelled = new Error('screen closed');
   await fc.assert(
-    fc.asyncProperty(steps, async order => {
+    // A read without a signal takes another path, so in half of the orders no read has one.
+    fc.asyncProperty(fc.boolean(), steps, async (signals, order) => {
       const { client, contracts, replies, start } = host();
       const expected = model();
       const actual: (() => Outcome | undefined)[] = [];
+      const screens = new Map<Read, AbortController>();
       const lesson = { operationId: 'rain', outputs: requirement().outputs };
       for (const [at, step] of order.entries()) {
         // Each reply holds its own numbers, so a value shows which one it came from.
@@ -723,28 +1050,31 @@ it('does what a fresh proposal allows in any order of reads, contracts and repli
             ...requirement(),
             operation: 'Daily rain',
           }][[0, 0, 0, 1, 1, 1, 2][step.pick % 7]];
-          expected.start(live);
-          actual.push(start(live));
+          const read = expected.start(live);
+          if (signals && step.pick % 4) screens.set(read, new AbortController());
+          actual.push(start(live, screens.get(read)?.signal));
         } else if (step.do === 'download') {
-          if (!expected.running()) continue;
-          const download = contracts[contracts.length - 1];
+          const deliveries = expected.downloads.filter(download => !download.delivered);
+          if (!deliveries.length) continue;
+          const pending = deliveries[step.pick % deliveries.length];
+          const download = contracts[expected.downloads.indexOf(pending)];
           // Usually the version that a waiting reply names, as a publisher would give.
-          const waiting = expected.running()!.waiting.find(read => read.incoming?.contractVersion);
+          const waiting = pending.waiting.find(read => read.incoming?.contractVersion);
           const found = step.found === 'named'
             ? (waiting?.incoming!.contractVersion ?? 'original') as Version
             : step.found;
           if (found === 'fails') {
-            expected.finishDownload(undefined, { code: 'provider_failed', cause });
+            expected.finishDownload(pending, undefined, { code: 'provider_failed', cause });
             download.reject(cause);
           } else if (found === 'nothing' || found === 'stranger') {
-            expected.finishDownload(undefined, { code: 'invalid_publication' });
+            expected.finishDownload(pending, undefined, { code: 'invalid_publication' });
             download.resolve(
               found === 'nothing'
                 ? undefined as unknown as Publication
                 : publication('original', 'Another office'),
             );
           } else {
-            expected.finishDownload(publication(found));
+            expected.finishDownload(pending, publication(found));
             download.resolve(publication(found));
           }
         } else if (step.do === 'teach') {
@@ -758,7 +1088,9 @@ it('does what a fresh proposal allows in any order of reads, contracts and repli
           syncRead(client, expected, step, reply('original', rain, wet).body, cause);
         } else {
           const open = expected.reads.filter(read =>
-            step.do === 'reply' ? read.phase === 'dispatch' : read.phase !== 'done'
+            step.do === 'reply'
+              ? read.sent && !read.sent.delivered
+              : read.phase !== 'done' && (step.do === 'withdraw' || screens.has(read))
           );
           if (!open.length) continue;
           const read = open[step.pick % open.length];
@@ -766,27 +1098,39 @@ it('does what a fresh proposal allows in any order of reads, contracts and repli
             read.live.allowedProviders = [];
             continue;
           }
-          const { request, index } = read.sent!;
-          if (step.body === 'fails') {
-            read.phase = 'done';
-            read.outcome = failure('provider_failed', { stage: 'dispatch', cause });
-            replies[index].reject(cause);
+          if (step.do === 'cancel') {
+            expected.cancel(read, cancelled);
+            screens.get(read)!.abort(cancelled);
           } else {
-            const contractVersion = step.named === 'none'
-              ? undefined
-              : step.named === 'sent'
-              ? request.expectedContractVersion
-              : step.named;
-            const body = { good: { rain, wet }, bad: { rain: 'x', wet: 'x' }, absent: undefined };
-            const incoming = { contractVersion, body: body[step.body] };
-            expected.answer(read, incoming);
-            replies[index].resolve(incoming);
+            const { request, index } = read.sent!;
+            if (step.body === 'fails') {
+              expected.answer(read, undefined, cause);
+              replies[index].reject(cause);
+            } else {
+              const contractVersion = step.named === 'none'
+                ? undefined
+                : step.named === 'sent'
+                ? request.expectedContractVersion
+                : step.named;
+              const body = {
+                good: { rain, wet },
+                bad: { rain: 'x', wet: 'x' },
+                absent: undefined,
+              };
+              const incoming = { contractVersion, body: body[step.body] };
+              expected.answer(read, incoming);
+              replies[index].resolve(incoming);
+            }
           }
         }
         await setImmediate();
         expect(replies.map(({ request }) => request)).toEqual(expected.requests);
-        expect(contracts.length).toBe(expected.downloads());
+        expect(contracts.length).toBe(expected.downloads.length);
         expect(actual.map(result => result())).toEqual(expected.reads.map(r => r.outcome));
+        // Only a read that still waits listens to its signal.
+        const cancellable = [...screens];
+        expect(cancellable.map(([, { signal }]) => getEventListeners(signal, 'abort').length))
+          .toEqual(cancellable.map(([read]) => read.phase === 'done' ? 0 : 1));
       }
       for (const [state, times] of Object.entries(expected.reached)) {
         total[state] = (total[state] ?? 0) + times;
