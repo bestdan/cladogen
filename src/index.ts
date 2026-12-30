@@ -22,6 +22,7 @@ export { propose } from './propose';
 export type { HeldMixedRequirement, HeldRequirement, HeldSeriesRequirement } from './reply';
 export {
   type AsyncProvider,
+  type CancelSignal,
   type HeldReply,
   offline,
   type Provider,

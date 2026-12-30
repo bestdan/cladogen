@@ -179,18 +179,33 @@ export const plantedBugs = [
         '() => current.info.version === version ? selected : select(name, c, c, current, prior, state.entries),',
       ]],
       ['each async read downloads its own contract', 'session.ts', [
-        'state.download ?? startDownload(name, state, source)',
-        'startDownload(name, state, source)',
+        'let shared = state.download;',
+        'let shared: Download | undefined;',
       ]],
       ['a failed async download is never forgotten', 'session.ts', [
-        'if (state.doc === before) state.usable = false;\n        throw error;\n      } finally {\n        delete state.download;',
-        'if (state.doc === before) state.usable = false;\n        throw error;\n      }\n      {\n        delete state.download;',
+        'if (state.doc === before) state.usable = false;\n        throw error;\n      } finally {',
+        'if (state.doc === before) state.usable = false;\n        throw error;\n      }\n      {',
+      ]],
+      ['a cancelled read still teaches', 'session.ts', [
+        'if (signal) stopIfCancelled(signal);\n    ' + learn,
+        learn + '\n    if (signal) stopIfCancelled(signal);',
+      ]],
+      ['a dropped download still counts when it arrives', 'session.ts', [
+        'const doc = await incoming;\n          if (!wanted()) return;',
+        'const doc = await incoming;',
+      ], [
+        'if (!wanted()) return;\n        checkDiscovery',
+        'checkDiscovery',
       ]],
     ],
   },
   {
     rule: 'dev_docs/read-failures.md',
     bugs: [
+      ['an async refusal repeats private request and provider details', 'session.ts', [
+        "'request failed', { cause }",
+        "'request failed: ' + sent + ': ' + String(cause), { cause }",
+      ]],
       ['missing permission is reported after an empty request', 'session.ts', [
         permission,
         `if (!caller.outputs.length) {
