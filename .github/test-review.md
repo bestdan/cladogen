@@ -29,6 +29,8 @@ Read that section first. The saved files are `lost-checks.json` and `test-integr
   `target` or `cause` is no longer checked, or a list that is checked only by its length.
 - A case that is gone from a table, or an input that became easier.
 - Shared code or data in `tests` that now hides a mistake, such as an expected answer worked out by the code under test.
+- A random test that no longer tries some kind of input, or tries it much less often. [Look for this](#when-a-random-test-changes)
+  whenever a random test changed.
 - A check on `fixtures` or on another tool or data. No mutant covers those.
 - An old test that `lost-checks` could not compare, because it no longer passes on the new `src`.
 
@@ -43,6 +45,24 @@ Read that section first. The saved files are `lost-checks.json` and `test-integr
   that test.
 - **Leave out a suspicion that you could not prove.** It does not block.
 
+## When a random test changes
+
+Skip this if every random test still makes the same inputs, uses them in the same way and runs as many cases. Otherwise, spend at
+most ten minutes on it.
+
+1. **Look for input that the new test never tries, or tries less than half as often as the old one** in a whole run. Read the whole
+   test, not only what generates the inputs. An addition can do this too: if every case now has a new option, no case goes without
+   it. Leave out a smaller drop. If you find no such input, stop here.
+2. **Plant about five bugs in all that affect only such input,** at different steps of the code that handles it. A bug can have a
+   condition that limits it to that input, if a later change could treat that input differently. Fixed examples catch the obvious
+   bugs, so also combine the input with other things that the test varies.
+3. **Run the old and new tests with each bug and the default seed,** which is the only one that CI uses. If no old test fails, or a
+   new one does, the bug proves nothing.
+4. **If the new test still tries that input, rule out luck.** Run the old version of that test with the bug on ten other seeds, and
+   then the new version on the same seeds. Give the bug only if the old one fails on all ten and the new one passes on at least one.
+
+One bug that passes step 3, and step 4 where it applies, is enough.
+
 ## Which tests to run
 
 - **Don't run all the tests of the new version with no bug.** The `verify` check does that on the pull request merged into its base
@@ -55,7 +75,8 @@ Read that section first. The saved files are `lost-checks.json` and `test-integr
 - **If the change removes or edits a test in the slow file, run its old version on the new `src`.** CI does not. Run it once with no
   bug, to see whether it still passes, and then only with a bug that no other file of the new version notices.
 - **One failing test is enough** to show that the slow file notices a bug, so you can pick one with `-t`. To show that it misses a
-  bug, run all its tests. Never lower `PROPERTY_RUNS`: they then miss more, and can fail with no bug.
+  bug, run all its tests. Never lower `PROPERTY_RUNS`, or the number of cases of another random test: they then miss more, and can
+  fail with no bug.
 
 ## What else to account for
 

@@ -344,6 +344,9 @@ refuses to run a bug or a fitted test if `GITHUB_TOKEN` or `GH_TOKEN` is set. Ru
 
 In CI, the step that runs them has no token, and it is the last one, because nothing after it could trust that machine.
 
+A random test runs with its default seed and number of cases. So a bug that the new version of the test catches there shows no lost
+check, even if that version misses the bug on other seeds.
+
 #### The review
 
 It is one JSON object. Every list must be there, even if it is empty.
