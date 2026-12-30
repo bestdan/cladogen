@@ -44,7 +44,7 @@ describe('at-once', { timeout: 60_000, concurrency: true }, () => {
       'kill -9 $$',
     ).ended;
     assert.equal(code, 1);
-    assert.match(output, /\nthree\nfour\n[^]*\none\ntwo\n/);
+    assert.match(output, /\nthree\nfour\n[^]*\n(one\ntwo|two\none)\n/);
     const last = output.trimEnd().split('\n').at(-1);
     assert.match(last, /^=== FAILED: /);
     assert.ok(last.includes('echo one') && last.includes('kill -9') && !last.includes('echo four'));

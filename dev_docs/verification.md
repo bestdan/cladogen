@@ -26,9 +26,9 @@ that both qualify. That is gone, because such a read is now
 
 ## Read the output of `just check`
 
-`just check` runs its steps at the same time, with [`scripts/at-once.mjs`](../scripts/at-once.mjs). Each step's output is printed in one
-piece when the step ends. If a step fails, the others still finish. The output of every step that failed then comes last, and the
-last line names them.
+`just check` runs its steps at the same time, with [`scripts/at-once.mjs`](../scripts/at-once.mjs). The output of a step that
+passes is printed in one piece when it ends. A step that fails prints one line then, and the others still finish. The output of every
+step that failed comes last, and the last line names them.
 
 The steps must stay independent. Only `test` may write `dist`, and a test that writes files needs a temporary directory of
 its own. To add a step, add its command to `check` in `package.json`.

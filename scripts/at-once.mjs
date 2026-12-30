@@ -48,7 +48,8 @@ process.on('exit', () => {
 function run(command) {
   const start = performance.now();
   const child = spawn(command, { shell: true, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
-  running.add(child);
+  // A command that did not start has no process group.
+  if (child.pid) running.add(child);
   let text = '';
   for (const stream of [child.stdout, child.stderr]) {
     stream.setEncoding('utf8').on('data', data => text += data);
