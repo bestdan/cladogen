@@ -8,12 +8,22 @@ import { requirement } from '../dev_docs/research/experiments/weather/client/req
 function simulatedWeather(): AsyncProvider {
   let requests = 0;
   return {
-    // This local download finishes on its own timer. A network download needs its own timeout.
-    discover: () => new Promise(resolve => setTimeout(() => resolve(original), 400)),
+    // Reads share this download, so it has its own time limit and never gets a read's signal.
+    discover: () =>
+      new Promise((resolve, reject) => {
+        const limit = setTimeout(() => reject(new Error('Contract download timed out')), 10_000);
+        // Stands in for the network.
+        setTimeout(() => {
+          clearTimeout(limit);
+          resolve(original);
+        }, 400);
+      }),
     async dispatch() {
+      // Limit the time of a real request too.
       const request = ++requests;
       await new Promise<void>(resolve => setTimeout(() => resolve(), 600));
-      if (request === 1) throw new Error('Simulated weather service failure');
+      // Staged: the first request fails on purpose, so that you can try the retry.
+      if (request === 1) throw new Error('Staged weather service failure');
       return { contractVersion: 'v1', body: { observed: { rain: 11 + request } } };
     },
   };
@@ -51,6 +61,7 @@ function Weather() {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>
       <Text>S17 · Simulated hourly rainfall</Text>
+      <Text>The first request fails on purpose.</Text>
       <Text>{reading.status === 'loading' ? 'Reading rainfall…' : reading.message}</Text>
       <Button
         title={reading.status === 'failure' ? 'Try again' : 'Read observation'}
