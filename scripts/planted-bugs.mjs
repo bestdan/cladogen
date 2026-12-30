@@ -7,7 +7,7 @@
 
 const cacheKey = 'proposer === propose ? general : single';
 const checkBeforeDispatch = 'return { parts, checked: validate(caller, doc, prior, binding) };';
-const newEntry = 'meanings: checked.identities,\n          };';
+const newEntry = 'meanings: checked.identities,\n        };';
 const revalidate = 'const checked = validate(entry.caller, doc, state.prior, binding);';
 const learn = 'for (const [id, meaning] of checked.identities) prior.set(id, meaning);';
 const store = 'for (const [key, entry] of parts) entries.set(key, entry);';
@@ -131,12 +131,12 @@ export const plantedBugs = [
         'const checked = { identities: entry.meanings };',
       ]],
       ['a failed refresh leaves the old publication usable', 'session.ts', [
-        'state.doc = undefined;',
+        'state.usable = false;',
         '',
       ]],
       ['permission is checked only when the read starts', 'session.ts', [
-        "if (!caller.allowedProviders.includes(name)) {\n        throw new ReadError('permission_denied', 'validate'",
-        "if (false) {\n        throw new ReadError('permission_denied', 'validate'",
+        "if (!caller.allowedProviders.includes(name)) {\n      throw new ReadError('permission_denied', 'validate'",
+        "if (false) {\n      throw new ReadError('permission_denied', 'validate'",
       ], [
         'if (JSON.stringify(caller) !== JSON.stringify(c)) {',
         'if (false) {',
@@ -755,17 +755,17 @@ export const plantedBugs = [
          if (named !== doc.info.version) doc = refresh(name, state, source, 'refresh');`,
       ]],
       ['a late reply that is withheld teaches', 'session.ts', [
-        'return select(true);\n      } catch',
-        `const late = select(true);
+        'return select(name, caller, c, doc, prior, entries);\n      } catch',
+        `const late = select(name, caller, c, doc, prior, entries);
          for (const [id, meaning] of late.checked.identities) prior.set(id, meaning);
          return late;\n      } catch`,
       ]],
       ['a late reply teaches what the old contract said', 'session.ts', [
-        learn,
-        learn.replace('checked.', 'taught.'),
+        'finishReply(reply, selected, prior, entries)',
+        'finishReply(reply, { ...selected, checked: { ...selected.checked, identities: taught } }, prior, entries)',
       ], [
         'let reply: ReturnType',
-        'const taught = selected.checked;\n    let reply: ReturnType',
+        'const taught = selected.checked.identities;\n    let reply: ReturnType',
       ]],
       ['a change that the adapter makes to the request counts as sent', 'session.ts', [
         'const sent = JSON.stringify(selected.checked.request);',
