@@ -64,9 +64,13 @@ function fixture(
 
 function split(schema: Schema, keyword: string, keys: string[]) {
   const entries = Object.entries(schema);
+  const existing = schema[keyword];
   return {
     ...Object.fromEntries(entries.filter(([key]) => !keys.includes(key))),
-    [keyword]: [Object.fromEntries(entries.filter(([key]) => keys.includes(key)))],
+    [keyword]: [
+      ...Array.isArray(existing) ? existing : [],
+      Object.fromEntries(entries.filter(([key]) => keys.includes(key))),
+    ],
   };
 }
 
@@ -173,7 +177,12 @@ it.each([
   ['several types', { ...rain, type: ['number', 'string'] }, ['title']],
   ['no type', { title: 'Rainfall', 'x-scope': 'Observed' }, ['x-scope']],
   ['a type that is no scalar', { ...rain, type: 'object', description: 'Unit: in' }, ['title']],
-  ['two types', { ...rain, type: 'integer', allOf: [{ type: 'number' }] }, ['title']],
+  // A number in another unit is only a rival here if the split keeps both types.
+  [
+    'two types',
+    { ...rain, type: 'integer', description: 'Unit: in', allOf: [{ type: 'number' }] },
+    ['title'],
+  ],
 ])('counts a split rival that cannot be read, with %s', (_name, b, keys) => {
   expect(fixture({ a: rain, b }).read).toThrow(refusal('ambiguous_match'));
   const { read, execute } = fixture({ a: rain, b: split(b, 'allOf', keys) });
@@ -287,6 +296,8 @@ it.each(['title', 'ID'])('compares a nested %s beside overridden words in OpenAP
 
 it.each([
   ['title in anyOf', 'anyOf', ['title']],
+  ['scope in anyOf', 'anyOf', ['x-scope']],
+  ['unit in anyOf', 'anyOf', ['description']],
   ['title and unit', 'allOf', ['title', 'description']],
 ])('refuses a removal notice for a live output with its %s nested', (_name, keyword, keys) => {
   const notice = { labels: ['Rainfall'], scope: 'Observed', unit: 'mm' };
