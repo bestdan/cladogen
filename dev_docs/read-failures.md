@@ -11,7 +11,7 @@ condition to its code and gives the rules to follow when changing the read path.
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------- | ------------------------------------------------------ |
 | Permission denied                                                                                                                                                   | `request`, before discovery                    | `permission_denied`       | Require explicit authorization                         |
 | Permission revoked during the read                                                                                                                                  | `validate`                                     | `permission_denied`       | Require explicit authorization                         |
-| Request changed during the read                                                                                                                                     | `validate`                                     | `invalid_request`         | Correct the caller                                     |
+| Request changed during `read`. `readAsync` uses a copy instead                                                                                                      | `validate`                                     | `invalid_request`         | Correct the caller                                     |
 | No outputs, repeated output names, a requested output whose `scope` is missing or is neither text nor null, unsafe path input, unsupported representation           | `propose` or `validate`                        | `invalid_request`         | Correct the caller                                     |
 | One measurement, parameter or label claimed under two roles                                                                                                         | `propose` or `validate`                        | `invalid_request`         | Correct the caller                                     |
 | A series with no `key`, with a `key` that names no column, with no column besides the key, or with repeated column names                                            | `validate`                                     | `invalid_request`         | Correct the caller                                     |
@@ -124,8 +124,9 @@ that can't be followed.
   two must name the same version, the request must be exactly the same, every output must be selected again under the normal rules,
   and the reply must have a body. Otherwise refuse with `stale_reply`, whatever the reason,
   [and teach nothing](decisions/2026-12-30-read-a-reply-after-the-contract-changed.md).
-- **Keep the refresh failure's own code.** At stage `dispatch`, `stale_reply` always means that rediscovery completed. If
-  rediscovery failed, report that failure at stage `refresh`. At stage `reply`, nothing is rediscovered, because the host
+- **Keep the refresh failure's own code.** If rediscovery failed, report that failure at stage `refresh`, never as
+  `stale_reply`. From `read`, `stale_reply` at stage `dispatch` always means that rediscovery completed. `readAsync` also gives it with
+  no rediscovery, for the reasons in the table above. At stage `reply`, nothing is rediscovered, because the host
   supplies the contract.
 - **Force rediscovery after any failure between discovery and dispatch**, unexpected faults
   included. Such a read cannot learn that the contract changed, so a publication that causes one would
