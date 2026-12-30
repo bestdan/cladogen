@@ -80,7 +80,7 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
   - **Give it a label.** Cladogen cannot tell that a parameter with no label means the same as an input.
   - **A required parameter can become optional.** An input still fills it. An optional one that becomes required refuses
     every caller that does not fill it.
-- **If the host makes the call:** it [names the operation](../README.md#when-the-host-makes-the-call) by `operationId`, and
+- **If the host makes the call:** it [names the operation](usage.md#when-the-host-makes-the-call) by `operationId`, and
   Cladogen reads only the outputs. The operation can use any method and needs no accepted label, and nothing in its inputs
   can refuse the read. The reply must still be the `200` JSON one, and everything else here still applies.
 - **A unit that varies:** Cladogen compares the stated unit only with the one the caller asks for. It reads no unit
@@ -220,7 +220,7 @@ A station can always send a `report` property, even when it has no measurements.
 
 ### A list that can be read
 
-An app can read [every row of a list](../README.md#read-a-whole-list). The schema needs nothing that is only for Cladogen:
+An app can read [every row of a list](usage.md#read-a-whole-list). The schema needs nothing that is only for Cladogen:
 
 ```json
 "median": {
@@ -286,17 +286,17 @@ accept it. The same goes for a number and text with one label: if either has an 
 
 ## Optional
 
-| Fact                                                     | What it buys                                                                                                  |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| IDs                                                      | A session follows an element whose label changed, and can settle a tie with elements it does not know         |
-| `x-scope`                                                | A caller can ask for that condition by name, without listing wording for it                                   |
-| An [alias catalog](../README.md#how-reads-work)          | A host can match new wording it was not given. It needs IDs, versions and new facts for each contract version |
-| Declining to run a request for an older contract version | It avoids a wasted request. Cladogen discards the reply either way                                            |
+| Fact                                                        | What it buys                                                                                                  |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| IDs                                                         | A session follows an element whose label changed, and can settle a tie with elements it does not know         |
+| `x-scope`                                                   | A caller can ask for that condition by name, without listing wording for it                                   |
+| An [alias catalog](usage.md#use-a-publishers-alias-catalog) | A host can match new wording it was not given. It needs IDs, versions and new facts for each contract version |
+| Declining to run a request for an older contract version    | It avoids a wasted request. Cladogen discards the reply either way                                            |
 
 ## Removing something on purpose
 
 If an operation or an output is gone for good, add a notice in the same contract version that drops it. A client that asks for it
-is then refused with [`removed`](../README.md#when-something-was-removed), and can carry on without it. With no notice, the
+is then refused with [`removed`](usage.md#when-something-was-removed), and can carry on without it. With no notice, the
 client gets a refusal that looks like a mistake, or the value of another field that took the label.
 
 An output's notice goes in `x-removed` on its operation:
@@ -353,11 +353,11 @@ An operation's notice goes in `x-removed` at the top of the document, and covers
 ]
 ```
 
-| Field          | Needed | Meaning                                                                                                                   |
-| -------------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `labels`       | Always | Every `summary` the operation has had                                                                                     |
-| `operationIds` | Always | Every `operationId` it has had, for a host that [names the operation it calls](../README.md#when-the-host-makes-the-call) |
-| `reason`       | Never  | As for an output                                                                                                          |
+| Field          | Needed | Meaning                                                                                                               |
+| -------------- | ------ | --------------------------------------------------------------------------------------------------------------------- |
+| `labels`       | Always | Every `summary` the operation has had                                                                                 |
+| `operationIds` | Always | Every `operationId` it has had, for a host that [names the operation it calls](usage.md#when-the-host-makes-the-call) |
+| `reason`       | Never  | As for an output                                                                                                      |
 
 Labels and scopes are compared as they are for a live output, and units exactly. So a notice with no `scope` matches a caller
 that asks with `scope: null`, unless the caller's `contexts` recognize the `parent` or the operation's description. An output's

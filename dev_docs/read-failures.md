@@ -2,7 +2,7 @@
 
 Every refusal on the read path is a `ReadError`, defined in [`src/errors.ts`](../src/errors.ts).
 Its `code` answers one question for the host: what should happen next? The
-[project README](../README.md#when-a-read-fails) lists the codes for hosts. This page maps each
+[usage guide](usage.md#when-a-read-fails) lists the codes for hosts. This page maps each
 condition to its code and gives the rules to follow when changing the read path.
 
 ## Conditions, stages and codes
@@ -50,7 +50,7 @@ The stages are those `session.read` reports. A host that calls `propose` directl
 `validate`. `dispatched` is true exactly at `dispatch`, `refresh` and
 `decode`.
 
-`session.checkOutputs` and `session.readReply` serve a host that [makes the call itself](../README.md#when-the-host-makes-the-call).
+`session.checkOutputs` and `session.readReply` serve a host that [makes the call itself](usage.md#when-the-host-makes-the-call).
 They have two stages. `validate` covers the contract and what the caller asked for. `reply` covers the reply, and replaces
 `dispatch` and `decode`. At both, `dispatched` is false, because Cladogen sent nothing. Neither refuses an operation that
 requires a request body, because the host can send one.
