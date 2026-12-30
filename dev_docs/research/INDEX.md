@@ -4,6 +4,7 @@
 
 | Date       | Research                                                                                             | Question                                                                                                          |
 | ---------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | [Timing test review on real pull requests](2026-12-30-test-review-trial.md)                          | How much does test review delay real pull requests, and what does it block?                                       |
 | 2026-12-30 | [Model check of a reply that arrives after the contract changed](2026-12-30-late-reply-model-check/) | Can any short sequence of calls make a session read a late reply that it should withhold?                         |
 | 2026-12-27 | [Reading the lists of four public APIs](2026-12-27-lists-in-public-api-documents.md)                 | How many lists in the OpenAPI documents of four public APIs can Cladogen read, and what stops the rest?           |
 | 2026-12-25 | [Reading the OpenAPI documents of five public APIs](2026-12-25-public-api-documents/)                | What does the library do on the OpenAPI documents of well-known public APIs, and what stops it from reading them? |
