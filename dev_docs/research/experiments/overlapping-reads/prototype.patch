@@ -1,0 +1,290 @@
+--- a/src/session.ts
++++ b/src/session.ts
+@@ -2,7 +2,7 @@
+ import type { Row } from './decode';
+ import { documentInfo, forOneRead } from './document';
+ import { validate, type ValidatedSeries } from './engine';
+-import { ReadError } from './errors';
++import { type FailureCode, type FailureStage, ReadError } from './errors';
+ import type { MixedRequirement, Prior, Requirement, SeriesRequirement } from './evidence';
+ import { propose } from './propose';
+ import {
+@@ -52,6 +52,12 @@
+ // A reply to a call that the host made, and the contract version it names.
+ export type HeldReply = { contractVersion?: string; body?: unknown };
+ 
++// Either method can also answer at once, so every `Provider` is an `AsyncProvider`.
++export type AsyncProvider = {
++  discover(): Publication | Promise<Publication>;
++  dispatch(request: Request): HeldReply | Promise<HeldReply>;
++};
++
+ export function offline(current: () => Publication, execute: (request: Request) => unknown) {
+   let executions = 0;
+   return {
+@@ -71,8 +77,36 @@
+ 
+ type Entry = { caller: SeriesRequirement; binding: SeriesBinding; meanings: Prior };
+ type Selection = { parts: [string, Entry][]; checked: ValidatedSeries };
++// The part of an `AbortSignal` that is needed, so that this file needs no web or Node types.
++export type CancelSignal = {
++  readonly aborted: boolean;
++  readonly reason?: unknown;
++  addEventListener(type: 'abort', listener: () => void): void;
++  removeEventListener(type: 'abort', listener: () => void): void;
++};
++// Waits for the work, or throws the signal's reason as soon as it is cancelled.
++async function until<T>(work: T | Promise<T>, signal?: CancelSignal): Promise<T> {
++  if (!signal) return work;
++  let cancel = () => {};
++  const cancelled = new Promise<never>((_, reject) => {
++    cancel = () => reject(signal.reason);
++    signal.addEventListener('abort', cancel);
++    if (signal.aborted) cancel();
++  });
++  try {
++    return await Promise.race([cancelled, work]);
++  } finally {
++    signal.removeEventListener('abort', cancel);
++  }
++}
++
++type Failure = { code: FailureCode; message: string; cause?: unknown };
++type Download = { waiting: number; result?: Promise<Failure | undefined> };
+ type State = {
+-  doc?: Publication;
++  doc?: Publication; // What a new read may use. Nothing while the contract must be downloaded again.
++  held?: Publication; // The last contract that arrived. It judges the replies still on their way.
++  download?: Download; // The one that is running, for every read that needs it.
++  changes: number; // Goes up whenever `held`, `prior` or `entries` does.
+   rejected: Set<string>;
+   prior: Prior;
+   entries: Map<string, Entry>;
+@@ -100,7 +134,7 @@
+   function stateOf(name: string) {
+     let state = providers.get(name);
+     if (!state) {
+-      state = { rejected: new Set(), prior: new Map(), entries: new Map() };
++      state = { changes: 0, rejected: new Set(), prior: new Map(), entries: new Map() };
+       providers.set(name, state);
+     }
+     return state;
+@@ -127,12 +161,17 @@
+     source: Provider,
+     stage: 'discover' | 'refresh',
+   ) {
+-    const entries = state.entries;
+     // A failed discovery must leave the old document unusable. Keep its
+     // entries quarantined until a later discovery can revalidate them.
+     state.doc = undefined;
+-    state.doc = discover(name, source, stage);
+-    const doc = forOneRead(state.doc);
++    return adopt(state, discover(name, source, stage));
++  }
++
++  function adopt(state: State, found: Publication) {
++    const entries = state.entries;
++    state.doc = state.held = found;
++    state.changes++;
++    const doc = forOneRead(found);
+     state.rejected.clear();
+     state.entries = new Map();
+     for (const [key, entry] of entries) {
+@@ -282,9 +321,187 @@
+     const values = checked.decode(reply.body);
+     for (const [id, meaning] of checked.identities) prior.set(id, meaning);
+     for (const [key, entry] of parts) entries.set(key, entry);
++    state.changes++;
++    return values;
++  }
++
++  // One download at a time for each provider. Every read that needs it waits for the same one.
++  async function download(
++    name: string,
++    state: State,
++    source: AsyncProvider,
++    stage: FailureStage,
++    signal?: CancelSignal,
++  ) {
++    let shared = state.download;
++    if (!shared) {
++      shared = state.download = { waiting: 0 };
++      shared.result = downloadOnce(name, state, source, shared);
++    }
++    shared.waiting++;
++    let failure: Failure | undefined;
++    try {
++      failure = await until(shared.result!, signal);
++    } finally {
++      shared.waiting--;
++      // If nobody waits any more, the next read starts another. This one may never end.
++      if (!shared.waiting && state.download === shared) state.download = undefined;
++    }
++    if (failure) throw new ReadError(failure.code, stage, failure.message, { cause: failure.cause });
++  }
++
++  async function downloadOnce(
++    name: string,
++    state: State,
++    source: AsyncProvider,
++    shared: Download,
++  ): Promise<Failure | undefined> {
++    const before = state.held;
++    // Whether this result still matters. A synchronous read may also have downloaded a contract meanwhile.
++    const wanted = () => state.download === shared && state.held === before;
++    let failure: Failure = { code: 'provider_failed', message: 'discovery failed' };
++    try {
++      const found: Publication = copyJson(await source.discover() ?? null);
++      counts.discoveries++;
++      counts.discoveryBytes += utf8Length(JSON.stringify(found));
++      failure = { code: 'invalid_publication', message: 'invalid publication identity' };
++      if (documentInfo('discover', found).title !== name) throw failure;
++      if (wanted()) adopt(state, found);
++      return undefined;
++    } catch (cause) {
++      if (wanted()) state.doc = undefined;
++      return failure.code === 'provider_failed' ? { ...failure, cause } : failure;
++    } finally {
++      if (state.download === shared) state.download = undefined;
++    }
++  }
++
++  async function readAsync(
++    name: string,
++    source: AsyncProvider,
++    caller: SeriesRequirement,
++    { signal }: { signal?: CancelSignal } = {},
++  ) {
++    const stopIfCancelled = () => {
++      if (signal?.aborted) throw signal.reason;
++    };
++    stopIfCancelled();
++    const permitted = () => caller.allowedProviders.includes(name);
++    if (!permitted()) throw new ReadError('permission_denied', 'request', 'unauthorized provider');
++    const c = copyJson(caller);
++    const state = stateOf(name);
++    const lookup = JSON.stringify(c);
++    if (!state.doc || state.rejected.size >= maxRejected || state.rejected.has(lookup)) {
++      await download(name, state, source, 'discover', signal);
++    }
++    stopIfCancelled();
++    const doc = state.held!;
++    let selected: Selection;
++    try {
++      selected = selectNow(name, state, c, permitted, true);
++    } catch (error) {
++      state.rejected.add(lookup);
++      throw error;
++    }
++    const sent = JSON.stringify(selected.checked.request);
++    const { changes } = state;
++    counts.dispatches++;
++    let reply: HeldReply;
++    try {
++      const work = source.dispatch({
++        ...selected.checked.request,
++        provider: name,
++        expectedContractVersion: doc.info.version,
++      });
++      reply = await until(work, signal);
++    } catch (cause) {
++      stopIfCancelled();
++      throw new ReadError('provider_failed', 'dispatch', 'dispatch failed', { cause });
++    }
++    const named = reply?.contractVersion;
++    // A late reply can name the version it was asked for, after the session moved on. That is not news.
++    if (named !== doc.info.version && named !== state.held!.info.version) {
++      state.doc = undefined;
++      await download(name, state, source, 'refresh', signal);
++    }
++    stopIfCancelled();
++    // Nothing waits from here to the end, so no other read can come between.
++    const stale = () => new ReadError('stale_reply', 'dispatch', 'stale contract version');
++    if (named !== state.held!.info.version || !permitted()) throw stale();
++    if (state.changes !== changes) {
++      if (named !== doc.info.version && (reply.body ?? null) === null) throw stale();
++      try {
++        selected = selectNow(name, state, c, permitted, true);
++      } catch {
++        throw stale();
++      }
++      if (JSON.stringify(selected.checked.request) !== sent) throw stale();
++    }
++    const values = selected.checked.decode(reply.body);
++    for (const [id, meaning] of selected.checked.identities) state.prior.set(id, meaning);
++    for (const [key, entry] of selected.parts) state.entries.set(key, entry);
++    state.changes++;
+     return values;
+   }
+ 
++  // The selection that `read` makes, from what the session holds now. The build shares one copy.
++  function selectNow(
++    name: string,
++    state: State,
++    c: SeriesRequirement,
++    permitted: () => boolean,
++    reuse: boolean,
++  ): Selection {
++    const doc = forOneRead(state.held!);
++    const { prior, entries } = state;
++    const shape = withoutValues(c);
++    const parts: Selection['parts'] = [];
++    let reused = false;
++    for (const wanted of c.outputs) {
++      const single = { ...c, outputs: [wanted] };
++      const general = { ...shape, outputs: [wanted] };
++      const key = JSON.stringify(proposer === propose ? general : single);
++      counts.lookups++;
++      let entry = reuse ? entries.get(key) : undefined;
++      if (
++        entry && entry.binding.contractVersion === doc.info.version
++        && [...entry.meanings].every(([id, m]) =>
++          !prior.has(id) || prior.get(id)?.version === m.version
++        )
++      ) {
++        counts.hits++;
++        reused = true;
++      } else {
++        counts.proposals++;
++        const binding = proposer(
++          copyJson(single) as Requirement,
++          proposer === propose ? doc : copyJson(doc),
++          copyPrior(prior),
++        );
++        const checked = validate(single, doc, prior, binding);
++        entry = { caller: general, binding: copyJson(binding), meanings: checked.identities };
++      }
++      parts.push([key, entry]);
++    }
++    if (!parts.length) throw new ReadError('invalid_request', 'validate', 'missing selection');
++    if (!permitted()) {
++      throw new ReadError('permission_denied', 'validate', 'unauthorized provider');
++    }
++    const first = parts[0][1].binding;
++    const binding: SeriesBinding = {
++      ...first,
++      outputs: [first.outputs[0], ...parts.slice(1).map(([, e]) => e.binding.outputs[0])],
++    };
++    try {
++      return { parts, checked: validate(c, doc, prior, binding) };
++    } catch (error) {
++      if (reused && error instanceof ReadError && error.code === 'invalid_proposal') {
++        return selectNow(name, state, c, permitted, false);
++      }
++      throw error;
++    }
++  }
++
+   function requireProvider(name: string, doc: OpenApiDocument) {
+     if (documentInfo('validate', doc).title !== name) {
+       throw new ReadError('invalid_publication', 'validate', 'invalid publication identity');
+@@ -340,7 +557,8 @@
+     const { identities, decode } = selectOutputs(wanted, doc, prior);
+     const values = decode(reply.body, 'reply');
+     for (const [key, meaning] of identities) prior.set(key, meaning);
++    stateOf(name).changes++;
+     return values;
+   }
+-  return { read, checkOutputs, readReply, counts };
++  return { read, readAsync, checkOutputs, readReply, counts };
+ }
