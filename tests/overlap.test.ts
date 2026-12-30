@@ -609,6 +609,58 @@ it('drops rediscovery if a read cancels after receiving a reply from a newer con
   expect(next()).toEqual(value(11));
 });
 
+it('rejects with the reason when a cancel comes just after rediscovery ends', async () => {
+  const { start, contracts, replies } = host();
+  const screen = new AbortController();
+  const read = start(requirement(), screen.signal);
+  contracts[0].resolve(original);
+  await setImmediate();
+  replies[0].resolve({ contractVersion: 'moved' });
+  await setImmediate();
+  const { removeEventListener } = screen.signal;
+  screen.signal.removeEventListener = (...listener: Parameters<typeof removeEventListener>) => {
+    removeEventListener.apply(screen.signal, listener);
+    screen.abort();
+  };
+  contracts[1].resolve(moved);
+  await setImmediate();
+  expect(errorOf(read())).toBe(screen.signal.reason);
+});
+
+it('cancels every read that shares a signal, whatever the provider does with it', async () => {
+  const { client, start, contracts, replies, source } = host();
+  const screen = new AbortController();
+  const fault = new Error('the provider stopped');
+  const stops: AsyncProvider = {
+    discover() {
+      screen.signal.addEventListener('abort', () => contracts.at(-1)!.reject(fault));
+      return source.discover();
+    },
+    dispatch(request) {
+      const at = replies.length;
+      screen.signal.addEventListener('abort', () => replies[at].reject(fault));
+      return source.dispatch(request);
+    },
+  };
+  const ask = (c = requirement()) =>
+    observe(client.readAsync(name, stops, c, { signal: screen.signal }));
+  const sent = ask();
+  contracts[0].resolve(original);
+  await setImmediate();
+  const absent = { ...requirement(), operation: 'Daily rain' };
+  const refused = ask(absent);
+  await setImmediate();
+  expect(refused()).toEqual(failure('no_match'));
+  const discovering = [ask(absent), ask(absent)];
+  expect(contracts).toHaveLength(2);
+  screen.abort();
+  const next = start(absent);
+  expect(contracts).toHaveLength(3);
+  await setImmediate();
+  for (const read of [sent, ...discovering]) expect(errorOf(read())).toBe(screen.signal.reason);
+  expect(next()).toBeUndefined();
+});
+
 it('judges a delivered reply before a lesson queued after its delivery', async () => {
   const { start, client, contracts, replies } = host();
   const screen = new AbortController();
@@ -683,6 +735,13 @@ it('keeps caller inputs, reply contents and provider errors out of async refusal
   await setImmediate();
   contracts[2].reject(cause);
   await refusal(refreshing, 'provider_failed', 'refresh', cause);
+  const outdated = read();
+  contracts[3].resolve(original);
+  await setImmediate();
+  replies[3].resolve({ contractVersion: 'rerouted', body: { rain: body } });
+  await setImmediate();
+  contracts[4].resolve(publication('rerouted'));
+  await refusal(outdated, 'stale_reply', 'dispatch');
 });
 
 // What a host can see, worked out from the rule in the usage guide and a fresh proposal for each
@@ -953,9 +1012,10 @@ it('does what a fresh proposal allows in any order of reads, contracts and repli
             ...requirement(),
             operation: 'Daily rain',
           }][[0, 0, 0, 1, 1, 1, 2][step.pick % 7]];
-          const screen = new AbortController();
-          screens.set(expected.start(live), screen);
-          actual.push(start(live, screen.signal));
+          const read = expected.start(live);
+          // A read without a signal takes another path, so some have none.
+          if (step.pick % 4) screens.set(read, new AbortController());
+          actual.push(start(live, screens.get(read)?.signal));
         } else if (step.do === 'download') {
           const deliveries = expected.downloads.filter(download => !download.delivered);
           if (!deliveries.length) continue;
@@ -991,7 +1051,9 @@ it('does what a fresh proposal allows in any order of reads, contracts and repli
           syncRead(client, expected, step, reply('original', rain, wet).body, cause);
         } else {
           const open = expected.reads.filter(read =>
-            step.do === 'reply' ? read.sent && !read.sent.delivered : read.phase !== 'done'
+            step.do === 'reply'
+              ? read.sent && !read.sent.delivered
+              : read.phase !== 'done' && (step.do === 'withdraw' || screens.has(read))
           );
           if (!open.length) continue;
           const read = open[step.pick % open.length];
@@ -1028,6 +1090,10 @@ it('does what a fresh proposal allows in any order of reads, contracts and repli
         expect(replies.map(({ request }) => request)).toEqual(expected.requests);
         expect(contracts.length).toBe(expected.downloads.length);
         expect(actual.map(result => result())).toEqual(expected.reads.map(r => r.outcome));
+        // Only a read that still waits listens to its signal.
+        const cancellable = [...screens];
+        expect(cancellable.map(([, { signal }]) => getEventListeners(signal, 'abort').length))
+          .toEqual(cancellable.map(([read]) => read.phase === 'done' ? 0 : 1));
       }
       for (const [state, times] of Object.entries(expected.reached)) {
         total[state] = (total[state] ?? 0) + times;

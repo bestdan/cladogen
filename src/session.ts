@@ -557,7 +557,6 @@ export function session(
             expectedContractVersion: version,
           });
         } catch (cause) {
-          stopIfCancelled(signal);
           throw new ReadError('provider_failed', 'dispatch', 'request failed', { cause });
         }
         stopIfCancelled(signal);
@@ -583,6 +582,10 @@ export function session(
         stopIfCancelled(signal);
         if (!matched || !permitted()) throw stale();
         return finishReply(reply, matched, prior, state.entries, signal);
+      } catch (error) {
+        // Nothing listens once a refresh ends, so a cancel just after it is found here.
+        stopIfCancelled(signal);
+        throw error;
       } finally {
         // A later abort cannot change a result that has already taught the session.
         done?.();

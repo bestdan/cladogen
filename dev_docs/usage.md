@@ -65,7 +65,7 @@ waits until the app cancels it. Limit the time of `dispatch` too, although a hun
 Reads that need the same provider's contract share one download, including a failure. The next read that needs it can try
 again. A read with a usable contract can proceed during a download. Pass the same provider for each read under one name.
 
-Pass a signal as the fourth argument to stop waiting when the app no longer needs a read.
+Pass `{ signal }` as the fourth argument to stop waiting when the app no longer needs a read.
 
 ```ts
 const screen = new AbortController();
@@ -78,6 +78,9 @@ The read rejects with the signal's own reason, even if the provider keeps runnin
 cancellation. If other reads still need a shared download, it continues for them. If all its waiters cancel, the next read that needs
 the contract starts another download, and Cladogen ignores the dropped download's result. The provider still controls the lifetime of
 its network requests. The exported `CancelSignal` type describes the part of an `AbortSignal` that Cladogen uses.
+
+**Don't give a read's signal to `discover`.** Other reads can be waiting for the same download, and they would fail with it. Give
+`discover` only its own time limit.
 
 When a reply arrives, the session checks its version and selects again using its current contract and learned IDs. It reads
 the reply if that selection leads to the exact request it sent. A newer contract can lead to the same request and a different
