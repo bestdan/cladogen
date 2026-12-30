@@ -1028,13 +1028,14 @@ const steps = fc.array(
 
 it('does what a fresh proposal allows in any order of reads, contracts and replies', async () => {
   const seed = Number(process.env.OVERLAP_SEED ?? 118);
-  const runs = Number(process.env.OVERLAP_RUNS ?? 800);
+  const runs = Number(process.env.OVERLAP_RUNS ?? 1600);
   const path = process.env.OVERLAP_PATH;
   const total: Record<string, number> = {};
   const cause = new Error('transport failed');
   const cancelled = new Error('screen closed');
   await fc.assert(
-    fc.asyncProperty(steps, async order => {
+    // A read without a signal takes another path, so in half of the orders no read has one.
+    fc.asyncProperty(fc.boolean(), steps, async (signals, order) => {
       const { client, contracts, replies, start } = host();
       const expected = model();
       const actual: (() => Outcome | undefined)[] = [];
@@ -1050,8 +1051,7 @@ it('does what a fresh proposal allows in any order of reads, contracts and repli
             operation: 'Daily rain',
           }][[0, 0, 0, 1, 1, 1, 2][step.pick % 7]];
           const read = expected.start(live);
-          // A read without a signal takes another path, so some have none.
-          if (step.pick % 4) screens.set(read, new AbortController());
+          if (signals && step.pick % 4) screens.set(read, new AbortController());
           actual.push(start(live, screens.get(read)?.signal));
         } else if (step.do === 'download') {
           const deliveries = expected.downloads.filter(download => !download.delivered);
