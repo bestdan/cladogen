@@ -1,10 +1,13 @@
 # Developer documentation
 
-Follow the agent-guidance layout in `dev_docs_layout.md`. Start with [project direction](direction.md) for the target behavior and open questions. The [migration inventory](migration.md)
-maps the reusable code to its sources and describes current regression coverage.
+New here? Read [why Cladogen exists, and how it works](overview.md), then [project direction](direction.md) for the target
+behavior and open questions. The [migration inventory](migration.md) maps the reusable code to its sources and describes current
+regression coverage. This directory follows the agent-guidance layout in `dev_docs_layout.md`.
 
 | Location                                      | Contents                                                                |
 | --------------------------------------------- | ----------------------------------------------------------------------- |
+| [overview](overview.md)                       | The reason for the project, a worked example, the design and its limits |
+| [usage](usage.md)                             | How a host reads values and handles refusals                            |
 | [read failures](read-failures.md)             | Which code each refusal gets, and the rules for changing them           |
 | [publisher contract](publisher-contract.md)   | What a publisher must provide, and what is optional                     |
 | [promises](promises.md)                       | What Cladogen promises, which only the owner can drop                   |

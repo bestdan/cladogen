@@ -1,5 +1,8 @@
 # Project direction
 
+Where Cladogen is going, how far away that is, and how to tell whether it is worth it. For what it is and how it works today, read
+the [overview](overview.md) first.
+
 ## The north star
 
 This is the ambition, and we may not reach all of it. Use it to choose between options. It does not describe
@@ -39,7 +42,7 @@ what each one points to.
 
 ### How far away it is
 
-On 2026-12-27:
+On 2026-12-30:
 
 - **[Nothing learned is saved](publisher-contract.md#what-a-session-remembers).** A session follows a
   renamed label by its ID, but after a restart the app is refused.
@@ -49,7 +52,7 @@ On 2026-12-27:
 - **[Nothing lists what a contract offers](../src/index.ts).** An app states the label, scope and unit of every
   output in advance.
 - **A refusal can withhold too much.** If one output of a read is missing,
-  [the others are refused with it](../README.md#when-something-was-removed).
+  [the others are refused with it](usage.md#when-something-was-removed).
 - **Only [numbers with a unit, text that lists its values](publisher-contract.md#always-required), and
   [whole lists whose rows hold those](publisher-contract.md#a-list-that-can-be-read) can be read.** Free text, booleans
   and dates [come in stages](decisions/2026-12-25-read-kinds-of-field-in-stages.md).
@@ -76,7 +79,7 @@ meaning of the request, authorization and checks on the result.
 | Evidence disappears                            | Try the same request without IDs and with conflicting scopes. Accept a unique justified mapping, or refuse before dispatch.                              |
 | New capability while existing reads still work | An unchanged host can list and offer a compatible new read without waiting for an error. Cladogen never adds or swaps in a read by itself.               |
 
-The [current library](../README.md) implements synchronous resolution against supplied contracts.
+The [current library](usage.md) implements synchronous resolution against supplied contracts.
 It has no live discovery service or automatic catalog escalation.
 [How far away it is](#how-far-away-it-is) lists the other gaps.
 The [weather example](../example/index.tsx) demonstrates repeated local reads. It cannot establish
