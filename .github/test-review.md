@@ -47,17 +47,19 @@ Read that section first. The saved files are `lost-checks.json` and `test-integr
 
 ## When a random test changes
 
-Skip this if every random test still makes the same inputs, uses them in the same way and runs as many cases.
+Skip this if every random test still makes the same inputs, uses them in the same way and runs as many cases. Otherwise, spend at
+most ten minutes on it.
 
-1. **List each kind of input that the new test never tries, or tries less often than the old one.** Read the whole test, not only
-   what generates the inputs. An addition can do this too: if every case now has a new option, no case goes without it.
-2. **For each kind, plant about five bugs that affect only that input,** at different steps of the code that handles it. A bug can
-   have a condition that limits it to that input, if a later change could treat that input differently. Fixed examples catch the
-   obvious bugs, so also combine the input with other things that the test varies.
+1. **Look for input that the new test never tries, or tries less than half as often as the old one** in a whole run. Read the whole
+   test, not only what generates the inputs. An addition can do this too: if every case now has a new option, no case goes without
+   it. Leave out a smaller drop, such as when other inputs now share the cases. If you find no such input, stop here.
+2. **Plant about five bugs in all that affect only such input,** at different steps of the code that handles it. A bug can have a
+   condition that limits it to that input, if a later change could treat that input differently. Fixed examples catch the obvious
+   bugs, so also combine the input with other things that the test varies.
 3. **Run the old and new tests with each bug and the default seed,** which is the only one that CI uses. If no old test fails, or a
-   new one does, the bug proves nothing. One bug that proves the loss is enough for each kind.
-4. **If the new test still tries that input, rule out luck.** Run the old and new version of that test with the bug on the same ten
-   other seeds. Give the bug only if the old one fails on all ten and the new one passes on at least one.
+   new one does, the bug proves nothing. One bug that proves the loss is enough.
+4. **If the new test still tries that input, rule out luck.** Run the old version of that test with the bug on ten other seeds, and
+   then the new version on the same seeds. Give the bug only if the old one fails on all ten and the new one passes on at least one.
 
 ## Which tests to run
 
