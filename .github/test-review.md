@@ -43,6 +43,19 @@ Read that section first. The saved files are `lost-checks.json` and `test-integr
   that test.
 - **Leave out a suspicion that you could not prove.** It does not block.
 
+## Which tests to run
+
+- **Don't run all the new tests with no bug.** The `verify` check does that on the pull request merged into its base branch, and
+  must pass before a merge. Do run one with no bug if you need to know that its failure comes from your bug. CI does not run every
+  old test on the new `src`, so run those when you need them.
+- **Try each bug on the other files before `tests/reuse.test.ts`,** which is by far the slowest. If another new test fails with
+  the bug, the check is not lost. Run that file only for these:
+  - **A bug that every other new test misses.** It shows a lost check only if every new test in that file passes with it too.
+  - **A bug that must break a new or changed test in that file.** Run that test, even if other files notice the bug.
+  - **An old test in that file that is gone or changed.** Run the old version of the file on the new `src`.
+- **One test in that file that fails with a bug is enough** to show that the file notices it, so you can pick one with `-t`. To show
+  that the file misses a bug, run all its tests. Never lower `PROPERTY_RUNS`, because the tests can then fail with no bug.
+
 ## What else to account for
 
 - **Each old test that is gone or could not be compared,** by name. Name the test that replaces it only if that test checks as
