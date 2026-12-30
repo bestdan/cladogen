@@ -6,13 +6,15 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 
 const script = resolve('scripts/at-once.mjs');
 const temp = mkdtempSync(join(tmpdir(), 'at-once-test-'));
 after(() => rmSync(temp, { recursive: true, force: true }));
 
 function start(...commands) {
-  const child = spawn(process.execPath, [script, ...commands], { cwd: temp });
+  const env = { ...process.env, AT_ONCE_PATIENCE: '500' };
+  const child = spawn(process.execPath, [script, ...commands], { cwd: temp, env });
   let output = '';
   child.stdout.on('data', data => output += data);
   return { child, ended: once(child, 'close').then(([code]) => ({ code, output })) };
@@ -48,22 +50,24 @@ describe('at-once', { timeout: 60_000, concurrency: true }, () => {
     assert.ok(last.includes('echo one') && last.includes('kill -9') && !last.includes('echo four'));
   });
 
-  // A process that a command started, and that ignores the request to stop.
-  for (const [end, expected] of [['SIGINT', 130], ['SIGTERM', 143], ['closed output', undefined]]) {
+  // Processes that ignore the request to stop. A command started one, and the other is in a run inside this run.
+  for (const [end, expected] of [['SIGINT', 130], ['SIGTERM', 143], ['closed output', 1]]) {
     it(`leaves no process after ${end}`, async () => {
-      const file = join(temp, `pid-${end.replace(' ', '-')}`);
-      const stubborn = `(trap '' TERM; exec sleep 600) & echo $! > ${file}; wait`;
-      const ready = `until [ -s ${file} ]; do sleep 0.05; done; echo ready`;
-      const { child, ended } = start(stubborn, ready, `${ready}; sleep 0.5; echo more`);
+      const dir = mkdtempSync(join(temp, 'stop-'));
+      const stubborn = name => `(trap "" TERM; exec sleep 600) & echo $! > ${dir}/${name}; wait`;
+      const inside = `AT_ONCE_PATIENCE=100 '${process.execPath}' '${script}' '${stubborn('b')}'`;
+      const ready = `until [ -s ${dir}/a ] && [ -s ${dir}/b ]; do sleep 0.05; done; echo ready`;
+      const { child, ended } = start(stubborn('a'), inside, ready, `${ready}; sleep 0.2`);
       await once(child.stdout, 'data');
-      const pid = Number(readFileSync(file, 'utf8'));
-      assert.ok(isAlive(pid));
-      if (expected) child.kill(end);
-      else child.stdout.destroy();
-      const { code } = await ended;
-      if (expected) assert.equal(code, expected);
-      else assert.notEqual(code, 0);
-      while (isAlive(pid)) await new Promise(done => setTimeout(done, 20));
+      const pids = ['a', 'b'].map(name => Number(readFileSync(join(dir, name), 'utf8')));
+      after(() => pids.filter(isAlive).forEach(pid => process.kill(pid, 'SIGKILL')));
+      assert.ok(pids.every(isAlive));
+      if (end === 'closed output') child.stdout.destroy();
+      else child.kill(end);
+      assert.equal((await ended).code, expected);
+      // The system may take a moment to end a process that was killed.
+      for (let i = 0; i < 100 && pids.some(isAlive); i++) await setTimeout(20);
+      assert.deepEqual(pids.filter(isAlive), []);
     });
   }
 });
