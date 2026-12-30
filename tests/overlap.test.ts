@@ -609,6 +609,22 @@ it('drops rediscovery if a read cancels after receiving a reply from a newer con
   expect(next()).toEqual(value(11));
 });
 
+it('judges a delivered reply before a lesson queued after its delivery', async () => {
+  const { start, client, contracts, replies } = host();
+  const screen = new AbortController();
+  const read = start(requirement(), screen.signal);
+  contracts[0].resolve(swapped);
+  await setImmediate();
+  replies[0].resolve(reply('swapped'));
+  queueMicrotask(() => {
+    const lesson = { operationId: 'rain', outputs: requirement().outputs };
+    client.readReply(name, original, lesson, reply('original'));
+    screen.abort();
+  });
+  await setImmediate();
+  expect(read()).toEqual(value(11));
+});
+
 it('learns nothing when reading the delivered body cancels the read', async () => {
   const { start, contracts, replies } = host();
   const screen = new AbortController();

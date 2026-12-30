@@ -68,10 +68,15 @@ function stopIfCancelled(signal?: CancelSignal) {
   if (signal?.aborted) throw signal.reason;
 }
 
-function until<T>(work: T | Promise<T>, signal?: CancelSignal, onCancel?: () => void) {
+function until<T>(
+  work: (done: () => void) => Promise<T>,
+  signal?: CancelSignal,
+  onCancel?: () => void,
+) {
   return new Promise<T>((resolve, reject) => {
     let waiting = true;
     const done = () => {
+      if (!waiting) return;
       waiting = false;
       signal?.removeEventListener('abort', cancel);
     };
@@ -81,19 +86,19 @@ function until<T>(work: T | Promise<T>, signal?: CancelSignal, onCancel?: () => 
       onCancel?.();
       reject(signal.reason);
     };
+    signal?.addEventListener('abort', cancel);
+    if (signal?.aborted) cancel();
     // Observe even the work that outlives its read, so its rejection is handled.
-    void Promise.resolve(work).then(
+    void work(done).then(
       value => {
-        if (waiting) done();
+        done();
         resolve(value);
       },
       error => {
-        if (waiting) done();
+        done();
         reject(error);
       },
     );
-    signal?.addEventListener('abort', cancel);
-    if (signal?.aborted) cancel();
   });
 }
 
@@ -247,7 +252,7 @@ export function session(
     }
     const joined = shared;
     joined.waiting++;
-    const result = until(joined.result, signal, () => {
+    const result = until(() => joined.result, signal, () => {
       // Drop the last waiter during abort so even a read started by the same abort can move on.
       if (--joined.waiting === 0 && state.download === joined) delete state.download;
     });
@@ -539,39 +544,50 @@ export function session(
     const sent = JSON.stringify(selected.checked.request);
     const version = doc.info.version;
     counts.dispatches++;
-    let reply: HeldReply;
-    try {
-      const work = source.dispatch({
-        ...selected.checked.request,
-        provider: name,
-        expectedContractVersion: version,
-      });
-      reply = await until(work, signal);
-    } catch (cause) {
-      stopIfCancelled(signal);
-      throw new ReadError('provider_failed', 'dispatch', 'request failed', { cause });
-    }
-    stopIfCancelled(signal);
+    return signal ? until(receive, signal) : receive();
 
-    const stale = () => new ReadError('stale_reply', 'dispatch', 'reply no longer fits the read');
-    const named = reply?.contractVersion;
-    // A reply from the contract that was used to send it says nothing new.
-    if (named !== version && named !== state.doc!.info.version) {
-      state.usable = false;
-      if (!permitted()) throw stale();
-      await download(name, state, source, 'refresh', signal);
+    // Judge the reply in its delivery continuation, before the cancellation wrapper settles.
+    async function receive(done?: () => void) {
+      try {
+        let reply: HeldReply;
+        try {
+          reply = await source.dispatch({
+            ...selected.checked.request,
+            provider: name,
+            expectedContractVersion: version,
+          });
+        } catch (cause) {
+          stopIfCancelled(signal);
+          throw new ReadError('provider_failed', 'dispatch', 'request failed', { cause });
+        }
+        stopIfCancelled(signal);
+
+        const stale = () =>
+          new ReadError('stale_reply', 'dispatch', 'reply no longer fits the read');
+        const named = reply?.contractVersion;
+        // A reply from the contract that was used to send it says nothing new.
+        if (named !== version && named !== state.doc!.info.version) {
+          state.usable = false;
+          if (!permitted()) throw stale();
+          done?.(); // The download listens while this read waits for it.
+          await download(name, state, source, 'refresh', signal);
+        }
+        const current = forOneRead(state.doc!);
+        if (named !== version && (!reply || !hasBody(reply))) throw stale();
+        const matched = matchingReply(
+          named,
+          current,
+          sent,
+          () => select(name, c, c, current, prior, state.entries),
+        );
+        stopIfCancelled(signal);
+        if (!matched || !permitted()) throw stale();
+        return finishReply(reply, matched, prior, state.entries, signal);
+      } finally {
+        // A later abort cannot change a result that has already taught the session.
+        done?.();
+      }
     }
-    const current = forOneRead(state.doc!);
-    if (named !== version && (!reply || !hasBody(reply))) throw stale();
-    const matched = matchingReply(
-      named,
-      current,
-      sent,
-      () => select(name, c, c, current, prior, state.entries),
-    );
-    stopIfCancelled(signal);
-    if (!matched || !permitted()) throw stale();
-    return finishReply(reply, matched, prior, state.entries, signal);
   }
 
   function requireProvider(name: string, doc: OpenApiDocument) {
