@@ -2,10 +2,9 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { after, before, describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
 import { changedTests, readVersions } from './lost-checks-versions.mjs';
 import { hasTest, newAndChangedTests } from './test-review-tests.mjs';
 
@@ -15,7 +14,7 @@ const temp = mkdtempSync(join(tmpdir(), 'test-review-test-'));
 function write(dir, files) {
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
-    if (content === null) rmSync(join(dir, path));
+    if (content === null) rmSync(join(dir, path), { force: true });
     else writeFileSync(join(dir, path), content);
   }
 }
@@ -31,22 +30,26 @@ function commit(dir, files) {
   return git('rev-parse', 'HEAD').trim();
 }
 let count = 0;
+const promisesFile = 'dev_docs/promises.md';
+const entry = (id, text) => `## ${id}\n\n${text}\n\nPlanted bugs:\n\n- a bug\n\n`;
+const promises = (...entries) => `# Promises\n\nAn introduction.\n\n${entries.join('')}`;
+const notNegative = entry('not-negative', 'A price is never\nnegative.');
+const currency = entry('currency', 'Every price is in one currency.');
+
 // The old files are on main and the new ones are in the pull request. A null takes a file away.
 function repository(old, now) {
   const dir = join(temp, String(count++));
   mkdirSync(dir);
   execFileSync('git', ['init', '--quiet', '--initial-branch=old'], { cwd: dir });
-  const main = commit(dir, old);
+  const main = commit(dir, { [promisesFile]: promises(notNegative, currency), ...old });
   execFileSync('git', ['update-ref', 'refs/remotes/origin/main', main], { cwd: dir });
   return { dir, head: commit(dir, now) };
 }
 
-const design = 'dev_docs/designs/2026-12-01-pay-less/README.md';
 const test = (name, body) => `it('${name}', () => { ${body} });\n`;
 const old = {
   'README.md': 'It halves a price.\nIt refuses a share\nabove one. It greets by name.\n',
   'src/index.ts': 'export const pay = 1;\n',
-  [design]: 'Payments may take any share.\n',
   'tests/keys.ts': 'export const half = 5;\n',
   'tests/pay.test.ts': `import { half } from './keys';\n${test('halves', 'pay(half);')}`
     + `${test('refuses', 'pay(2);')}${test('greets', 'greet();')}`,
@@ -62,33 +65,9 @@ const mutant = { file: 'src/index.ts', line: 1, from: '1', to: '2' };
 const refuses = { file: 'tests/pay.test.ts', name: 'refuses' };
 const readme = text => ({ document: 'README.md', text });
 
-let dir;
-let head;
-let server;
-// What GitHub would answer. An account named like the owner's is not the owner's.
-const answers = {
-  'issues/comments/1': { user: { login: 'bestdan' }, body: '> Drop it?\n\nYes, drop\nthat check.' },
-  'issues/comments/2': { user: { login: 'bestdan-bot' }, body: 'Yes, drop that check.' },
-  'issues/3': { user: { login: 'bestdan' }, body: 'Yes, drop that check.' },
-};
-before(async () => {
-  ({ dir, head } = repository(old, now));
-  server = createServer((request, response) => {
-    const path = request.url.replace('/repos/bestdan/cladogen/', '');
-    response.statusCode = path === 'issues/500' ? 500 : answers[path] ? 200 : 404;
-    response.end(JSON.stringify(answers[path] ?? {}));
-  });
-  await new Promise(done => server.listen(0, '127.0.0.1', done));
-});
-after(() => {
-  server.close();
-  rmSync(temp, { recursive: true, force: true });
-});
+const { dir, head } = repository(old, now);
+after(() => rmSync(temp, { recursive: true, force: true }));
 
-const comment = id => ({
-  link: `https://github.com/bestdan/cladogen/pull/9#issuecomment-${id}`,
-  text: 'Yes, drop that check.',
-});
 // A review that passes, and what the two checks saved.
 function sound() {
   const forCommit = { commit: head, baseBranch: 'main' };
@@ -107,12 +86,15 @@ function sound() {
       bugs: [],
       fittedTests: [],
       oldTests: [{ ...refuses, now: 'promise dropped', promise: 'share' }],
-      droppedPromises: [{
+      promises: ['not-negative', 'currency'].map(id => ({
+        id,
+        answer: 'kept',
+        reason: 'Nothing about it changed.',
+      })),
+      droppedDetails: [{
         id: 'share',
         ...readme('It refuses a share above one.'),
-        question: 'Should it stop refusing a share above one?',
         lostMutants: [mutant],
-        agreement: comment(1),
       }],
     },
     lostChecks: {
@@ -127,7 +109,7 @@ function sound() {
 }
 
 // Judges a sound review after `change` has edited it, in `at` or in the shared repository.
-async function judge(change = () => {}, { at = dir, args = [], api, token } = {}) {
+async function judge(change = () => {}, { at = dir, args = [], token } = {}) {
   const given = sound();
   change(given);
   const files = join(temp, String(count++));
@@ -144,8 +126,7 @@ async function judge(change = () => {}, { at = dir, args = [], api, token } = {}
     ),
   );
   mkdirSync(files, { recursive: true });
-  const { port } = server.address();
-  const env = { ...process.env, GITHUB_API_URL: api ?? `http://127.0.0.1:${port}` };
+  const env = { ...process.env };
   for (const name of ['PR_HEAD_SHA', 'GITHUB_BASE_REF', 'GITHUB_TOKEN', 'GH_TOKEN']) {
     delete env[name];
   }
@@ -176,23 +157,38 @@ const lostChecks = 'lost-checks has finished for this commit';
 const integrity = 'test-integrity has finished for this commit';
 const integrityFailures = 'test-integrity reports no other failures';
 const covers = 'The review covers every test that it must';
+const answers = 'The review answers for every promise';
+const promisesForm = `${promisesFile} has the right form`;
+const entryChanged = 'Every broken promise has its own entry changed or removed';
 const quotes = 'Every quotation is in its document on the base branch';
 const contradicts = 'No document contradicts an expected answer';
-const mutants = 'Every lost mutant belongs to a dropped promise';
+const mutants = 'Every lost mutant belongs to a broken promise or a dropped detail';
 const applies = 'Every bug and fitted test applies, and every bug gives a result';
 const fits = 'Every fitted old test passes with no bug';
 const breaks = 'Every bug given for a new test breaks it';
 const hasBug = 'Every new test that no mutant breaks has a bug that does';
 const noLoss = 'No bug shows a lost check';
-const changes = 'The pull request changes the document of every promise that it drops';
-const agreed = 'The owner has agreed to every dropped promise';
+const changes = 'The pull request changes the document of every detail that it drops';
+
+// A review of a pull request that changes no test, and breaks a promise.
+const breaking = commit => g => {
+  Object.assign(g.review, { commit, newTests: [], oldTests: [], droppedDetails: [] });
+  Object.assign(g.review.promises[0], {
+    answer: 'broken',
+    reason: 'It can go below zero.',
+    lostMutants: [],
+  });
+  Object.assign(g.lostChecks, { commit, lost: [] });
+  Object.assign(g.integrity, { commit, missing: [] });
+};
 
 describe('test-review', { concurrency: 8 }, () => {
-  it('passes a sound review, and says why lost-checks is still red', async () => {
+  it('passes a sound review, notes a dropped detail, and says why lost-checks is still red', async () => {
     const { status, log, passed, failed } = await judge();
     assert.equal(status, 0, log);
-    assert.deepEqual([passed, failed], [16, []], log);
-    assert.match(log, /lost-checks is red only for what the owner agreed to drop/);
+    assert.deepEqual([passed, failed], [18, []], log);
+    assert.match(log, /lost-checks is red only for what this pull request drops/);
+    assert.match(log, /This does not fail:\n  - README\.md: "It refuses a share above one\."/);
     assert.match(log, /settles the expected answers of these tests.*\n.*: pays %s/);
     assert.doesNotMatch(log, /FOR THE OWNER/);
   });
@@ -270,6 +266,27 @@ describe('test-review', { concurrency: 8 }, () => {
       /there is no test tests\/pay\.test\.ts: refuses more/,
     ],
     [
+      'a promise that it leaves out',
+      answers,
+      2,
+      g => g.review.promises.pop(),
+      /promises leaves out currency: "Every price is in one currency\."/,
+    ],
+    [
+      'an answer for a promise that does not exist',
+      answers,
+      2,
+      g => g.review.promises.push({ id: 'made-up', answer: 'kept', reason: 'None.' }),
+      /there is no promise made-up/,
+    ],
+    [
+      'a broken promise whose entry is the same',
+      entryChanged,
+      1,
+      g => Object.assign(g.review.promises[1], { answer: 'broken', lostMutants: [] }),
+      /currency: its entry still says the same\. Put the behaviour back, or change the entry/,
+    ],
+    [
       'a quotation that is not in the document',
       quotes,
       2,
@@ -291,10 +308,10 @@ describe('test-review', { concurrency: 8 }, () => {
       /halves: README\.md says "halves a price"/,
     ],
     [
-      'a lost mutant that no promise names',
+      'a lost mutant that nothing dropped explains',
       mutants,
       1,
-      g => g.review.droppedPromises[0].lostMutants = [],
+      g => g.review.droppedDetails[0].lostMutants = [],
       /src\/index\.ts:1 with 1 changed to 2/,
     ],
     [
@@ -312,10 +329,10 @@ describe('test-review', { concurrency: 8 }, () => {
       /the bug one does not apply/,
     ],
     [
-      'a dropped promise that the document still makes',
+      'a dropped detail that the document still gives',
       changes,
       1,
-      g => g.review.droppedPromises[0].text = 'It halves a price.',
+      g => g.review.droppedDetails[0].text = 'It halves a price.',
       /README\.md still says/,
     ],
   ];
@@ -325,7 +342,7 @@ describe('test-review', { concurrency: 8 }, () => {
       // No bug runs for a review of something else.
       assert.deepEqual(
         [failed, passed, status],
-        [[condition], condition === about ? 11 : 15, code],
+        [[condition], condition === about ? 13 : 17, code],
         log,
       );
       assert.match(log, reason);
@@ -343,77 +360,161 @@ describe('test-review', { concurrency: 8 }, () => {
     assert.doesNotMatch(log, /No test notices these planted bugs|FOR THE OWNER/);
   });
 
-  // Only here is anything asked of the owner.
-  const refusals = [
-    ['no agreement', undefined, /links to no agreement/],
-    ['an agreement that an agent wrote', comment(2), /bestdan-bot wrote .*, not bestdan/],
-    ['a link to nothing', comment(4), /leads to nothing/],
-    ['words that the owner only quoted', { ...comment(1), text: 'Drop it?' }, /does not say "Drop/],
+  const question = 'Should Cladogen';
+  // What a pull request changes beside breaking `not-negative`, and why that is not enough.
+  const waysRound = [
+    ['only the README', { 'README.md': 'A price can be negative.\n' }, /still says the same/],
     [
-      'a comment in another repository',
-      { ...comment(1), link: comment(1).link.replace('cladogen', 'other') },
-      /is not a link to a comment, an issue or a design/,
+      'another entry',
+      { [promisesFile]: promises(notNegative, entry('currency', 'Prices vary.')) },
+      /still says the same/,
     ],
     [
-      'a design that is not on main',
+      'only the form of the entry',
       {
-        link: 'https://github.com/bestdan/cladogen/blob/main/dev_docs/designs/2026-12-02-b.md',
-        text: 'any share',
+        [promisesFile]: promises(
+          entry('not-negative', 'A **price** is\nnever negative').replace('a bug', 'another bug'),
+          currency,
+        ),
       },
-      /there is no design dev_docs\/designs\/2026-12-02-b\.md on main/,
+      /still says the same/,
+    ],
+    [
+      'the ID of the entry',
+      { [promisesFile]: promises(entry('other', 'A price is never negative.'), currency) },
+      /still stand elsewhere/,
+    ],
+    [
+      'the place of the words, to the introduction',
+      { [promisesFile]: promises('A price is never negative.\n\n', currency) },
+      /still stand elsewhere/,
+    ],
+    [
+      'the place of the words, to another document',
+      {
+        [promisesFile]: promises(entry('not-negative', 'See the notes.'), currency),
+        'dev_docs/notes.md': 'A price is never negative.\n',
+      },
+      /still stand elsewhere/,
     ],
   ];
-  for (const [what, agreement, reason] of refusals) {
-    it(`leaves one question for the owner with ${what}`, async () => {
-      const { status, log, passed, failed } = await judge(g =>
-        g.review.droppedPromises[0].agreement = agreement
-      );
-      assert.deepEqual([failed, passed, status], [[agreed], 15, 1], log);
+  for (const [what, files, reason] of waysRound) {
+    it(`does not let a pull request break a promise by changing ${what}`, async () => {
+      // The README is there so that each of them needs a review.
+      const { dir: at, head: commitHash } = repository(old, { 'README.md': 'New.\n', ...files });
+      const { status, log, failed } = await judge(breaking(commitHash), { at });
+      assert.deepEqual([failed, status], [[entryChanged], 1], log);
       assert.match(log, reason);
-      assert.match(
-        log,
-        /FOR THE OWNER: .*Nothing else here is left.*\n  - Should it stop refusing a share above one\?/,
-      );
-      assert.doesNotMatch(log, /For the author|For the reviewing agent/);
+      assert.match(log, /It can go below zero\./);
     });
   }
 
-  it('accepts an issue that the owner wrote, or a design on main', async () => {
-    const at = 'https://github.com/bestdan/cladogen/';
-    for (
-      const agreement of [
-        { link: `${at}issues/3`, text: 'Yes, drop that check.' },
-        { link: `${at}blob/main/${design}`, text: 'may take any share' },
-      ]
-    ) {
-      const { status, log } = await judge(g => g.review.droppedPromises[0].agreement = agreement);
-      assert.equal(status, 0, log);
-    }
-  });
-
-  it('does not send a promise to the owner while something else is left', async () => {
-    const { status, log, failed } = await judge(g => {
-      delete g.review.droppedPromises[0].agreement;
-      g.review.droppedPromises[0].lostMutants = [];
-    });
-    assert.deepEqual([failed, status], [[mutants, agreed], 1], log);
-    assert.match(log, /For the author\. None of these needs the owner:\n  - Every lost mutant/);
-    assert.match(log, /Do not ask the owner yet/);
+  it('does not let an old branch break a promise that is newer than it', async () => {
+    const { dir: at, head: commitHash } = repository(old, { 'README.md': 'New.\n' });
+    const git = (...args) => execFileSync('git', args, { cwd: at, encoding: 'utf8' }).trim();
+    git('checkout', '--quiet', '--detach', 'origin/main');
+    const newer = entry('newer', 'It is newer.');
+    const next = commit(at, { [promisesFile]: promises(notNegative, currency, newer) });
+    git('update-ref', 'refs/remotes/origin/main', next);
+    git('checkout', '--quiet', 'old');
+    const leavesOut = await judge(breaking(commitHash), { at });
+    assert.match(leavesOut.log, /promises leaves out newer/);
+    const { log, failed } = await judge(g => {
+      breaking(commitHash)(g);
+      g.review.promises[0].answer = 'kept';
+      g.review.promises.push({ id: 'newer', answer: 'broken', reason: 'Old.', lostMutants: [] });
+    }, { at });
+    assert.deepEqual(failed, [entryChanged], log);
+    assert.match(log, /newer: its entry changed on the base branch\. Update this branch/);
+    // The pull request did not make that change.
     assert.doesNotMatch(log, /FOR THE OWNER/);
   });
 
-  it('does not send a promise to the owner while an unrelated integrity failure remains', async () => {
-    const { status, log, failed } = await judge(g => {
-      delete g.review.droppedPromises[0].agreement;
-      g.integrity.failures.push('No test notices these planted bugs');
-    });
-    assert.deepEqual([failed, status], [[integrityFailures, agreed], 1], log);
-    assert.match(log, /For the author[^\n]*\n  - test-integrity reports no other failures/);
-    assert.match(log, /Do not ask the owner yet/);
-    assert.doesNotMatch(log, /FOR THE OWNER|Yes: merge past/);
+  it('does not blame a branch that is older than the promises for having none', async () => {
+    const { dir: at, head: commitHash } = repository(
+      { ...old, [promisesFile]: null },
+      { 'README.md': 'New.\n' },
+    );
+    const git = (...args) => execFileSync('git', args, { cwd: at, encoding: 'utf8' }).trim();
+    git('checkout', '--quiet', '--detach', 'origin/main');
+    const next = commit(at, { [promisesFile]: promises(notNegative, currency) });
+    git('update-ref', 'refs/remotes/origin/main', next);
+    git('checkout', '--quiet', 'old');
+    const { status, log } = await judge(g => {
+      breaking(commitHash)(g);
+      g.review.promises[0].answer = 'kept';
+    }, { at });
+    assert.equal(status, 0, log);
   });
 
-  it('accepts an answer that a document contradicts if it belongs to a dropped promise', async () => {
+  it('passes a broken promise whose own entry changed, with a question near the top', async () => {
+    const long = `A price is never negative, ${'except on a very special day, '.repeat(20)}or so.`;
+    const changedTo = {
+      'to "': [
+        entry('not-negative', long),
+        `change a promise from "A price is never negative." to "${long}"?`,
+      ],
+      'stop': ['', 'stop promising "A price is never negative."?'],
+    };
+    for (const [text, asked] of Object.values(changedTo)) {
+      const { dir: at, head: commitHash } = repository(old, {
+        'README.md': 'New.\n',
+        [promisesFile]: promises(text, currency),
+        // A dated record can still quote it.
+        'dev_docs/decisions/2026-12-01-a.md': 'It was "A price is never negative."\n',
+      });
+      const { status, log } = await judge(breaking(commitHash), { at });
+      assert.equal(status, 0, log);
+      assert.ok(
+        log.includes(
+          `  - not-negative: ${question} ${asked}\n    The review says that this breaks it: It can`,
+        ),
+        log,
+      );
+      assert.ok(log.indexOf('FOR THE OWNER') < log.indexOf(' | '), log);
+    }
+  });
+
+  it('asks about each entry that differs, even if nothing needs a review', async () => {
+    const ask = async files => {
+      const { dir: at } = repository(old, files);
+      const { status, log } = await judge(g => {
+        for (const name of Object.keys(g)) delete g[name];
+      }, { at });
+      assert.equal(status, 0, log);
+      return log.match(/^ {2}- .*/gm);
+    };
+    const added = entry('added', 'It is new.');
+    const swapped = entry('currency', 'A price has a currency.');
+    assert.deepEqual(await ask({ [promisesFile]: promises(swapped, added) }), [
+      `  - not-negative: ${question} stop promising "A price is never negative."?`,
+      `  - currency: ${question} change a promise from "Every price is in one currency." to "A price has a currency."?`,
+      `  - added: ${question} start promising "It is new."?`,
+    ]);
+    // Only the lines differ.
+    const wrapped = notNegative.replace('never\n', 'never ');
+    assert.equal(await ask({ [promisesFile]: promises(wrapped, currency) }), null);
+  });
+
+  it('fails a pull request whose promises cannot be read, and stops if those of the base cannot', async () => {
+    const { dir: at, head: commitHash } = repository(old, {
+      'README.md': 'New.\n',
+      [promisesFile]: null,
+    });
+    const { status, log, failed } = await judge(breaking(commitHash), { at });
+    assert.deepEqual([failed, status], [[promisesForm], 1], log);
+    assert.match(log, /there is no file dev_docs\/promises\.md/);
+    const alone = await judge(undefined, { at: repository(old, { [promisesFile]: null }).dir });
+    assert.equal(alone.status, 1, alone.log);
+    assert.match(alone.log, /stop promising[^]*there is no file dev_docs\/promises\.md/);
+    assert.doesNotMatch(alone.log, /Passed/);
+    const none = repository({ ...old, [promisesFile]: 'None.\n' }, now);
+    const stops = await judge(undefined, { at: none.dir });
+    assert.equal(stops.status, 1);
+    assert.match(stops.log, /could not finish[^]*on the base branch cannot be read: it lists no/);
+  });
+
+  it('accepts an answer that a document contradicts if it belongs to a dropped detail', async () => {
     const { status, log } = await judge(g =>
       Object.assign(g.review.newTests[0], { documents: 'contradict', promise: 'share' })
     );
@@ -456,24 +557,35 @@ describe('test-review', { concurrency: 8 }, () => {
 
   it('lists what a review must cover when there is none, or when its form is wrong', async () => {
     const none = await judge(g => delete g.review);
-    assert.deepEqual([none.failed, none.status], [[form, covers], 2], none.log);
+    assert.deepEqual([none.failed, none.status], [[form, covers, answers], 2], none.log);
     assert.match(none.log, /newTests leaves out tests\/pay\.test\.ts: pays %s/);
     assert.match(none.log, /oldTests leaves out tests\/pay\.test\.ts: refuses/);
+    assert.match(none.log, /promises leaves out not-negative: "A price is never negative\."/);
     const wrong = await judge(g => {
       g.review.newTests[0].quotes = [];
       g.review.newTests[1].documents = 'maybe';
       g.review.oldTests[0].promise = 'other';
-      g.review.droppedPromises[0].question = ' ';
-      g.review.droppedPromises[0].lostMutants = [{ ...mutant, line: '1' }];
+      g.review.promises[0].answer = 'maybe';
+      delete g.review.promises[1].reason;
+      g.review.droppedDetails.push({
+        id: 'currency',
+        document: promisesFile,
+        text: 'Every price is in one currency.',
+        lostMutants: [],
+      });
+      g.review.droppedDetails[0].lostMutants = [{ ...mutant, line: '1' }];
       g.review.newTests[0].bug = 'other';
       g.review.fittedTests = [{ file: refuses.file, names: [], patch: 'x' }];
       g.review.bugs = [{ id: 'one', patch: 'x', reason: '' }];
     });
-    assert.deepEqual([wrong.failed, wrong.status], [[form, covers], 2], wrong.log);
+    assert.deepEqual([wrong.failed, wrong.status], [[form, covers, answers], 2], wrong.log);
     assert.match(wrong.log, /newTests\[0\]: quote the words that agree/);
     assert.match(wrong.log, /newTests\[1\]: `documents` must be one of/);
     assert.match(wrong.log, /oldTests\[0\]: `promise` must be the `id`/);
-    assert.match(wrong.log, /droppedPromises\[0\]: `question` must be text/);
+    assert.match(wrong.log, /promises\[0\]: `answer` must be one of kept, broken/);
+    assert.match(wrong.log, /promises\[1\]: `reason` must be text/);
+    assert.match(wrong.log, /droppedDetails\[1\]: answer for an entry of .* in `promises`/);
+    assert.match(wrong.log, /droppedDetails\[1\]: another has its id/);
     assert.match(wrong.log, /lostMutants\[0\]: copy `line`, `from` and `to`/);
     assert.match(wrong.log, /newTests\[0\]: `bug` must be the `id` of one of bugs/);
     assert.match(wrong.log, /fittedTests\[0\]: `names` must be a list/);
@@ -499,7 +611,7 @@ describe('test-review', { concurrency: 8 }, () => {
       Object.assign(g.review, {
         commit: commitHash,
         oldTests: [],
-        droppedPromises: [],
+        droppedDetails: [],
         newTests: [{ file, name: 'pays', documents: 'do not say', quotes: [], bug: 'two' }],
         bugs: [{
           id: 'two',
@@ -541,15 +653,6 @@ describe('test-review', { concurrency: 8 }, () => {
     const { log } = await judge(g => g.review.commit = 'x\n::error::made up');
     assert.match(log, /it is for x ::error::made up/);
     assert.doesNotMatch(log, /^::/m);
-  });
-
-  it('asks nothing of the owner when GitHub does not answer', async () => {
-    const { status, log } = await judge(g =>
-      g.review.droppedPromises[0].agreement.link = 'https://github.com/bestdan/cladogen/issues/500'
-    );
-    assert.equal(status, 1);
-    assert.match(log, /could not finish[^]*GitHub answered 500/);
-    assert.doesNotMatch(log, /FOR THE OWNER/);
   });
 
   it('needs a review for the README, and none for src or a document that no test reads', async () => {

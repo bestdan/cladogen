@@ -2,7 +2,8 @@
 // the library and fails unless a test fails. dev_docs/verification.md says how to add or repair one.
 //
 // Each entry names the document whose rule the mistakes break. A mistake is a name, a file in src, and
-// pairs of source text and its replacement. The text must occur exactly once.
+// pairs of source text and its replacement. The text must occur exactly once. dev_docs/promises.md names some of these,
+// so change a name there too.
 
 const cacheKey = 'proposer === propose ? general : single';
 const checkBeforeDispatch = 'return { parts, checked: validate(caller, doc, prior, binding) };';
@@ -21,9 +22,46 @@ const permission = `if (!caller.allowedProviders.includes(name)) {
 
 export const plantedBugs = [
   {
+    rule: 'dev_docs/promises.md',
+    bugs: [
+      ['a request with a query is sent as a POST', 'engine.ts', [
+        "method: 'GET', path, query",
+        "method: query.size ? 'POST' : 'GET', path, query",
+      ]],
+      ['a moved field is looked for only in its old place', 'session.ts', [
+        'if (error instanceof ReadError) counts.evictions++;',
+        'if (error instanceof ReadError) state.entries.set(key, { ...entry, binding });',
+      ], [
+        'if (reused && error',
+        'if (false && error',
+      ]],
+      ['a known ID does not find a renamed field', 'evidence.ts', [
+        'const trusted = !taken && ',
+        'const trusted = named && !taken && ',
+      ]],
+      ['a read with a stale reply is sent again', 'session.ts', [
+        "throw new ReadError('stale_reply', 'dispatch', 'stale contract version');",
+        'return read(name, source, caller);',
+      ]],
+      ['a request that failed is sent again', 'session.ts', [
+        "throw new ReadError('provider_failed', 'dispatch', 'dispatch failed', { cause });",
+        `reply = source.dispatch({
+        ...checked.request, provider: name, expectedContractVersion: doc.info.version });`,
+      ]],
+      ['a refusal repeats the request that failed', 'session.ts', [
+        "'dispatch failed', { cause }",
+        "'dispatch failed: ' + JSON.stringify(checked.request), { cause }",
+      ]],
+      ['a refusal repeats a value from the reply', 'decode.ts', [
+        "'invalid scalar'",
+        "'invalid scalar ' + value",
+      ]],
+    ],
+  },
+  {
     rule: 'README.md',
     bugs: [
-      ['a forecast is accepted as an observation', 'evidence.ts', [
+      ['an output with another scope is accepted', 'evidence.ts', [
         'named.filter(({ item }) => context(c, operation, item) === wanted.scope)',
         'named',
       ]],

@@ -4,12 +4,13 @@
 //   node scripts/test-integrity.mjs [--base <revision> [--allow-skip]] [--out <file>]
 //
 // Run from the repository root. Without a base it skips the two comparisons. With --allow-skip it
-// passes at once if nothing but the files in `unread` differs from the base. With --out it saves
+// checks only the promises if nothing but the files in `unread` differs from the base. With --out it saves
 // the missing tests, other failures and whether it finished, for test-review.mjs. It rebuilds dist,
 // and never edits src or tests. Anything that stops a rule from being checked is a failure.
 import { execFileSync, spawn } from 'node:child_process';
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -24,12 +25,13 @@ import { isDeepStrictEqual, parseArgs } from 'node:util';
 import ts from 'typescript';
 import { startRunner } from './lost-checks-run.mjs';
 import { plantedBugs } from './planted-bugs.mjs';
+import { brokenLinks, promisesFile } from './promises.mjs';
 
 const minChangedCoverage = 90;
 const timeout = 5 * 60_000;
 // Most of the suite's time goes on this file, so it checks a planted bug only if every other file passes.
 const slowTest = 'tests/reuse.test.ts';
-// Files that neither the tests nor this script reads. A change to any other path gets the full check.
+// Files that neither the tests nor the full check reads. checkPromises reads one of them, whatever changed. A change to any other path gets the full check.
 // The copy for planted bugs leaves these files out, so that check fails once a test needs one.
 const unread =
   /^(README\.md|dev_docs\/(?!research\/experiments\/).+\.md|dev_docs\/(decisions|designs)\/.+\.(mjs|patch|py))$/;
@@ -60,6 +62,15 @@ function git(...args) {
 }
 function fail(rule, lines, { missingTests = false } = {}) {
   if (lines.length) problems.push({ rule, lines, missingTests });
+}
+
+// Quick, so it runs even when nothing else has to.
+function checkPromises() {
+  const text = existsSync(promisesFile) ? readFileSync(promisesFile, 'utf8') : undefined;
+  fail(
+    `${promisesFile} must name a planted bug behind each promise`,
+    brokenLinks(text, plantedBugs),
+  );
 }
 
 // Lists the changed files if none can affect the result. Otherwise it logs why and returns nothing.
@@ -375,11 +386,14 @@ function judge({ results, stopped, unknown }, tests) {
 }
 
 try {
+  checkPromises();
   const skipped = allowSkip && base !== undefined && onlyUnread();
   if (skipped) {
     finished = true;
     console.log(
-      `Nothing to check. The tests read none of the changed files:\n  - ${skipped.join('\n  - ')}`,
+      `Nothing else to check. The tests read none of the changed files:\n  - ${
+        skipped.join('\n  - ')
+      }`,
     );
   } else {
     const head = await measure(root, 'head');

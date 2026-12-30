@@ -172,6 +172,11 @@ that plants bugs to test the tests.
 
 ### When the owner is asked
 
+> [!NOTE]
+> 2026-12-29: this section is replaced. The owner is asked only about
+> [the promises in a short file](../../decisions/2026-12-29-ask-the-owner-only-about-listed-promises.md), and approving the merge is the
+> answer. Nothing looks for an earlier agreement any more, here or in the rest of this design.
+
 A pull request that means to drop a promise must also change the document that makes it. **Every other loss must be put back first,** so
 that the owner's answer covers only that promise. The reviewing agent then asks one question on the pull request, such as "Should
 Cladogen stop refusing a list that it would have to ask for?"

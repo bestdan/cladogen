@@ -6,8 +6,7 @@
 //
 // Run from the repository root, with the pull request checked out and the base branch and main fetched from origin.
 // The two files are what those checks saved, and the two results are how they ended, or `pending`. It ends with 2 if the
-// review must be corrected, and with 1 if the review is sound and the pull request still does not pass. It asks GitHub
-// only who wrote a comment or an issue that the review links to.
+// review must be corrected, and with 1 if the review is sound and the pull request still does not pass.
 //
 // It runs the bugs that the review gives, which is code from a comment. test-review-bugs.mjs says what that needs.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -15,9 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { changedPaths, changedTests, git, readVersions } from './lost-checks-versions.mjs';
-
-const repository = 'bestdan/cladogen';
-const [owner] = repository.split('/');
+import { ownerQuestions, promisesFile, readPromises, whyNotChanged } from './promises.mjs';
 
 const { values: options, positionals: [reviewFile] } = parseArgs({
   allowPositionals: true,
@@ -86,11 +83,15 @@ function formProblems(review) {
 
   const top = 'the review';
   text(review, top, 'commit', 'baseBranch');
-  const promises = list(review, top, 'droppedPromises');
-  const ids = promises.map(([promise]) => promise.id);
+  const promises = list(review, top, 'promises');
+  const details = list(review, top, 'droppedDetails');
+  const ids = [...promises, ...details].map(([entry]) => entry.id);
+  const dropped = [...promises.filter(([{ answer }]) => answer === 'broken'), ...details];
   const known = (item, at) => {
-    if (!ids.includes(item.promise)) {
-      problems.push(`${at}: \`promise\` must be the \`id\` of one of droppedPromises`);
+    if (!dropped.some(([entry]) => entry.id === item.promise)) {
+      problems.push(
+        `${at}: \`promise\` must be the \`id\` of a broken promise or of one of droppedDetails`,
+      );
     }
   };
   const bugs = list(review, top, 'bugs');
@@ -106,9 +107,20 @@ function formProblems(review) {
     }
   }
   for (const [promise, at] of promises) {
-    text(promise, at, 'id', 'document', 'text', 'question');
-    if (ids.filter(id => id === promise.id).length > 1) problems.push(`${at}: another has its id`);
-    for (const [mutant, place] of list(promise, at, 'lostMutants')) {
+    text(promise, at, 'id', 'reason');
+    oneOf(promise, at, 'answer', ['kept', 'broken']);
+  }
+  for (const [detail, at] of details) {
+    text(detail, at, 'id', 'document', 'text');
+    if (detail.document === promisesFile) {
+      problems.push(`${at}: answer for an entry of ${promisesFile} in \`promises\``);
+    }
+  }
+  for (const [entry, at] of [...promises, ...details]) {
+    if (ids.filter(id => id === entry.id).length > 1) problems.push(`${at}: another has its id`);
+  }
+  for (const [entry, at] of dropped) {
+    for (const [mutant, place] of list(entry, at, 'lostMutants')) {
       text(mutant, place, 'file');
       // A mutant can change code to nothing.
       const isCopied = Number.isInteger(mutant.line) && typeof mutant.from === 'string'
@@ -116,11 +128,6 @@ function formProblems(review) {
       if (!isCopied) {
         problems.push(`${place}: copy \`line\`, \`from\` and \`to\` from lost-checks.json`);
       }
-    }
-    if (promise.agreement !== undefined) {
-      if (promise.agreement && typeof promise.agreement === 'object') {
-        text(promise.agreement, `${at}, agreement`, 'link', 'text');
-      } else problems.push(`${at}: \`agreement\` must be an object`);
     }
   }
   for (const [test, at] of list(review, top, 'newTests')) {
@@ -180,7 +187,7 @@ function unfinished(check, { value, error }, commit) {
 function quotationProblems(review, documents) {
   const quotes = [
     ...review.newTests.flatMap(test => test.quotes.map(quote => [nameOf(test), quote])),
-    ...review.droppedPromises.map(promise => [`the promise ${promise.id}`, promise]),
+    ...review.droppedDetails.map(detail => [`the detail ${detail.id}`, detail]),
   ];
   return quotes.flatMap(([where, { document, text }]) => {
     const content = documents.old(document);
@@ -191,47 +198,25 @@ function quotationProblems(review, documents) {
   });
 }
 
-// Why the link does not show that the owner agreed, or nothing if it does.
-async function whyNotAgreed({ link, text }) {
-  const at = `https://github.com/${repository}/`;
-  const path = link.startsWith(at) ? link.slice(at.length) : '';
-  const design = path.match(
-    /^blob\/[^/]+\/(dev_docs\/designs\/\d{4}-\d\d-\d\d-[\w./-]+\.md)(#.*)?$/,
-  );
-  if (design) {
-    // Merging a design to main is the agreement to build it. See dev_docs/designs/README.md.
-    if (!git('ls-tree', '--name-only', 'origin/main', '--', design[1])) {
-      return `there is no design ${design[1]} on main`;
-    }
-    return holds(git('show', `origin/main:${design[1]}`), text)
-      ? undefined
-      : `that design on main does not say "${text}"`;
+// The entries of dev_docs/promises.md on the base branch as it is now, where this pull request started, and in it now.
+function promisesIn({ old, now }) {
+  const read = ({ dir, paths }) =>
+    readPromises(
+      paths.includes(promisesFile) ? readFileSync(join(dir, promisesFile), 'utf8') : undefined,
+    );
+  // Not from where the pull request started, or an old branch could break a promise that is newer than it.
+  const base = readPromises(git('show', `origin/${baseBranch}:${promisesFile}`));
+  if (base.problems.length) {
+    throw Error(`${promisesFile} on the base branch cannot be read: ${base.problems.join(', ')}`);
   }
-  const [, number, kind, id] =
-    path.match(/^(?:issues|pull)\/(\d+)(?:#(issuecomment-|discussion_r|pullrequestreview-)(\d+))?$/)
-      ?? [];
-  if (!number) return `${link} is not a link to a comment, an issue or a design of ${repository}`;
-  const resource = {
-    'issuecomment-': `issues/comments/${id}`,
-    discussion_r: `pulls/comments/${id}`,
-    'pullrequestreview-': `pulls/${number}/reviews/${id}`,
-  }[kind] ?? `issues/${number}`;
-  const api = process.env.GITHUB_API_URL ?? 'https://api.github.com';
-  const token = process.env.GITHUB_TOKEN;
-  const response = await fetch(`${api}/repos/${repository}/${resource}`, {
-    headers: token ? { authorization: `Bearer ${token}` } : {},
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (response.status === 404) return `${link} leads to nothing`;
-  if (!response.ok) throw Error(`GitHub answered ${response.status} for ${link}`);
-  const { user, body } = await response.json();
-  if (user?.login !== owner) return `${user?.login} wrote ${link}, not ${owner}`;
-  // A reply can quote what somebody else wrote.
-  const own = (body ?? '').split('\n').filter(line => !/^\s*>/.test(line)).join('\n');
-  return holds(own, text) ? undefined : `${link} does not say "${text}"`;
+  return { base, before: read(old), after: read(now) };
 }
 
-async function judge({ versions, changed, commit }) {
+// A branch that is older than the file did not take it away.
+const formOfPromises = (versions, { after }) =>
+  changedPaths(versions).includes(promisesFile) ? after.problems : [];
+
+async function judge({ versions, changed, commit, promises }) {
   const { old, now } = versions;
   const { hasTest, newAndChangedTests } = await import('./test-review-tests.mjs');
   const read = version => path =>
@@ -271,16 +256,24 @@ async function judge({ versions, changed, commit }) {
     }
   }
 
-  const disagreed = [];
-  for (const promise of review?.droppedPromises ?? []) {
-    const why = promise.agreement
-      ? await whyNotAgreed(promise.agreement)
-      : 'the review links to no agreement';
-    if (why) disagreed.push({ promise, why });
-  }
-  const promisedMutants = new Set(
-    review?.droppedPromises.flatMap(p => p.lostMutants.map(mutantKey)),
-  );
+  const broken = review?.promises.filter(({ answer }) => answer === 'broken') ?? [];
+  const dropped = [...broken, ...review?.droppedDetails ?? []];
+  const explainedMutants = new Set(dropped.flatMap(p => p.lostMutants.map(mutantKey)));
+  const answered = (review?.promises ?? []).map(({ id }) => id);
+  const unanswered = [
+    ...[...promises.base.promises].filter(([id]) => !answered.includes(id))
+      .map(([id, { text }]) => `promises leaves out ${id}: "${text}"`),
+    ...answered.filter(id => !promises.base.promises.has(id))
+      .map(id => `there is no promise ${id} on the base branch`),
+  ];
+  // The documents that say what holds today. The others are dated records, which can quote an old promise.
+  const others = now.paths.filter(path => /^(README|dev_docs\/[^/]+)\.md$/.test(path))
+    .filter(path => path !== promisesFile).map(documents.now);
+  const unchangedPromises = broken.filter(({ id }) => promises.base.promises.has(id))
+    .flatMap(({ id, reason }) => {
+      const why = whyNotChanged(id, { ...promises, others });
+      return why ? [`${id}: ${why}. Put the behaviour back, or change the entry. ${reason}`] : [];
+    });
   // With no review, this lists every test that one must cover.
   const { newTests, oldTests } = review ?? { newTests: [], oldTests: [] };
   const missing = integrity.value?.missing ?? [];
@@ -303,7 +296,7 @@ async function judge({ versions, changed, commit }) {
 
   // A bug can change the files that these read.
   const misquoted = review && quotationProblems(review, documents);
-  const stillPromised = review && review.droppedPromises
+  const stillPromised = review && review.droppedDetails
     .filter(({ document, text }) => holds(documents.now(document) ?? '', text))
     .map(p => `${p.document} still says "${p.text}". Put the checks back, or change it`);
 
@@ -357,6 +350,21 @@ async function judge({ versions, changed, commit }) {
       problems: uncovered.length || hasLists ? uncovered : undefined,
     },
     {
+      name: 'The review answers for every promise',
+      who: 'reviewer',
+      problems: unanswered,
+    },
+    {
+      name: `${promisesFile} has the right form`,
+      who: 'author',
+      problems: formOfPromises(versions, promises),
+    },
+    {
+      name: 'Every broken promise has its own entry changed or removed',
+      who: 'author',
+      problems: review && unchangedPromises,
+    },
+    {
       name: 'Every quotation is in its document on the base branch',
       who: 'reviewer',
       problems: misquoted,
@@ -368,10 +376,10 @@ async function judge({ versions, changed, commit }) {
         .map(t => `${nameOf(t)}: ${t.quotes[0].document} says "${t.quotes[0].text}"`),
     },
     {
-      name: 'Every lost mutant belongs to a dropped promise',
+      name: 'Every lost mutant belongs to a broken promise or a dropped detail',
       who: 'author',
       problems: review && lostChecks.value
-        && lost.filter(m => !promisedMutants.has(mutantKey(m)))
+        && lost.filter(m => !explainedMutants.has(mutantKey(m)))
           .map(m => `put back the check on ${showMutant(m)}, from ${nameOf(m.caughtBefore)}`),
     },
     {
@@ -403,22 +411,33 @@ async function judge({ versions, changed, commit }) {
       problems: bugs?.lost,
     },
     {
-      name: 'The pull request changes the document of every promise that it drops',
+      name: 'The pull request changes the document of every detail that it drops',
       who: 'author',
       problems: stillPromised,
     },
-    {
-      name: 'The owner has agreed to every dropped promise',
-      who: 'owner',
-      problems: review && disagreed.map(({ promise, why }) => `${promise.question} (${why})`),
-    },
   ];
-  return { conditions, review, disagreed, lost, notes: bugs?.notes ?? [] };
+  return { conditions, review, broken, lost, notes: bugs?.notes ?? [] };
 }
 
 // ---- The result
 
-function report({ conditions, review, disagreed, lost, notes }) {
+// In full, because the owner answers what stands here. No text has a line break.
+function reportQuestions({ before, after }, broken = []) {
+  const questions = ownerQuestions(before, after);
+  if (!questions.length) return;
+  console.log(
+    `FOR THE OWNER: this pull request changes ${promisesFile}. Whoever asks the owner to approve the merge must put each `
+      + 'of these questions to them, word for word:',
+  );
+  for (const { id, question } of questions) {
+    console.log(`  - ${id}: ${question}`);
+    const found = broken.find(promise => promise.id === id);
+    if (found) console.log(`    The review says that this breaks it: ${show(found.reason)}`);
+  }
+  console.log('Yes: merge, if nothing below is left. No: the author puts the entry back.\n');
+}
+
+function report({ conditions, review, lost, notes }) {
   for (const { name, problems } of conditions) {
     const result = !problems ? 'not checked' : problems.length ? 'FAIL' : 'pass';
     console.log(`${result.padStart(11)} | ${name}`);
@@ -428,6 +447,13 @@ function report({ conditions, review, disagreed, lost, notes }) {
   if (unsettled.length) {
     console.log('\nNo document settles the expected answers of these tests. This does not fail:');
     for (const test of unsettled) console.log(`  - ${show(nameOf(test))}`);
+  }
+
+  if (review?.droppedDetails.length) {
+    console.log('\nThis drops these details, which are not promises. This does not fail:');
+    for (const { document, text } of review.droppedDetails) {
+      console.log(`  - ${show(document)}: "${show(text)}"`);
+    }
   }
 
   if (notes.length) {
@@ -443,35 +469,17 @@ function report({ conditions, review, disagreed, lost, notes }) {
     for (const { name } of failures) console.log('  - ' + name);
   };
   list('For the reviewing agent, which must correct its review:', failed('reviewer'));
-  list('For the author. None of these needs the owner:', failed('author'));
-  if (disagreed.length) {
-    console.log(
-      others.length
-        ? '\nDo not ask the owner yet. Once everything above is clear, only this is left to ask:'
-        : '\nFOR THE OWNER: this pull request drops a documented promise. Nothing else here is left to clear.',
-    );
-    for (const { promise } of disagreed) {
-      console.log(`  - ${show(promise.question)}`);
-      console.log(`    ${show(promise.document)} promises now: "${show(promise.text)}"`);
-    }
-    if (!others.length) {
-      console.log(
-        'Yes: merge past this check, and past lost-checks or test-integrity if one is red for this promise.',
-      );
-      console.log('No: the author puts back the promise and its checks.');
-    }
-  } else if (!others.length) {
+  list('For the author:', failed('author'));
+  if (!others.length) {
     console.log('\nPassed.');
-    for (const { question, agreement } of review.droppedPromises) {
-      console.log(`  - ${show(question)} "${show(agreement.text)}" (${show(agreement.link)})`);
-    }
     if (lost.length) {
       console.log(
-        'lost-checks is red only for what the owner agreed to drop, so the owner merges past it.',
+        'lost-checks is red only for what this pull request drops. Putting the old tests back clears it. Otherwise only '
+          + 'the owner can merge past it.',
       );
     }
   }
-  process.exitCode = failed('reviewer').length ? 2 : others.length || disagreed.length ? 1 : 0;
+  process.exitCode = failed('reviewer').length ? 2 : others.length ? 1 : 0;
 }
 
 const temp = mkdtempSync(join(tmpdir(), 'test-review-'));
@@ -481,14 +489,25 @@ try {
   const base = git('merge-base', 'HEAD', `origin/${baseBranch}`).trim();
   const versions = readVersions(base, temp);
   const changed = changedTests(versions);
+  const promises = promisesIn(versions);
   console.log(`Test review of ${commit} into ${show(baseBranch)}\n`);
   if (!changed.old.length && !changed.now.length && !changedPaths(versions).includes('README.md')) {
-    console.log(
-      'Passed. This needs no review, because neither the README nor anything that a test reads changed, '
-        + 'apart from src.',
-    );
+    reportQuestions(promises);
+    const problems = formOfPromises(versions, promises);
+    if (problems.length) {
+      console.log(`For the author: ${promisesFile} does not have the right form:`);
+      for (const problem of problems) console.log(`  - ${show(problem)}`);
+      process.exitCode = 1;
+    } else {
+      console.log(
+        'Passed. This needs no review, because neither the README nor anything that a test reads changed, '
+          + 'apart from src.',
+      );
+    }
   } else {
-    report(await judge({ versions, changed, commit }));
+    const result = await judge({ versions, changed, commit, promises });
+    reportQuestions(promises, result.broken);
+    report(result);
   }
 } catch (error) {
   console.error(`\ntest-review could not finish.\n\n${error.stack}`);
