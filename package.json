@@ -23,7 +23,7 @@
     "lint": "eslint scripts src dev_docs/research/experiments tests example/index.tsx",
     "format": "dprint fmt",
     "research-index": "node scripts/research-index.mjs",
-    "check": "pnpm research-index --check && pnpm typecheck && pnpm lint && pnpm test && node --test scripts/promises.test.mjs scripts/test-review.test.mjs scripts/test-review-bugs.test.mjs scripts/test-review-inputs.test.mjs && dprint check",
+    "check": "pnpm research-index --check && pnpm typecheck && pnpm lint && pnpm test && node --test scripts/promises.test.mjs scripts/test-review.test.mjs scripts/test-review-bugs.test.mjs scripts/test-review-inputs.test.mjs scripts/earlier-result.test.mjs && dprint check",
     "bundle": "pnpm --dir example exec expo export --platform android --platform ios",
     "start": "pnpm --dir example exec expo start"
   },

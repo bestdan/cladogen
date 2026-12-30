@@ -1,27 +1,51 @@
 name: Check
+# scripts/earlier-result.mjs reads this up to the colon. A push to main has none, so it keeps the usual name.
+run-name: >-
+  ${{ github.event.pull_request
+  && format('#{0} into {1}: {2}', github.event.pull_request.number, github.base_ref, github.event.pull_request.title)
+  || '' }}
 on:
   # A push to a pull request's branch would report a second `verify`, which is a required check.
   push:
     branches: [main]
   pull_request:
     # `test-integrity` compares with the base branch, and GitHub reports a move to another one as `edited`. It reports
-    # a new title or text the same way. A required check counts only in the newest run of its workflow, so these run
-    # everything again too.
+    # a new title or text the same way. A required check counts only in the newest run of its workflow, so these need a
+    # result too. They take it from the run before.
     types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
+  # To find the earlier result and its file.
+  actions: read
+env:
+  # On a later attempt, everything runs in full.
+  ONLY_TEXT_CHANGED: ${{ github.event.action == 'edited' && !github.event.changes.base && github.run_attempt == 1 }}
 concurrency:
   # A newer run for a pull request makes the older one useless. Each push to main has a group of its own.
   group: check-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
+  # A run for a new title or text waits for the one before it instead, and then takes its result.
+  cancel-in-progress: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - id: earlier
+        if: env.ONLY_TEXT_CHANGED == 'true'
+        run: node scripts/earlier-result.mjs verify
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+        if: ${{ !steps.earlier.outputs.result }}
       - run: pnpm install --frozen-lockfile
+        if: ${{ !steps.earlier.outputs.result }}
       - run: just check
+        if: ${{ !steps.earlier.outputs.result }}
+      - name: Take the earlier result
+        if: steps.earlier.outputs.result
+        run: '[ "$RESULT" = success ]'
+        env:
+          RESULT: ${{ steps.earlier.outputs.result }}
   integrity:
     # Always runs: the merge policy's lander reads a skipped check as a pass. A push has no base to
     # compare with, so its lesser result gets another name and cannot stand in for the full check.
@@ -35,9 +59,22 @@ jobs:
           # Right after a move to another base, GitHub may still give the merge with the earlier one. That can hold
           # changes that this pull request does not make, so this then takes the pull request's own commit.
           ref: ${{ github.event.changes.base && github.event.pull_request.head.sha || github.sha }}
+      - id: earlier
+        if: env.ONLY_TEXT_CHANGED == 'true'
+        run: node scripts/earlier-result.mjs test-integrity test-integrity
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.earlier.outputs.result
+        with:
+          name: test-integrity
+          run-id: ${{ steps.earlier.outputs.run }}
+          github-token: ${{ github.token }}
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+        if: ${{ !steps.earlier.outputs.result }}
       - run: pnpm install --frozen-lockfile
-      - if: github.event_name == 'pull_request'
+        if: ${{ !steps.earlier.outputs.result }}
+      - if: github.event_name == 'pull_request' && !steps.earlier.outputs.result
         run: |
           base="$(git merge-base HEAD "origin/$GITHUB_BASE_REF")"
           node scripts/test-integrity.mjs --base "$base" --allow-skip --out test-integrity.json
@@ -51,3 +88,8 @@ jobs:
         with:
           name: test-integrity
           path: test-integrity.json
+      - name: Take the earlier result
+        if: steps.earlier.outputs.result
+        run: '[ "$RESULT" = success ]'
+        env:
+          RESULT: ${{ steps.earlier.outputs.result }}
