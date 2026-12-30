@@ -52,8 +52,9 @@ The stages are those `session.read` reports. A host that calls `propose` directl
 
 `session.checkOutputs` and `session.readReply` serve a host that [makes the call itself](usage.md#when-the-host-makes-the-call).
 They have two stages. `validate` covers the contract and what the caller asked for. `reply` covers the reply, and replaces
-`dispatch` and `decode`. At both, `dispatched` is false, because Cladogen sent nothing. Neither refuses an operation that
-requires a request body, because the host can send one.
+`dispatch` and `decode`. At both, `dispatched` is false, because Cladogen sent nothing. Neither looks at the request body,
+because the host sends the request. So neither refuses an operation whose body is required or malformed, or is a reference
+that can't be followed.
 
 ## Rules
 

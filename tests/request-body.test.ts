@@ -65,6 +65,13 @@ it.each(
     ['explicitly optional', publication({ required: false, content })],
     ['optional by default', publication({ content })],
     ['shared and optional by default', publication(requestBodyRef, { Filters: { content } })],
+    [
+      'shared with a description beside its reference',
+      publication(
+        { ...requestBodyRef, description: 'Optional rain filters' },
+        { Filters: { content } },
+      ),
+    ],
   ] as const,
 )('reads a GET whose body is %s', (_kind, doc) => {
   const dispatch = jest.fn(() => reply);
@@ -122,8 +129,12 @@ it.each(['first', 'second'])(
   },
 );
 
-it('reads a reply to a call the host made with a required request body', () => {
-  const doc = publication({ required: true, content });
+it.each(
+  [
+    ['required', publication({ required: true, content })],
+    ['malformed', publication(null)],
+  ] as const,
+)('reads a reply to a call the host made with a %s request body', (_kind, doc) => {
   const received = { contractVersion: '1', body: reply };
   const { outputs } = wanted;
   expect(() => session().checkOutputs('Weather', doc, { operationId: 'rain', outputs })).not
