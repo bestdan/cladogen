@@ -12,7 +12,7 @@ const revalidate = 'const checked = validate(entry.caller, doc, state.prior, bin
 const learn = 'for (const [id, meaning] of checked.identities) prior.set(id, meaning);';
 const store = 'for (const [key, entry] of parts) entries.set(key, entry);';
 const decode = 'const values = checked.decode(reply.body);';
-const keepEntry = 'else state.entries.set(key, entry);';
+const keepEntry = 'else if (!updating) state.entries.set(key, entry);';
 const refuse = '      state.rejected.add(lookup);\n      throw error;\n    }\n    // Taken now';
 const refuseUnexpected = error => `      state.rejected.add(lookup);
    if (!(error instanceof ReadError)) throw ${error};
@@ -387,7 +387,7 @@ export const plantedBugs = [
         'if (error instanceof ReadError) counts.evictions++;',
         'counts.evictions++;\nif (error instanceof ReadError) ;',
       ]],
-      ['a fault fails the refresh', 'session.ts', [keepEntry, 'else throw error;']],
+      ['a fault fails the refresh', 'session.ts', [keepEntry, 'else if (!updating) throw error;']],
     ],
   },
   {

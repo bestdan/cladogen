@@ -321,12 +321,10 @@ export function session(
         const checked = validate(entry.caller, doc, state.prior, binding);
         state.entries.set(key, { ...entry, binding, meanings: checked.identities });
       } catch (error) {
-        if (error instanceof ReadError || updating) counts.evictions++;
-        // An unexpected fault says nothing about this entry's meaning, and must
-        // not block unrelated reads. If the contract version changed, the entry's old one
-        // forces a new proposal. If not, validation before dispatch still applies.
-        // Either way a read that needs the faulty part meets the fault itself.
-        else state.entries.set(key, entry);
+        if (error instanceof ReadError) counts.evictions++;
+        // Keep the entry on read-driven discovery. A subsequent read will meet the fault
+        // if it needs this binding. An update reports only bindings that passed as kept.
+        else if (!updating) state.entries.set(key, entry);
       }
     }
     return doc;
