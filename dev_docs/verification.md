@@ -34,10 +34,10 @@ each state was reached with each proposer.
 PROPERTY_SEED=$(date +%s) PROPERTY_RUNS=10000 pnpm test reuse
 ```
 
-For changes to overlapping reads, also search [the overlap property](../tests/overlap.test.ts). It compares
-requests and delivered replies against fresh proposals from the contract and IDs available at each step.
-CI runs 800 generated schedules. The test requires at least five visits to each tracked outcome, including
-overtaken replies, shared downloads and reads that follow a changed contract.
+For changes to overlapping reads, also search [the overlap property](../tests/overlap.test.ts). It runs random
+orders of reads, downloads, replies, lessons and withdrawn permissions. After each step it compares every request, download and
+result with a separate model of the rule, which makes a fresh proposal for each selection. CI runs 800 orders. The test fails if they
+reach any listed state fewer than ten times, such as an overtaken reply, a shared download or a read that follows a changed contract.
 
 ```sh
 OVERLAP_SEED=$(date +%s) OVERLAP_RUNS=10000 pnpm test overlap

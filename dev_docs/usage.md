@@ -57,8 +57,11 @@ const { amount } = await client.readAsync('A', source, requirement);
 ```
 
 The example takes the version from a header. The provider can get it [elsewhere in the reply](publisher-contract.md).
-Every refusal from `readAsync` is a rejected promise. The host supplies time limits for both calls. A hung discovery holds up
-reads that need it. A hung dispatch holds up only its own read.
+Every refusal from `readAsync` is a rejected promise.
+
+**You must limit the time of `discover`,** as above. Cladogen has no timer. If a download never ends, every read that needs the contract
+waits forever, and no other download can start for that provider. Limit the time of `dispatch` too, although a hung one holds up only its
+own read.
 
 Reads that need the same provider's contract share one download, including a failure. The next read that needs it can try
 again. A read with a usable contract can proceed during a download. Pass the same provider for each read under one name.

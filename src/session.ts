@@ -451,12 +451,6 @@ export function session(
       doc = forOneRead(state.doc);
     }
     const { prior } = state;
-    const requirePermission = () => {
-      if (!permitted()) {
-        throw new ReadError('permission_denied', 'validate', 'unauthorized provider');
-      }
-    };
-    requirePermission();
     let selected: Selection;
     try {
       selected = select(name, c, c, doc, prior, state.entries);
@@ -464,7 +458,9 @@ export function session(
       state.rejected.add(lookup);
       throw error;
     }
-    requirePermission();
+    if (!permitted()) {
+      throw new ReadError('permission_denied', 'validate', 'unauthorized provider');
+    }
     const sent = JSON.stringify(selected.checked.request);
     const version = doc.info.version;
     counts.dispatches++;
@@ -487,7 +483,6 @@ export function session(
       if (!permitted()) throw stale();
       await download(name, state, source, 'refresh');
     }
-    if (!permitted()) throw stale();
     const current = forOneRead(state.doc!);
     if (named !== version && (!reply || !hasBody(reply))) throw stale();
     const matched = matchingReply(

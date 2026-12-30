@@ -258,6 +258,20 @@ it('lets a read use its contract while another requirement looks for a newer one
   expect(searching()).toBeUndefined();
 });
 
+it('downloads again before any read is sent once a download failed', async () => {
+  const { start, contracts, replies } = host();
+  const absent = { ...requirement(), operation: 'Daily rain' };
+  start(absent);
+  contracts[0].resolve(original);
+  await setImmediate();
+  start(absent);
+  contracts[1].reject(new Error('offline'));
+  await setImmediate();
+  start();
+  expect(contracts.length).toBe(3);
+  expect(replies.length).toBe(0);
+});
+
 it('does not block other reads when dispatch fails or never settles', async () => {
   const { start, contracts, replies } = host();
   const hung = start();
@@ -442,164 +456,387 @@ it('checks permission again if a proposer changes it just before dispatch', asyn
   expect(sent).toBe(false);
 });
 
-// The host sees requests, publications and replies. Compute expectations with fresh proposals
-// and keep only the identities from replies the oracle decoded successfully.
-function oracle() {
-  const history: Prior = new Map();
-  return {
-    select(doc: Publication, c: Requirement) {
-      return validate(c, doc, history, propose(c, doc, history));
+it('refuses an ordinary reply if permission was withdrawn while it was on its way', async () => {
+  const { start, contracts, replies } = host();
+  const caller = requirement();
+  const read = start(caller);
+  contracts[0].resolve(original);
+  await setImmediate();
+  caller.allowedProviders = [];
+  replies[0].resolve(reply('original'));
+  await setImmediate();
+  expect(read()).toEqual(failure('stale_reply', { dispatched: true }));
+});
+
+it('compares a reply with the request that was sent, not with what the adapter made of it', async () => {
+  const { start, contracts, replies } = host();
+  const read = start();
+  contracts[0].resolve(original);
+  await setImmediate();
+  Object.assign(replies[0].request.query, { trace: '1' });
+  replies[0].resolve(reply('original'));
+  await setImmediate();
+  expect(read()).toEqual(value(11));
+});
+
+it('shares the download with a read that discover starts', async () => {
+  const client = session();
+  let inner: (() => Outcome | undefined) | undefined;
+  let calls = 0;
+  const source: AsyncProvider = {
+    discover() {
+      if (++calls === 1) inner = observe(client.readAsync(name, source, requirement()));
+      return original;
     },
-    decode(checked: ReturnType<typeof validate>, incoming: HeldReply) {
-      const values = checked.decode(incoming.body);
-      for (const [id, meaning] of checked.identities) history.set(id, meaning);
-      return { value: values };
+    dispatch: () => reply('original'),
+  };
+  expect(await client.readAsync(name, source, requirement())).toEqual({ amount: 11 });
+  await setImmediate();
+  expect(inner!()).toEqual(value(11));
+  expect(calls).toBe(1);
+});
+
+// What a host can see, worked out from the rule in the usage guide and a fresh proposal for each
+// selection. It shares no state with the session, and keeps only the IDs that a decoded reply taught.
+type Read = {
+  live: Requirement;
+  asked: Requirement;
+  phase: 'discover' | 'dispatch' | 'refresh' | 'done';
+  sent?: { request: Request; index: number };
+  incoming?: HeldReply;
+  outcome?: Outcome | ReturnType<typeof failure>;
+};
+function model() {
+  const history: Prior = new Map();
+  const reads: Read[] = [];
+  const requests: Request[] = [];
+  const refused = new Set<string>();
+  const reached = {
+    overtaken: 0,
+    shared: 0,
+    followed: 0,
+    withdrawn: 0,
+    failed: 0,
+    invalidated: 0,
+    relearned: 0,
+    undecoded: 0,
+  };
+  // `arrivals` tells one contract from another that names the same version.
+  let held: Publication | undefined;
+  let usable = false;
+  let arrivals = 0;
+  let downloads = 0;
+  let running: { since: number; waiting: Read[] } | undefined;
+
+  const select = (c: Requirement) => validate(c, held!, history, propose(c, held!, history));
+  function adopt(found: Publication) {
+    held = found;
+    usable = true;
+    arrivals++;
+    refused.clear();
+  }
+  function end(read: Read, outcome: Read['outcome']) {
+    read.phase = 'done';
+    read.outcome = outcome;
+  }
+  function decode(checked: ReturnType<typeof validate>, incoming: HeldReply) {
+    const values = checked.decode(incoming.body) as Values;
+    for (const [id, meaning] of checked.identities) history.set(id, meaning);
+    return values;
+  }
+  function join(read: Read, phase: 'discover' | 'refresh') {
+    read.phase = phase;
+    if (running) reached.shared++;
+    else {
+      running = { since: arrivals, waiting: [] };
+      downloads++;
+    }
+    running.waiting.push(read);
+  }
+  const usableFor = (c: Requirement) => usable && !refused.has(JSON.stringify(c));
+  function send(read: Read) {
+    let checked: ReturnType<typeof validate>;
+    try {
+      checked = select(read.asked);
+    } catch (error) {
+      refused.add(JSON.stringify(read.asked));
+      return end(read, failure((error as ReadError).code, { dispatched: false }));
+    }
+    if (!read.live.allowedProviders.length) {
+      reached.withdrawn++;
+      return end(read, failure('permission_denied', { dispatched: false }));
+    }
+    const request = {
+      ...checked.request,
+      provider: name,
+      expectedContractVersion: held!.info.version,
+    };
+    read.phase = 'dispatch';
+    read.sent = { request, index: requests.push(request) - 1 };
+  }
+  function judge(read: Read) {
+    const { incoming, sent } = read;
+    const named = incoming!.contractVersion;
+    const { expectedContractVersion, provider: _, ...asked } = sent!.request;
+    const stale = failure('stale_reply', { dispatched: true });
+    if (!read.live.allowedProviders.length) return end(read, stale);
+    if (named !== held!.info.version) {
+      if (named === expectedContractVersion) reached.overtaken++;
+      return end(read, stale);
+    }
+    const followed = named !== expectedContractVersion;
+    if (followed && !incoming!.body) return end(read, stale);
+    let checked: ReturnType<typeof validate>;
+    try {
+      checked = select(read.asked);
+    } catch {
+      return end(read, stale);
+    }
+    if (JSON.stringify(checked.request) !== JSON.stringify(asked)) return end(read, stale);
+    try {
+      const amount = decode(checked, incoming!);
+      if (followed) reached.followed++;
+      if (named === 'swapped' && amount.amount === (incoming!.body as { wet: number }).wet) {
+        reached.relearned++;
+      }
+      end(read, { value: amount });
+    } catch (error) {
+      reached.undecoded++;
+      end(read, failure((error as ReadError).code, { stage: 'decode' }));
+    }
+  }
+  return {
+    reads,
+    requests,
+    reached,
+    history,
+    select,
+    decode,
+    adopt,
+    usableFor,
+    downloads: () => downloads,
+    running: () => running,
+    refuse: (c: Requirement) => refused.add(JSON.stringify(c)),
+    invalidate() {
+      usable = false;
+      reached.invalidated++;
+    },
+    start(live: Requirement) {
+      const read: Read = { live, asked: JSON.parse(JSON.stringify(live)), phase: 'discover' };
+      reads.push(read);
+      if (usableFor(read.asked)) send(read);
+      else join(read, 'discover');
+    },
+    finishDownload(found: Publication | undefined, error?: object) {
+      const { since, waiting } = running!;
+      running = undefined;
+      const current = since === arrivals;
+      if (current && found) adopt(found);
+      if (current && !found) usable = false;
+      for (const read of waiting) {
+        if (!found) {
+          reached.failed++;
+          end(read, failure((error as { code: string }).code, { ...error, stage: read.phase }));
+        } else if (read.phase === 'refresh') judge(read);
+        else if (usable) send(read);
+        else end(read, failure('stale_reply', { dispatched: false }));
+      }
+    },
+    answer(read: Read, incoming: HeldReply) {
+      read.incoming = incoming;
+      const named = incoming.contractVersion;
+      if (
+        named === read.sent!.request.expectedContractVersion || named === held!.info.version
+      ) return judge(read);
+      usable = false;
+      if (!read.live.allowedProviders.length) return judge(read);
+      join(read, 'refresh');
     },
   };
 }
 
-const schedules = fc.record({
-  initial: fc.constantFrom<Version>('original', 'original', 'swapped', 'rerouted'),
-  next: fc.constantFrom(...versions),
-  delivery: fc.constantFrom('before', 'during', 'after'),
-  first: fc.nat(1),
-  permission: fc.boolean(),
-  dispatchFails: fc.boolean(),
-  sync: fc.constantFrom('none', 'none', 'teach', 'invalidate'),
-  station: fc.integer({ min: 10, max: 99 }),
-  rain: fc.integer({ min: 1, max: 99 }),
-  wet: fc.integer({ min: 100, max: 199 }),
-});
+const pick = fc.nat(99);
+const steps = fc.array(
+  fc.oneof(
+    { weight: 6, arbitrary: fc.record({ do: fc.constant('start' as const), pick }) },
+    {
+      weight: 4,
+      arbitrary: fc.record({
+        do: fc.constant('download' as const),
+        found: fc.constantFrom(
+          ...Array(8).fill('named') as 'named'[],
+          ...versions,
+          ...['swapped', 'swapped', 'fails', 'nothing', 'stranger'] as const,
+        ),
+      }),
+    },
+    {
+      weight: 8,
+      arbitrary: fc.record({
+        do: fc.constant('reply' as const),
+        pick,
+        named: fc.constantFrom(
+          'sent',
+          'sent',
+          'sent',
+          'sent',
+          'none',
+          ...versions,
+          'moved',
+          'swapped',
+        ),
+        body: fc.constantFrom('good', 'good', 'good', 'good', 'bad', 'bad', 'absent', 'fails'),
+      }),
+    },
+    { weight: 1, arbitrary: fc.record({ do: fc.constant('withdraw' as const), pick }) },
+    { weight: 1, arbitrary: fc.record({ do: fc.constant('teach' as const) }) },
+    {
+      weight: 1,
+      arbitrary: fc.record({
+        do: fc.constant('read' as const),
+        found: fc.constantFrom(...versions),
+        outage: fc.boolean(),
+      }),
+    },
+  ),
+  { minLength: 6, maxLength: 30 },
+);
 
-it('reads what a fresh proposal allows under randomly ordered deliveries', async () => {
+it('does what a fresh proposal allows in any order of reads, contracts and replies', async () => {
   const seed = Number(process.env.OVERLAP_SEED ?? 118);
   const runs = Number(process.env.OVERLAP_RUNS ?? 800);
   const path = process.env.OVERLAP_PATH;
-  const reached = { overtaken: 0, shared: 0, followed: 0, withdrawn: 0, failed: 0, invalidated: 0 };
+  const total: Record<string, number> = {};
   const cause = new Error('transport failed');
   await fc.assert(
-    fc.asyncProperty(schedules, async order => {
-      const { start, client, contracts, replies } = host();
-      const fresh = oracle();
-      let held = publication(order.initial);
-      const published = publication(order.next);
-      const callers = [requirement(), requirement('S' + order.station)];
-      const reads = callers.map(start);
-      expect(contracts.length).toBe(1);
-      reached.shared++;
-      if (order.sync === 'invalidate') {
-        let discovers = 0;
-        expect(() =>
-          client.read(name, {
-            discover() {
-              if (++discovers === 1) return held;
-              throw cause;
-            },
-            dispatch: () => reply(order.initial === 'moved' ? 'original' : 'moved'),
-          }, requirement())
-        ).toThrow(ReadError);
-        contracts[0].resolve(published);
-        await setImmediate();
-        expect(replies.length).toBe(0);
-        for (const read of reads) {
-          expect(read()).toEqual(failure('stale_reply', { dispatched: false }));
-        }
-        reached.invalidated++;
-        return;
-      }
-      const lead = order.first;
-      const peer = 1 - lead;
-      if (order.permission) callers[peer].allowedProviders = [];
-      contracts[0].resolve(held);
-      await setImmediate();
-      const sent = new Map<number, Request>();
-      let cursor = 0;
-      for (const [index, c] of callers.entries()) {
-        if (!c.allowedProviders.length) {
-          expect(reads[index]()).toEqual(failure('permission_denied', { dispatched: false }));
-          reached.withdrawn++;
-        } else {
-          const request = {
-            ...fresh.select(held, c).request,
-            provider: name,
-            expectedContractVersion: order.initial,
-          };
-          expect(replies[cursor]?.request).toEqual(request);
-          sent.set(index, request);
-          cursor++;
-        }
-      }
-      expect(replies.length).toBe(cursor);
-      if (order.sync === 'teach') {
-        // A synchronous read serves the already held contract and teaches an ID during dispatch.
-        const incoming = reply(order.initial, order.rain, order.wet);
-        expect({
-          value: client.read(name, offline(() => held, () => incoming.body), requirement()),
-        })
-          .toEqual(fresh.decode(fresh.select(held, requirement()), incoming));
-      }
-      const at = (index: number) => replies[order.permission ? 0 : index];
-      async function give(index: number, version: Version) {
-        const incoming = reply(version, order.rain + index, order.wet + index);
-        at(index).resolve(incoming);
-        await setImmediate();
-        if (index === lead && version !== order.initial) {
-          expect(contracts.length).toBe(2);
-          expect(reads[index]()).toBeUndefined();
-          return incoming;
-        }
-        check(index, incoming);
-        return incoming;
-      }
-      function check(index: number, incoming: HeldReply) {
-        let expected: ReturnType<typeof fresh.decode> | ReturnType<typeof failure> = failure(
-          'stale_reply',
-        );
-        if (incoming.contractVersion === held.info.version) {
-          const checked = fresh.select(held, callers[index]);
-          const { method, path, query } = sent.get(index)!;
-          if (JSON.stringify({ method, path, query }) === JSON.stringify(checked.request)) {
-            expected = fresh.decode(checked, incoming);
-            if (held.info.version !== order.initial) reached.followed++;
+    fc.asyncProperty(steps, async order => {
+      const { client, contracts, replies, start } = host();
+      const expected = model();
+      const actual: (() => Outcome | undefined)[] = [];
+      const lesson = { operationId: 'rain', outputs: requirement().outputs };
+      for (const [at, step] of order.entries()) {
+        // Each reply holds its own numbers, so a value shows which one it came from.
+        const [rain, wet] = [1000 + at, 2000 + at];
+        if (step.do === 'start') {
+          // Every contract refuses the last one, which then looks for a newer contract each time.
+          const live = [requirement('S1'), requirement('S2'), {
+            ...requirement(),
+            operation: 'Daily rain',
+          }][[0, 0, 0, 1, 1, 1, 2][step.pick % 7]];
+          expected.start(live);
+          actual.push(start(live));
+        } else if (step.do === 'download') {
+          if (!expected.running()) continue;
+          const download = contracts[contracts.length - 1];
+          // Usually the version that a waiting reply names, as a publisher would give.
+          const waiting = expected.running()!.waiting.find(read => read.incoming?.contractVersion);
+          const found = step.found === 'named'
+            ? (waiting?.incoming!.contractVersion ?? 'original') as Version
+            : step.found;
+          if (found === 'fails') {
+            expected.finishDownload(undefined, { code: 'provider_failed', cause });
+            download.reject(cause);
+          } else if (found === 'nothing' || found === 'stranger') {
+            expected.finishDownload(undefined, { code: 'invalid_publication' });
+            download.resolve(
+              found === 'nothing'
+                ? undefined as unknown as Publication
+                : publication('original', 'Another office'),
+            );
+          } else {
+            expected.finishDownload(publication(found));
+            download.resolve(publication(found));
           }
-        } else if (incoming.contractVersion === order.initial) {
-          reached.overtaken++;
+        } else if (step.do === 'teach') {
+          const doc = publication('original');
+          const incoming = reply('original', rain, wet);
+          client.readReply(name, doc, lesson, incoming);
+          const c = requirement();
+          const checked = validate(c, doc, expected.history, propose(c, doc, expected.history));
+          expected.decode(checked, incoming);
+        } else if (step.do === 'read') {
+          syncRead(client, expected, step, reply('original', rain, wet).body, cause);
+        } else {
+          const open = expected.reads.filter(read =>
+            step.do === 'reply' ? read.phase === 'dispatch' : read.phase !== 'done'
+          );
+          if (!open.length) continue;
+          const read = open[step.pick % open.length];
+          if (step.do === 'withdraw') {
+            read.live.allowedProviders = [];
+            continue;
+          }
+          const { request, index } = read.sent!;
+          if (step.body === 'fails') {
+            read.phase = 'done';
+            read.outcome = failure('provider_failed', { stage: 'dispatch', cause });
+            replies[index].reject(cause);
+          } else {
+            const contractVersion = step.named === 'none'
+              ? undefined
+              : step.named === 'sent'
+              ? request.expectedContractVersion
+              : step.named;
+            const body = { good: { rain, wet }, bad: { rain: 'x', wet: 'x' }, absent: undefined };
+            const incoming = { contractVersion, body: body[step.body] };
+            expected.answer(read, incoming);
+            replies[index].resolve(incoming);
+          }
         }
-        expect(reads[index]()).toEqual(expected);
-      }
-      const givePeer = async () => {
-        if (order.permission) return;
-        if (!order.dispatchFails) {
-          await give(peer, order.initial);
-          return;
-        }
-        at(peer).reject(cause);
         await setImmediate();
-        expect(reads[peer]()).toEqual(failure('provider_failed', { stage: 'dispatch', cause }));
-        reached.failed++;
-      };
-      if (order.delivery === 'before') await givePeer();
-      const incoming = await give(lead, order.next);
-      if (order.delivery === 'during') await givePeer();
-      if (order.next !== order.initial) {
-        held = published;
-        contracts[1].resolve(published);
-        await setImmediate();
-        check(lead, incoming);
+        expect(replies.map(({ request }) => request)).toEqual(expected.requests);
+        expect(contracts.length).toBe(expected.downloads());
+        expect(actual.map(result => result())).toEqual(expected.reads.map(r => r.outcome));
       }
-      if (order.delivery === 'after') await givePeer();
-      expect(contracts.length).toBe(order.next === order.initial ? 1 : 2);
-      expect(replies.length).toBe(cursor);
+      for (const [state, times] of Object.entries(expected.reached)) {
+        total[state] = (total[state] ?? 0) + times;
+      }
     }),
     { seed, numRuns: runs, path },
   );
-  if (process.env.OVERLAP_RUNS) console.log({ seed, runs, reached });
+  if (process.env.OVERLAP_RUNS) console.log({ seed, runs, reached: total });
   if (!path) {
-    const missed = Object.entries(reached).filter(([, times]) => times < 5);
+    const missed = Object.entries(total).filter(([, times]) => times < 10);
     if (missed.length) {
-      throw new Error(
-        'Insufficient overlap coverage for seed ' + seed + ': ' + JSON.stringify(missed),
-      );
+      throw new Error(`Seed ${seed} reaches too little: ${JSON.stringify(missed)}`);
     }
   }
 }, 120_000);
+
+// A synchronous read of the same provider, which cannot join a download. It always asks for S9, so
+// that it is never the read whose reply is late.
+function syncRead(
+  client: ReturnType<typeof session>,
+  expected: ReturnType<typeof model>,
+  { found, outage }: { found: Version; outage: boolean },
+  body: unknown,
+  cause: Error,
+) {
+  const c = requirement('S9');
+  const first = !expected.usableFor(c);
+  let discovers = 0;
+  const run = () =>
+    client.read(name, {
+      discover() {
+        if (outage && ++discovers === (first ? 2 : 1)) throw cause;
+        return publication(found);
+      },
+      dispatch: ({ expectedContractVersion }) => ({
+        contractVersion: outage ? undefined : expectedContractVersion,
+        body,
+      }),
+    }, c);
+  if (first) expected.adopt(publication(found));
+  let checked: ReturnType<typeof validate>;
+  try {
+    checked = expected.select(c);
+  } catch (error) {
+    expected.refuse(c);
+    expect(run).toThrow(expect.objectContaining({ code: (error as ReadError).code }));
+    return;
+  }
+  if (outage) {
+    expected.invalidate();
+    expect(run).toThrow(expect.objectContaining({ code: 'provider_failed', stage: 'refresh' }));
+  } else expect(run()).toEqual(expected.decode(checked, { body }));
+}
