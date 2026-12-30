@@ -30,13 +30,13 @@ doesn't say that `depth` is what used to be `rain`.
 Putting a model in the app does close the gap, but each read then takes longer, costs money and can give a different answer next time.
 For a number on a screen, the worst result is a plausible wrong one.
 
-| When the API changes        | Hard-coded client       | Agent with MCP       | Cladogen                                  |
-| --------------------------- | ----------------------- | -------------------- | ----------------------------------------- |
-| Who works out what to do    | A developer             | A model, at run time | Fixed rules, once until the next change   |
-| Same input, same answer     | Yes                     | Not guaranteed       | Yes                                       |
-| If the evidence is unclear  | Breaks, or reads on     | May guess            | Refuses, and says why                     |
-| What the publisher must do  | Keep old versions alive | Describe its tools   | [State what each value means](#the-price) |
-| Finds and offers new things | No                      | Yes                  | [Not yet](#what-is-not-solved)            |
+| When the API changes                            | Hard-coded client       | Agent with MCP       | Cladogen                                  |
+| ----------------------------------------------- | ----------------------- | -------------------- | ----------------------------------------- |
+| Who works out what to do                        | A developer             | A model, at run time | Fixed rules, once until the next change   |
+| Same contract and history, same choice of field | Yes                     | Not guaranteed       | Yes                                       |
+| If the evidence is unclear                      | Breaks, or reads on     | May guess            | Refuses, and says why                     |
+| What the publisher must do                      | Keep old versions alive | Describe its tools   | [State what each value means](#the-price) |
+| Finds and offers new things                     | No                      | Yes                  | [Not yet](#what-is-not-solved)            |
 
 ## The idea
 
@@ -72,7 +72,7 @@ the publisher can change what is in it without breaking the app.
 | **Unit, type and scope**   | Must all match, however the field was found. A scope is a fixed condition, such as `Observed`                                         |
 | **ID,** in `x-identity`    | Optional. Once a session has read a field, its ID finds the field again under a new label                                             |
 | **Meaning version**        | Goes with the ID. If the publisher changes it, the meaning changed, and the read is refused                                           |
-| **Contract version**       | Every reply must name the version it was made from, so a reply is never read with the wrong contract                                  |
+| **Contract version**       | Every reply must name the version it was made from, so a reply that names another version, or none, is not read                       |
 
 ## One change, from start to finish
 
@@ -92,7 +92,7 @@ The app makes the same call each time, `client.read('A', source, requirement)`:
 | --------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------- |
 | 1. On `v1`                                    | 13                                          | Every label matches. The session learns the IDs                                   |
 | 2. The first after `v2` is released           | Refused, `stale_reply`                      | The request was built from `v1`. The reply is discarded and `v2` is fetched       |
-| 3. The next                                   | **14, from `/hourly` and `observed.depth`** | The inputs match by label. The output has new wording, but the ID is known        |
+| 3. The next                                   | **14, from `/hourly` and `observed.depth`** | The session knows every ID from read 1, so the new wording does not matter        |
 | 4. After `v3` is fetched. It holds a forecast | Refused, `incompatible_definition`          | The ID is the same, but its meaning version and scope are not. No request is sent |
 
 In read 4, `forecast.depth` is a number in millimetres with a familiar name, and a tolerant client or a hurried developer could show it as
@@ -115,7 +115,7 @@ flowchart TD
   V -->|no| X["ReadError<br/>nothing sent"]
   V -->|yes| D["Host's adapter<br/>sends the GET"]
   D --> S{"Reply names the<br/>expected version?"}
-  S -->|no| F["ReadError: stale_reply<br/>fetch the contract again"]
+  S -->|no| F["Discard the reply, fetch the contract again<br/>then ReadError: stale_reply"]
   S -->|yes| Q{"Decode<br/>type, null, listed values"}
   Q -->|bad value| Y["ReadError<br/>no value returned"]
   Q -->|ok| O["Values<br/>and the session learns the IDs"]
@@ -175,6 +175,8 @@ No real publisher has adopted this, and no measurement shows that it saves work 
 
 - **It can't list what an API offers.** This is the half of MCP that is still missing. An app must know in advance what to ask for. The
   aim is for an installed app to offer "Wind gust, km/h" when a service adds it, and let a person choose.
+- **`read` can't wait for the network.** It is synchronous, so a live app can't put a `fetch` behind it yet. The app has to
+  [send the request itself](usage.md#when-the-request-is-asynchronous).
 - **Nothing is saved.** What a session learned is lost on restart, so an app that restarts after a label changed is refused.
 - **It reads only some kinds of value:** numbers with a unit, text that lists its values, and lists of those. Free text, booleans and
   dates are [planned in stages](decisions/2026-12-25-read-kinds-of-field-in-stages.md).

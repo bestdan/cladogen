@@ -29,6 +29,24 @@ const { amount } = client.read('A', source, requirement); // 13
 methods: `discover()` returns the parsed OpenAPI document, and `dispatch(request)` returns the reply's `body` and the
 `contractVersion` that the reply names. Cladogen has no network client.
 
+### When the request is asynchronous
+
+`read` can't wait for a `fetch`. If `dispatch` returns a promise, the read is refused as `stale_reply`. Until there is an
+asynchronous `read`, a live host can do the same steps itself:
+
+```ts
+import { propose, validate } from 'cladogen';
+
+const call = validate(requirement, contract, known, propose(requirement, contract, known));
+const response = await send(call.request); // The host's own GET.
+if (response.contractVersion !== contract.info.version) throw new Error('stale reply');
+const { amount } = call.decode(response.body);
+known = call.identities; // Keep these only after the decode succeeds.
+```
+
+`contract` is the parsed OpenAPI document, and `known` starts as `new Map()`, one for each provider. The host must do what a session
+would have done: check the contract version, keep each provider's IDs apart and fetch the contract again when it changes.
+
 ### What you ask for
 
 - **Each requested output names a `scope`,** a condition the publisher declares, such as `Observed`. Use `scope: null` to ask

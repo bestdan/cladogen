@@ -43,6 +43,8 @@ dependencies.
 
 - **It works today** for GETs that return numbers with a unit, text that lists its values, and lists of those. A host can also use it
   to read the reply to a call that it makes itself, such as a POST.
+- **`read` is synchronous,** so it can't wait for a `fetch`. A live app
+  [sends the request itself](dev_docs/usage.md#when-the-request-is-asynchronous).
 - **It needs a publisher that cooperates.** The public APIs we checked don't label their fields well enough. It is aimed first at people
   who own both the server and the app.
 - **Not built:** listing what an API offers, remembering anything after a restart, a network client, and writes. See
