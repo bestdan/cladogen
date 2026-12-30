@@ -49,13 +49,13 @@ Both read methods report these stages. `session.read` throws refusals and `sessi
 A failed shared download reports `discover` to reads that have yet to dispatch and `refresh` to reads that already sent
 a request. A transport failure keeps the provider's error in `cause`.
 
-| Additional condition for `readAsync`                                                                            | Stage      | Code                |
-| --------------------------------------------------------------------------------------------------------------- | ---------- | ------------------- |
-| Permission was withdrawn before dispatch                                                                        | `validate` | `permission_denied` |
-| A synchronous read installed a contract and then made it unusable while this read waited for its first contract | `validate` | `stale_reply`       |
-| Permission was withdrawn before the reply could be read                                                         | `dispatch` | `stale_reply`       |
-| The reply names the version used to send the request, and the session has since replaced it                     | `dispatch` | `stale_reply`       |
-| The current selection fails or leads to a different request                                                     | `dispatch` | `stale_reply`       |
+| Additional condition for `readAsync`                                                                               | Stage      | Code                |
+| ------------------------------------------------------------------------------------------------------------------ | ---------- | ------------------- |
+| Permission was withdrawn before dispatch, and the outputs could be selected. A failed selection keeps its own code | `validate` | `permission_denied` |
+| A synchronous read installed a contract and then made it unusable while this read waited for its first contract    | `validate` | `stale_reply`       |
+| Permission was withdrawn before the reply could be read                                                            | `dispatch` | `stale_reply`       |
+| The reply names the version used to send the request, and the session has since replaced it                        | `dispatch` | `stale_reply`       |
+| The current selection fails or leads to a different request                                                        | `dispatch` | `stale_reply`       |
 
 A host that calls `propose` directly gets
 `permission_denied` at stage `propose`. `propose` selects a series as validation does, so its refusals of one name stage

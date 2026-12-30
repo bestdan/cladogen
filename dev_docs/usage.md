@@ -72,7 +72,8 @@ field. A reply from a replaced version is refused as `stale_reply` without anoth
 version or supplies none, new sends wait for discovery. Replies already in flight can still use the held contract until it is replaced.
 
 Each read uses a snapshot of its requirement. The host can edit the object while the read waits. The read checks the live
-`allowedProviders` before sending and when the reply arrives. Permission withdrawn before the send gives `permission_denied`.
+`allowedProviders` before sending and when the reply arrives. Permission withdrawn before the send gives `permission_denied`,
+or the selection's own refusal if that fails first.
 Permission withdrawn by the time the reply arrives gives `stale_reply`. If that reply indicates an unknown version, an
 authorized read must download the contract before sending again.
 
