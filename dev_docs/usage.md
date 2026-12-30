@@ -32,22 +32,50 @@ status. Cladogen has no network client.
 
 ### When the request is asynchronous
 
-`read` can't wait for a `fetch`. If `dispatch` returns a promise, the read is refused as `stale_reply`. Until there is an
-asynchronous `read`, a live host can do the same steps itself:
+Use `readAsync` with an `AsyncProvider` when the host's transport returns promises. A synchronous `Provider` also works.
 
 ```ts
-import { propose, validate } from 'cladogen';
+import { type AsyncProvider, session } from 'cladogen';
 
-const call = validate(requirement, contract, known, propose(requirement, contract, known));
-const response = await send(call.request); // The host's own GET.
-if (response.contractVersion !== contract.info.version) throw new Error('stale reply');
-const { amount } = call.decode(response.body);
-known = call.identities; // Keep these only after the decode succeeds.
+const source: AsyncProvider = {
+  async discover() {
+    const response = await fetch(base + '/openapi.json', { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) throw new Error('contract: ' + response.status);
+    return response.json();
+  },
+  async dispatch({ path, query }) {
+    const url = base + path + '?' + new URLSearchParams(query);
+    const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) throw new Error('reply: ' + response.status);
+    const contractVersion = response.headers.get('contract-version') ?? undefined;
+    return { contractVersion, body: await response.json() };
+  },
+};
+
+const client = session();
+const { amount } = await client.readAsync('A', source, requirement);
 ```
 
-`contract` is the parsed OpenAPI document, and `known` starts as `new Map()`, one for each provider. The host must do what a session
-would have done: check the contract version, keep each provider's IDs apart and fetch the contract again when it changes. This example
-discards every reply that names another version. A session [reads some of them](#when-the-contract-changes).
+The example takes the version from a header. The provider can get it [elsewhere in the reply](publisher-contract.md).
+Every refusal from `readAsync` is a rejected promise.
+
+**You must limit the time of `discover`,** as above. Cladogen has no timer. If a download never ends, every read that needs the contract
+waits forever, and no other download can start for that provider. Limit the time of `dispatch` too, although a hung one holds up only its
+own read.
+
+Reads that need the same provider's contract share one download, including a failure. The next read that needs it can try
+again. A read with a usable contract can proceed during a download. Pass the same provider for each read under one name.
+
+When a reply arrives, the session checks its version and selects again using its current contract and learned IDs. It reads
+the reply if that selection leads to the exact request it sent. A newer contract can lead to the same request and a different
+field. A reply from a replaced version is refused as `stale_reply` without another download. Once a reply indicates an unknown
+version or supplies none, new sends wait for discovery. Replies already in flight can still use the held contract until it is replaced.
+
+Each read uses a snapshot of its requirement. The host can edit the object while the read waits. The read checks the live
+`allowedProviders` before sending and when the reply arrives. Permission withdrawn before the send gives `permission_denied`,
+or the selection's own refusal if that fails first.
+Permission withdrawn by the time the reply arrives gives `stale_reply`. If that reply indicates an unknown version, an
+authorized read must download the contract before sending again.
 
 ### What you ask for
 
@@ -61,7 +89,7 @@ discards every reply that names another version. A session [reads some of them](
 
 ### What can be read
 
-The synchronous API accepts plain JSON in a narrow OpenAPI subset:
+The read methods accept plain JSON in a narrow OpenAPI subset:
 
 - **Inputs:** string path and query parameters.
 - **Outputs:** finite numbers, integers or a declared null, [text that lists its values](#read-text-that-lists-its-values), and
@@ -86,8 +114,8 @@ The synchronous API accepts plain JSON in a narrow OpenAPI subset:
 
 ### When the contract changes
 
-Each read validates the assembled binding and requests fresh values. If a reply names another contract version, or none, Cladogen
-discovers the contract again, once, and revalidates entries. It then [reads that reply](decisions/2026-12-30-read-a-reply-after-the-contract-changed.md)
+Each read validates the assembled binding and requests fresh values. When `read` gets a reply that names another contract version,
+or none, it discovers the contract again, once, and revalidates entries. It then [reads that reply](decisions/2026-12-30-read-a-reply-after-the-contract-changed.md)
 only if all of these are true:
 
 - The reply and the new contract name the same version.
@@ -97,6 +125,8 @@ only if all of these are true:
 
 Otherwise it discards the reply and refuses the read as `stale_reply`. The caller decides whether to try another read. Failed
 discovery leaves old entries unavailable. There is no automatic retry.
+
+[`readAsync`](#when-the-request-is-asynchronous) can also use a matching contract that another read installed while it waited.
 
 ### Use a publisher's alias catalog
 
@@ -313,8 +343,9 @@ output or column, `dispatched` says whether Cladogen attempted a request, and `a
   and publication prose. `cause` is the provider's own error and can contain any of them, so redact
   it before logging.
 - Any other exception is a fault in the library, a custom proposer or a malformed requirement. It
-  propagates unchanged and has no `dispatched` field. Compare `counts.dispatches` before and after
-  the read to learn whether a request was attempted.
+  propagates unchanged and has no `dispatched` field. To learn whether `read` attempted a request, compare
+  `counts.dispatches` before and after it. That doesn't work for `readAsync`, because other reads can add to the count while it waits.
+  Note the request in the `dispatch` that you pass for that read instead.
 - `catalog` returns null when it has no usable evidence. That authorizes nothing.
 
 ### When something was removed

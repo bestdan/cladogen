@@ -13,10 +13,12 @@ const learn = 'for (const [id, meaning] of checked.identities) prior.set(id, mea
 const store = 'for (const [key, entry] of parts) entries.set(key, entry);';
 const decode = 'const values = checked.decode(reply.body);';
 const keepEntry = 'else state.entries.set(key, entry);';
-const refuse = 'state.rejected.add(lookup);\n      throw error;';
-const refuseUnexpected = error => `state.rejected.add(lookup);
+const refuse = '      state.rejected.add(lookup);\n      throw error;\n    }\n    // Taken now';
+const refuseUnexpected = error => `      state.rejected.add(lookup);
    if (!(error instanceof ReadError)) throw ${error};
-   throw error;`;
+   throw error;
+    }
+    // Taken now`;
 const permission = `if (!caller.allowedProviders.includes(name)) {
       throw new ReadError('permission_denied', 'request'`;
 
@@ -131,8 +133,8 @@ export const plantedBugs = [
         'const checked = { identities: entry.meanings };',
       ]],
       ['a failed refresh leaves the old publication usable', 'session.ts', [
-        'state.usable = false;',
-        '',
+        'state.usable = false;\n    return adopt',
+        'return adopt',
       ]],
       ['permission is checked only when the read starts', 'session.ts', [
         "if (!caller.allowedProviders.includes(name)) {\n      throw new ReadError('permission_denied', 'validate'",
@@ -163,6 +165,27 @@ export const plantedBugs = [
         ],
         ['prior: new Map(), entries', 'prior: shared, entries'],
       ],
+    ],
+  },
+  {
+    rule: 'dev_docs/usage.md',
+    bugs: [
+      ['an overtaken async reply is read with its original contract', 'session.ts', [
+        'const current = forOneRead(state.doc!);',
+        'const current = named === version ? doc : forOneRead(state.doc!);',
+      ]],
+      ['an async reply ignores IDs learned while it waited', 'session.ts', [
+        '() => select(name, c, c, current, prior, state.entries),',
+        '() => current.info.version === version ? selected : select(name, c, c, current, prior, state.entries),',
+      ]],
+      ['each async read downloads its own contract', 'session.ts', [
+        'state.download ?? startDownload(name, state, source)',
+        'startDownload(name, state, source)',
+      ]],
+      ['a failed async download is never forgotten', 'session.ts', [
+        'if (state.doc === before) state.usable = false;\n        throw error;\n      } finally {\n        delete state.download;',
+        'if (state.doc === before) state.usable = false;\n        throw error;\n      }\n      {\n        delete state.download;',
+      ]],
     ],
   },
   {
@@ -239,8 +262,8 @@ export const plantedBugs = [
     rule: 'dev_docs/decisions/2026-12-22-share-bindings-across-input-values.md',
     bugs: [
       ['a hit resends the first request', 'session.ts', [
-        '...selected.checked.request,',
-        '...(selected.parts[0][1].request ??= selected.checked.request),',
+        '...selected.checked.request,\n        provider: name,\n        expectedContractVersion: doc.info.version,',
+        '...(selected.parts[0][1].request ??= selected.checked.request),\n        provider: name,\n        expectedContractVersion: doc.info.version,',
       ]],
       [
         'a hit is checked against the evidence it was proposed from',
@@ -306,8 +329,8 @@ export const plantedBugs = [
     rule: 'dev_docs/decisions/2026-12-22-bound-remembered-refusals.md',
     bugs: [
       ['a refused read is remembered without its values', 'session.ts', [
-        'const lookup = JSON.stringify(c);',
-        'const lookup = JSON.stringify(withoutValues(c));',
+        'const lookup = JSON.stringify(c);\n    let doc = contractForRead(state, lookup) ??',
+        'const lookup = JSON.stringify(withoutValues(c));\n    let doc = contractForRead(state, lookup) ??',
       ]],
       ['refused reads are remembered without limit', 'session.ts', [
         'state.rejected.size < maxRejected && ',
@@ -726,11 +749,11 @@ export const plantedBugs = [
     rule: 'dev_docs/decisions/2026-12-30-read-a-reply-after-the-contract-changed.md',
     bugs: [
       ['a reply is read with a downloaded contract of another version', 'session.ts', [
-        'named === doc.info.version && hasBody(reply)',
-        'hasBody(reply)',
+        'named === doc.info.version && hasBody(reply)\n        ? matchingReply(named, doc, sent,',
+        'hasBody(reply)\n        ? matchingReply(doc.info.version, doc, sent,',
       ]],
       ['a reply is read although the downloaded contract leads to another request', 'session.ts', [
-        ' || JSON.stringify(current.checked.request) !== sent',
+        '    if (JSON.stringify(current.checked.request) !== sent) return undefined;\n',
         '',
       ]],
       ['only the route of the new request is compared', 'session.ts', [
@@ -744,8 +767,8 @@ export const plantedBugs = [
       ]],
       ['a late reply is read from the old places', 'session.ts', ['selected = current;', '']],
       ['a late reply is read although the new contract refuses an output', 'session.ts', [
-        'return undefined;\n      }',
-        'return selected;\n      }',
+        '() => select(name, caller, c, doc, prior, entries)',
+        '() => { try { return select(name, caller, c, doc, prior, entries); } catch { return selected; } }',
       ]],
       ['a late reply with no body is read', 'session.ts', [' && hasBody(reply)', '']],
       ['a late reply with null for its body is read', 'session.ts', [' && body !== null', '']],
@@ -755,10 +778,12 @@ export const plantedBugs = [
          if (named !== doc.info.version) doc = refresh(name, state, source, 'refresh');`,
       ]],
       ['a late reply that is withheld teaches', 'session.ts', [
-        'return select(name, caller, c, doc, prior, entries);\n      } catch',
-        `const late = select(name, caller, c, doc, prior, entries);
+        '() => select(name, caller, c, doc, prior, entries)',
+        `() => {
+         const late = select(name, caller, c, doc, prior, entries);
          for (const [id, meaning] of late.checked.identities) prior.set(id, meaning);
-         return late;\n      } catch`,
+         return late;
+        }`,
       ]],
       ['a late reply teaches what the old contract said', 'session.ts', [
         'finishReply(reply, selected, prior, entries)',
@@ -768,15 +793,15 @@ export const plantedBugs = [
         'const taught = selected.checked.identities;\n    let reply: ReturnType',
       ]],
       ['a change that the adapter makes to the request counts as sent', 'session.ts', [
-        'const sent = JSON.stringify(selected.checked.request);',
-        '',
+        'const sent = JSON.stringify(selected.checked.request);\n    counts.dispatches++;',
+        'counts.dispatches++;',
       ], [
-        'const named = reply?.contractVersion;',
-        'const sent = JSON.stringify(selected.checked.request); const named = reply?.contractVersion;',
+        'const named = reply?.contractVersion;\n    if (named !== doc.info.version)',
+        'const sent = JSON.stringify(selected.checked.request); const named = reply?.contractVersion; if (named !== doc.info.version)',
       ]],
       ['a fault in the proposer replaces the refusal of a late reply', 'session.ts', [
-        'catch {\n        return undefined;',
-        'catch (error) {\n        if (!(error instanceof ReadError)) throw error;\n        return undefined;',
+        'catch {\n      return undefined;',
+        'catch (error) {\n      if (!(error instanceof ReadError)) throw error;\n      return undefined;',
       ]],
     ],
   },

@@ -180,8 +180,8 @@ No real publisher has adopted this, and no measurement shows that it saves work 
 
 - **It can't list what an API offers.** This is the half of MCP that is still missing. An app must know in advance what to ask for. The
   aim is for an installed app to offer "Wind gust, km/h" when a service adds it, and let a person choose.
-- **`read` can't wait for the network.** It is synchronous, so a live app can't put a `fetch` behind it yet. The app has to
-  [send the request itself](usage.md#when-the-request-is-asynchronous).
+- **The app owns transport and time limits.** [`readAsync`](usage.md#when-the-request-is-asynchronous) waits for the
+  app's provider to download contracts and send requests.
 - **Nothing is saved.** What a session learned is lost on restart, so an app that restarts after a label changed is refused.
 - **It reads only some kinds of value:** numbers with a unit, text that lists its values, and lists of those. Free text, booleans and
   dates are [planned in stages](decisions/2026-12-25-read-kinds-of-field-in-stages.md).
