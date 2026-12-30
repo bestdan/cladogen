@@ -1232,6 +1232,8 @@ it('warms a session without teaching it and preserves bindings on an unchanged u
   const fresh = session();
   await expect(fresh.update('A', { discover: () => 'unchanged' })).rejects.toMatchObject({
     code: 'provider_failed',
+    stage: 'discover',
+    cause: { code: 'invalid_publication', stage: 'discover' },
   });
   const { discoveries } = fresh.counts;
   expect(fresh.read('A', source, observed)).toHaveProperty('Observed');
