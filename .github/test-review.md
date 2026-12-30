@@ -45,16 +45,17 @@ Read that section first. The saved files are `lost-checks.json` and `test-integr
 
 ## Which tests to run
 
-- **Don't run all the new tests with no bug.** The `verify` check does that on the pull request merged into its base branch, and
-  must pass before a merge. Do run one with no bug if you need to know that its failure comes from your bug. CI does not run every
-  old test on the new `src`, so run those when you need them.
-- **Try each bug on the other files before `tests/reuse.test.ts`,** which is by far the slowest. If another new test fails with
-  the bug, the check is not lost. Run that file only for these:
-  - **A bug that every other new test misses.** It shows a lost check only if every new test in that file passes with it too.
-  - **A bug that must break a new or changed test in that file.** Run that test, even if other files notice the bug.
-  - **An old test in that file that is gone or changed.** Run the old version of the file on the new `src`.
-- **One test in that file that fails with a bug is enough** to show that the file notices it, so you can pick one with `-t`. To show
-  that the file misses a bug, run all its tests. Never lower `PROPERTY_RUNS`, because the tests can then fail with no bug.
+- **Don't run all the tests of the new version with no bug.** The `verify` check does that on the pull request merged into its base
+  branch, and must pass before a merge. Do run one with no bug if you need to know that its failure comes from your bug.
+- **Try each bug on the other files of the new version before `tests/reuse.test.ts`,** which is by far the slowest. If one of them
+  has a test that fails, the check is not lost. Run the new version of the slow file for these, and only these:
+  - **A bug that every other file misses.** Always try it on the slow file before you drop it or report it. It shows a lost check only
+    if every test there passes with it too.
+  - **A bug that must break a test that this change adds or edits in the slow file.** Run that test, even if other files notice the bug.
+- **If the change removes or edits a test in the slow file, run its old version on the new `src`.** CI does not. Run it once with no
+  bug, to see whether it still passes, and then only with a bug that no other file of the new version notices.
+- **One failing test is enough** to show that the slow file notices a bug, so you can pick one with `-t`. To show that it misses a
+  bug, run all its tests. Never lower `PROPERTY_RUNS`: they then miss more, and can fail with no bug.
 
 ## What else to account for
 
