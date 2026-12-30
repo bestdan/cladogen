@@ -339,7 +339,8 @@ A pull request that changes neither the README nor anything that a test reads, a
 
 **It runs the bugs that the review gives, and those come from a comment on a public repository.** It checks each patch and applies it
 only to temporary copies, but it cannot make the code safe to run. So run it only where there are no secrets and only read access. It
-refuses to run a bug or a fitted test if `GITHUB_TOKEN` or `GH_TOKEN` is set. Running one needs no network.
+refuses to run a bug or a fitted test if `GITHUB_TOKEN` or `GH_TOKEN` is set. Running one needs no network. A random test runs with
+its default seed and number of cases, so a bug that it catches there shows no lost check, even if it misses the bug on other seeds.
 
 In CI, the step that runs them has no token, and it is the last one, because nothing after it could trust that machine.
 
