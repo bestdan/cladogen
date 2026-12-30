@@ -179,7 +179,8 @@ function checkResults(tests) {
   );
 }
 
-// Unpacks, builds and measures the base. Nothing here waits until its tests have started.
+// Unpacks, builds and measures the base. Nothing here waits until its tests have started, so that `measureBoth`
+// can always stop them.
 async function measureBase() {
   const untracked = git('ls-files', '--others', '--exclude-standard', '--', 'src').trim();
   if (untracked) throw Error('git add these files first, or the diff misses them:\n' + untracked);
