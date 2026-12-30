@@ -41,7 +41,7 @@ estimate and each delay is a range.
 | [PR #113](https://github.com/bestdan/cladogen/pull/113) | 1 min 35 s                                                                           | 3 s                                                                 | At most 8 min                                        | Both dropped promises about which number schemas can be read were rightly flagged. The owner cleared both by approving the merge.                                                           | 11 new or changed, 1 old |
 | [PR #114](https://github.com/bestdan/cladogen/pull/114) | First review about 3.2 min. Last review 3 min 5 s, including 2 min 3 s for the agent | 3 s                                                                 | 17 to 24 min. This missed the 10 min limit           | Both blocks were right. The author fixed an outdated line in the publisher contract. The owner cleared the block over the dropped promise about nested scopes by approving the merge.       | 23 new, 0 old            |
 | [PR #119](https://github.com/bestdan/cladogen/pull/119) | 4 min 53 s and 2 min 9 s                                                             | Not reported. The reviews also waited 5 min 23 s and 4 s for checks | 24 to 30 min. This missed the 10 min limit           | The block was right: the change had dropped the only check that an integer with a nested title ties with a number. The author restored the test without the owner.                          | 21 new, 0 old            |
-| [PR #121](https://github.com/bestdan/cladogen/pull/121) | 15 min 35 s                                                                          | Not reported. The review also waited 5 min 30 s for checks          | 16 min 33 s. This missed the 10 min limit            | The review found nothing to block. The job was red only while no review was posted, and the posted review cleared it.                                                                       | 31 new or changed, 5 old |
+| [PR #121](https://github.com/bestdan/cladogen/pull/121) | 15 min 35 s                                                                          | Not reported. The review also waited 5 min 30 s for checks          | 16 min 33 s. This missed the 10 min limit            | The review found nothing to block. The job was red only while no review was posted, and the posted review cleared it. The pull request then merged with the reviewed commit unchanged.      | 31 new or changed, 5 old |
 
 The posted reviews supplied zero bugs, and the final logs reported no lost checks on the first three pull requests. On PR #119
 the first review supplied one bug, which showed a lost check. The second passed, with all 12 promises kept and no question
@@ -118,7 +118,10 @@ There are two causes:
   (#112, #114 and #119).
 - The review itself can take more than 10 minutes when it finds nothing to block (#121).
 
-The next step is to fix both, and then to time five more pull requests. Neither fix is made yet.
+The next step is to fix both, and then to time five more pull requests. A fix for each is open and not merged.
+[workflow-skills #2268](https://github.com/bestdan/workflow-skills/pull/2268) starts the test review beside the code review,
+and [PR #123](https://github.com/bestdan/cladogen/pull/123) tells the reviewer which tests it need not run. Neither has been
+through the timing trial.
 
 ## Feeds
 
