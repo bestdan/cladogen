@@ -20,7 +20,7 @@ quotations and runs its bug patches using the results of `lost-checks` and `test
 
 ## Consequences
 
-- Good, because the model needs no key in this repository and GitHub Actions supplies the check that gates the merge.
+- Good, because the model needs no key in this repository and GitHub Actions supplies a check that can gate the merge.
 - Good, because a push or a change of base needs a matching review. The job runs again when the result or a prerequisite arrives.
 - Bad, because a pull request that needs a review waits if the agent cannot run. Co-review must run again to supply it.
 - Bad, because the bug patches come from a comment, so the job that runs them must be read-only. The step that runs them has
@@ -28,7 +28,8 @@ quotations and runs its bug patches using the results of `lost-checks` and `test
 
 ## Revisit when
 
-- Review failures or waits put ordinary test changes outside the limits in the [trial](../research/2026-12-30-test-review-trial.md).
+- A second timing trial still misses the limit of the [first](../research/2026-12-30-test-review-trial.md#result) because of where the
+  agent runs.
 
 ## Confirmation
 
