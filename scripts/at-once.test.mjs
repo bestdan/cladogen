@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -57,13 +57,18 @@ describe('at-once', { timeout: 60_000, concurrency: true }, () => {
       const stubborn = name => `(trap "" TERM; exec sleep 600) & echo $! > ${dir}/${name}; wait`;
       const inside = `AT_ONCE_PATIENCE=100 '${process.execPath}' '${script}' '${stubborn('b')}'`;
       const ready = `until [ -s ${dir}/a ] && [ -s ${dir}/b ]; do sleep 0.05; done; echo ready`;
-      const { child, ended } = start(stubborn('a'), inside, ready, `${ready}; sleep 0.2`);
+      // Prints once nothing reads the output any more.
+      const late = `until [ -e ${dir}/closed ]; do sleep 0.05; done; echo late`;
+      const { child, ended } = start(stubborn('a'), inside, ready, late);
       await once(child.stdout, 'data');
       const pids = ['a', 'b'].map(name => Number(readFileSync(join(dir, name), 'utf8')));
       after(() => pids.filter(isAlive).forEach(pid => process.kill(pid, 'SIGKILL')));
       assert.ok(pids.every(isAlive));
-      if (end === 'closed output') child.stdout.destroy();
-      else child.kill(end);
+      if (end === 'closed output') {
+        child.stdout.destroy();
+        await once(child.stdout, 'close');
+        writeFileSync(join(dir, 'closed'), '');
+      } else child.kill(end);
       assert.equal((await ended).code, expected);
       // The system may take a moment to end a process that was killed.
       for (let i = 0; i < 100 && pids.some(isAlive); i++) await setTimeout(20);
