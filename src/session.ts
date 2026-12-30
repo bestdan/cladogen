@@ -232,6 +232,10 @@ export function session(
       };
     });
     const wanted = () => state.download === shared;
+    // The source may have answered before a reply named another version.
+    const confirm = () => {
+      if (!shared.doubted) state.usable = true;
+    };
     async function receive() {
       try {
         let found: Publication;
@@ -239,8 +243,7 @@ export function session(
           const doc = await incoming;
           if (!wanted()) return unchanged(state);
           if (known !== undefined && doc === 'unchanged') {
-            // The source may have answered before a reply named another version.
-            if (state.doc === before && !shared.doubted) state.usable = true;
+            if (state.doc === before) confirm();
             return unchanged(state);
           }
           found = copyJson(doc ?? null) as Publication;
@@ -252,7 +255,7 @@ export function session(
         // A synchronous read may have installed another contract while this one waited.
         if (state.doc !== before) return unchanged(state);
         if (shared.updating && found.info.version === before?.info.version) {
-          state.usable = true;
+          confirm();
           return unchanged(state);
         }
         const previous = state.entries.size;
@@ -314,8 +317,10 @@ export function session(
 
   async function update(name: string, source: UpdateSource): Promise<UpdateResult> {
     try {
-      const result = await download(name, stateOf(name), source, 'update');
-      if (!result) throw new Error('the update left no usable contract');
+      const state = stateOf(name);
+      const result = await download(name, state, source, 'update');
+      // A synchronous read may have found the contract out of date just after the download ended.
+      if (!result || !state.usable) throw new Error('the update left no usable contract');
       return { ...result };
     } catch (cause) {
       if (cause instanceof ReadError && cause.code === 'provider_failed') throw cause;

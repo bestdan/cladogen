@@ -111,8 +111,9 @@ need the contract. Reads with a usable contract can proceed while it runs. A fai
 `ReadError` at stage `discover`, with the reason in `cause`. A usable contract stays usable, even if a read started the download.
 Reads waiting on the download still receive its failure at their own stage.
 
-An update that resolves leaves a usable contract. If a reply names another version while the source is answering `'unchanged'`, the
-answer may be older than the reply, so the update fails and the next read downloads the contract.
+An update succeeds only if the session has a usable contract when it finishes. A later reply can still show that the contract is out
+of date. If a reply names another version while the source is answering, an answer that gives the held version may be older than the
+reply. The update then fails, and the next read downloads the contract.
 
 Each read still checks its reply against the contract. Everything the session holds is in memory, so a new session starts empty.
 

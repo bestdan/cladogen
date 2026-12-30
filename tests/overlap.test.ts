@@ -254,29 +254,35 @@ it('keeps a contract that no reply has contradicted when an update joins a downl
   expect(contracts).toHaveLength(2);
 });
 
-it('believes that a contract is unchanged only if no reply has contradicted it since the question', async () => {
-  const { start, contracts, replies, client, source } = host();
-  const startup = client.update(name, source);
-  contracts[0].resolve(original);
-  await startup;
-  const drifted = start();
-  const update = client.update(name, source);
-  replies[0].resolve(reply('moved'));
-  await setImmediate();
-  contracts[1].resolve('unchanged');
-  await expect(update).rejects.toMatchObject({ code: 'provider_failed', stage: 'discover' });
-  await setImmediate();
-  expect(drifted()).toEqual(failure('stale_reply'));
+it.each<Publication | 'unchanged'>([
+  'unchanged',
+  original,
+])(
+  'believes that a contract is unchanged only if no reply has contradicted it since the question (%#)',
+  async answer => {
+    const { start, contracts, replies, client, source } = host();
+    const startup = client.update(name, source);
+    contracts[0].resolve(original);
+    await startup;
+    const drifted = start();
+    const update = client.update(name, source);
+    replies[0].resolve(reply('moved'));
+    await setImmediate();
+    contracts[1].resolve(answer);
+    await expect(update).rejects.toMatchObject({ code: 'provider_failed', stage: 'discover' });
+    await setImmediate();
+    expect(drifted()).toEqual(failure('stale_reply'));
 
-  // This question comes after the reply, so its answer can bring the contract back into use.
-  const again = client.update(name, source);
-  expect(contracts[2].known).toBe('original');
-  contracts[2].resolve('unchanged');
-  await expect(again).resolves.toEqual({ changed: false, kept: 0, dropped: 0 });
-  start();
-  expect(replies[1].request.expectedContractVersion).toBe('original');
-  expect(contracts).toHaveLength(3);
-});
+    // This question comes after the reply, so its answer can bring the contract back into use.
+    const again = client.update(name, source);
+    expect(contracts[2].known).toBe('original');
+    contracts[2].resolve(answer);
+    await expect(again).resolves.toEqual({ changed: false, kept: 0, dropped: 0 });
+    start();
+    expect(replies[1].request.expectedContractVersion).toBe('original');
+    expect(contracts).toHaveLength(3);
+  },
+);
 
 it('forgets every refusal when another contract arrives', async () => {
   const { start, contracts, replies } = host();
@@ -308,6 +314,22 @@ it('does not report success when a read leaves no usable contract during an upda
     }, requirement())
   ).toThrow(expect.objectContaining({ code: 'provider_failed', stage: 'refresh' }));
   contracts[0].resolve(moved);
+  await expect(update).rejects.toMatchObject({ code: 'provider_failed', stage: 'discover' });
+});
+
+it('does not report success when a read finds the contract out of date just after an update confirms it', async () => {
+  const client = session();
+  await client.update(name, { discover: () => original });
+  const update = client.update(name, { discover: () => 'unchanged' });
+  await null;
+  expect(() =>
+    client.read(name, {
+      discover: () => {
+        throw new Error('offline');
+      },
+      dispatch: () => reply('moved'),
+    }, requirement())
+  ).toThrow(expect.objectContaining({ code: 'provider_failed', stage: 'refresh' }));
   await expect(update).rejects.toMatchObject({ code: 'provider_failed', stage: 'discover' });
 });
 
@@ -1165,7 +1187,7 @@ function model() {
       const changed = current && doc !== undefined && doc.info.version !== held?.info.version;
       if (current && doc) {
         if (!updates.length || changed) adopt(doc);
-        else usable = true;
+        else if (!download.doubted) usable = true;
       }
       if (current && found === 'unchanged' && !download.doubted) usable = true;
       // No reply has shown that the contract is out of date, so a failed update leaves it as it is.

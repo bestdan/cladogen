@@ -143,7 +143,8 @@ that can't be followed.
   read is acceptable, and `invalid_proposal` would blame a proposer that did nothing wrong.
 - **Evict a cached binding only for a `ReadError`.** If revalidating one after a refresh throws
   anything else, keep the entry for the next refresh. That exception does not count as an eviction
-  and does not fail the refresh.
+  and does not fail the refresh. `session.update` is the one exception to this rule: it drops such an entry, because it promises
+  that every binding it keeps passed the check. The next read that needs the binding proposes it again.
 - **Put only fixed text and names chosen by the caller in public fields.** A provider's error can
   contain a URL, an input or a response, so it is available only through `cause`, which is not
   enumerable. Loggers that follow `cause` still print it.
