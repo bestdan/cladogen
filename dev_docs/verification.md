@@ -166,13 +166,27 @@ It takes about four minutes and installs a pinned version into a temporary direc
 of one worker, because four workers crash. For a new operation, copy the harness and the runner, add the operation to
 the actions in both, and seed the mistakes that operation makes possible.
 
+## Editing a pull request's title or text
+
+A new title or text does not run `verify`, `test-integrity` or `lost-checks` again. GitHub still starts a run, because it counts a
+required check only in the newest run of its workflow. That run waits for the one before it, and then takes its results and files.
+
+[`scripts/earlier-result.mjs`](../scripts/earlier-result.mjs) finds the result. It takes one only for the same commit, pull request
+and base branch. A job runs in full if there is no such result, or if the first run for the commit is more than seven days old. After
+a push or a move to another base branch, everything runs in full.
+
+**It takes a failure too. To run such a job in full, use "Re-run failed jobs" on the newest run.** An older run no longer counts.
+
+As without an edit, a pass still counts after the base branch gets new commits.
+
 ## Changing tests
 
 CI runs `test-integrity` on every pull request. It looks for signs that a change leaves the tests
 protecting less than they did. **It misses some, so for now the owner reads every test change, even one that passes.** Of 30
 edits that weakened a test on purpose in December 2026, it [missed 14](decisions/2026-12-23-judge-test-changes-by-planted-bugs.md).
 
-Run it locally with `just test-integrity`. It takes about four minutes on 12 cores and in CI, which stops the job at the
+You need not run it before a push. `just test-integrity` runs it locally, for example to find out why CI failed, or while
+you add a planted bug. It takes about four minutes on 12 cores and in CI, which stops the job at the
 `timeout-minutes` in [`check.yml`](../.github/workflows/check.yml).
 
 In CI, a pull request passes within a minute if it changes only files that the tests never read, such as this

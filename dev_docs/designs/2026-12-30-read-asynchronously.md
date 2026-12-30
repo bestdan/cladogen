@@ -128,7 +128,7 @@ of [PR #121](https://github.com/bestdan/cladogen/pull/121).
 
 ### Build steps
 
-Each is one pull request, in this order. Each needs `just fmt`, `just check` and `just test-integrity`, and 1 to 3 also need
+Each is one pull request, in this order. Each needs `just fmt` and `just check`, and 1 to 3 also need
 [the longer search](../verification.md#search-further).
 
 1. **Split `read` into steps that both methods can use,** after [issue #25](https://github.com/bestdan/cladogen/issues/25) lands: choose a
