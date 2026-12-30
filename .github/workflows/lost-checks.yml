@@ -1,22 +1,31 @@
 name: Lost checks
+# scripts/earlier-result.mjs reads this up to the colon.
+run-name: '#${{ github.event.pull_request.number }} into ${{ github.base_ref }}: ${{ github.event.pull_request.title }}'
 on:
   pull_request:
     # GitHub reports a move to another base branch as `edited`, and also a new title or text. A required check
-    # counts only in the newest run of its workflow. So a new title or text needs the whole check again, or
-    # `lost-checks` would be missing and the pull request could not merge.
+    # counts only in the newest run of its workflow. So a new title or text needs a result too, or `lost-checks`
+    # would be missing and the pull request could not merge. It takes it from the run before.
     types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
+  # To find the earlier result and its file.
+  actions: read
+env:
+  # On a later attempt, everything runs in full.
+  ONLY_TEXT_CHANGED: ${{ github.event.action == 'edited' && !github.event.changes.base && github.run_attempt == 1 }}
 concurrency:
   # A newer run makes the older one useless.
   group: lost-checks-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # A run for a new title or text waits for the one before it instead, and then takes its result.
+  cancel-in-progress: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
 jobs:
   plan:
     name: What to compare
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      earlier: ${{ steps.earlier.outputs.result }}
       base: ${{ steps.base.outputs.base }}
       commit: ${{ steps.base.outputs.commit }}
       compare: ${{ steps.plan.outputs.compare }}
@@ -28,22 +37,41 @@ jobs:
           # Right after a move to another base, GitHub may still give the merge with the earlier one. That can hold
           # changes that this pull request does not make, so this then takes the pull request's own commit.
           ref: ${{ github.event.changes.base && github.event.pull_request.head.sha || github.sha }}
+      - id: earlier
+        if: env.ONLY_TEXT_CHANGED == 'true'
+        run: node scripts/earlier-result.mjs lost-checks lost-checks
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.earlier.outputs.result
+        with:
+          name: lost-checks
+          run-id: ${{ steps.earlier.outputs.run }}
+          github-token: ${{ github.token }}
       - id: base
+        if: ${{ !steps.earlier.outputs.result }}
         run: |
           base="$(git merge-base HEAD "origin/$GITHUB_BASE_REF")"
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - id: plan
+        if: ${{ !steps.earlier.outputs.result }}
         run: node scripts/lost-checks.mjs plan --base "$BASE" --out lost-checks.json
         env:
           BASE: ${{ steps.base.outputs.base }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.plan.outputs.compare == 'false'
+        if: steps.plan.outputs.compare == 'false' || steps.earlier.outputs.result
         with:
           name: lost-checks
           path: lost-checks.json
           if-no-files-found: error
+      # A failure fails this job and not only the last one, so "Re-run failed jobs" starts here.
+      - name: Take the earlier result
+        if: steps.earlier.outputs.result
+        run: '[ "$RESULT" = success ]'
+        env:
+          RESULT: ${{ steps.earlier.outputs.result }}
   compare:
     name: Compare, part ${{ matrix.part }}
     needs: plan
@@ -94,6 +122,11 @@ jobs:
     steps:
       - name: Did every part finish?
         run: |
+          if [ "$PLAN/$EARLIER" = success/success ]; then echo 'It passed in the run before.'; exit; fi
+          if [ "$EARLIER" = failure ]; then
+            echo '::error::The run before this one failed. To run this check in full, use "Re-run failed jobs".'
+            exit 1
+          fi
           echo "plan: $PLAN, compare ($WANTED): $COMPARE, tests of this check ($CHANGED): $ITSELF"
           [ "$PLAN" = success ] || unfinished=1
           [ "$WANTED/$COMPARE" = true/success ] || [ "$WANTED/$COMPARE" = false/skipped ] || unfinished=1
@@ -104,6 +137,7 @@ jobs:
           fi
         env:
           PLAN: ${{ needs.plan.result }}
+          EARLIER: ${{ needs.plan.outputs.earlier }}
           WANTED: ${{ needs.plan.outputs.compare }}
           COMPARE: ${{ needs.compare.result }}
           CHANGED: ${{ needs.plan.outputs.itself }}
