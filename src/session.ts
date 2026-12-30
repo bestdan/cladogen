@@ -480,13 +480,14 @@ export function session(
     }
 
     const stale = () => new ReadError('stale_reply', 'dispatch', 'reply no longer fits the read');
-    if (!permitted()) throw stale();
     const named = reply?.contractVersion;
     // A reply from the contract that was used to send it says nothing new.
     if (named !== version && named !== state.doc!.info.version) {
       state.usable = false;
+      if (!permitted()) throw stale();
       await download(name, state, source, 'refresh');
     }
+    if (!permitted()) throw stale();
     const current = forOneRead(state.doc!);
     if (named !== version && (!reply || !hasBody(reply))) throw stale();
     const matched = matchingReply(

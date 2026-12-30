@@ -262,8 +262,8 @@ export const plantedBugs = [
     rule: 'dev_docs/decisions/2026-12-22-share-bindings-across-input-values.md',
     bugs: [
       ['a hit resends the first request', 'session.ts', [
-        '...selected.checked.request,',
-        '...(selected.parts[0][1].request ??= selected.checked.request),',
+        '...selected.checked.request,\n        provider: name,\n        expectedContractVersion: doc.info.version,',
+        '...(selected.parts[0][1].request ??= selected.checked.request),\n        provider: name,\n        expectedContractVersion: doc.info.version,',
       ]],
       [
         'a hit is checked against the evidence it was proposed from',
@@ -329,8 +329,8 @@ export const plantedBugs = [
     rule: 'dev_docs/decisions/2026-12-22-bound-remembered-refusals.md',
     bugs: [
       ['a refused read is remembered without its values', 'session.ts', [
-        'const lookup = JSON.stringify(c);',
-        'const lookup = JSON.stringify(withoutValues(c));',
+        'const lookup = JSON.stringify(c);\n    let doc = contractForRead(state, lookup) ??',
+        'const lookup = JSON.stringify(withoutValues(c));\n    let doc = contractForRead(state, lookup) ??',
       ]],
       ['refused reads are remembered without limit', 'session.ts', [
         'state.rejected.size < maxRejected && ',
@@ -778,10 +778,12 @@ export const plantedBugs = [
          if (named !== doc.info.version) doc = refresh(name, state, source, 'refresh');`,
       ]],
       ['a late reply that is withheld teaches', 'session.ts', [
-        'return select(name, caller, c, doc, prior, entries);\n      } catch',
-        `const late = select(name, caller, c, doc, prior, entries);
+        '() => select(name, caller, c, doc, prior, entries)',
+        `() => {
+         const late = select(name, caller, c, doc, prior, entries);
          for (const [id, meaning] of late.checked.identities) prior.set(id, meaning);
-         return late;\n      } catch`,
+         return late;
+        }`,
       ]],
       ['a late reply teaches what the old contract said', 'session.ts', [
         'finishReply(reply, selected, prior, entries)',
@@ -798,8 +800,8 @@ export const plantedBugs = [
         'const sent = JSON.stringify(selected.checked.request); const named = reply?.contractVersion; if (named !== doc.info.version)',
       ]],
       ['a fault in the proposer replaces the refusal of a late reply', 'session.ts', [
-        'catch {\n        return undefined;',
-        'catch (error) {\n        if (!(error instanceof ReadError)) throw error;\n        return undefined;',
+        'catch {\n      return undefined;',
+        'catch (error) {\n      if (!(error instanceof ReadError)) throw error;\n      return undefined;',
       ]],
     ],
   },

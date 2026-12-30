@@ -350,6 +350,14 @@ it('uses the original requirement and checks current permission at each wait', a
   expect(next()).toEqual(failure('permission_denied'));
   expect(contracts.length).toBe(1);
   expect(replies.length).toBe(2);
+  const allowed = start();
+  expect(contracts.length).toBe(2);
+  expect(replies.length).toBe(2);
+  contracts[1].resolve(moved);
+  await setImmediate();
+  replies[2].resolve(reply('moved'));
+  await setImmediate();
+  expect(allowed()).toEqual(value(22));
 });
 
 it('does not send a waiting read after a synchronous read replaces and then invalidates the contract', async () => {
@@ -402,6 +410,38 @@ it('reports an invalid publication at the stage that needed it', async () => {
   expect(changed()).toEqual(failure('invalid_publication', { stage: 'refresh' }));
 });
 
+it('discards a bodyless reply even when discovery finds the version it named', async () => {
+  const { start, contracts, replies } = host();
+  const declined = start();
+  contracts[0].resolve(original);
+  await setImmediate();
+  replies[0].resolve({ contractVersion: 'moved' });
+  await setImmediate();
+  contracts[1].resolve(moved);
+  await setImmediate();
+  expect(declined()).toEqual(failure('stale_reply'));
+  expect(replies.length).toBe(1);
+});
+
+it('checks permission again if a proposer changes it just before dispatch', async () => {
+  const caller = requirement();
+  const client = session((...args) => {
+    caller.allowedProviders = [];
+    return propose(...args);
+  });
+  let sent = false;
+  const read = observe(client.readAsync(name, {
+    discover: () => original,
+    dispatch() {
+      sent = true;
+      return reply('original');
+    },
+  }, caller));
+  await setImmediate();
+  expect(read()).toEqual(failure('permission_denied'));
+  expect(sent).toBe(false);
+});
+
 // The host sees requests, publications and replies. Compute expectations with fresh proposals
 // and keep only the identities from replies the oracle decoded successfully.
 function oracle() {
@@ -421,7 +461,7 @@ function oracle() {
 const schedules = fc.record({
   initial: fc.constantFrom<Version>('original', 'original', 'swapped', 'rerouted'),
   next: fc.constantFrom(...versions),
-  early: fc.boolean(),
+  delivery: fc.constantFrom('before', 'during', 'after'),
   first: fc.nat(1),
   permission: fc.boolean(),
   dispatchFails: fc.boolean(),
@@ -538,15 +578,16 @@ it('reads what a fresh proposal allows under randomly ordered deliveries', async
         expect(reads[peer]()).toEqual(failure('provider_failed', { stage: 'dispatch', cause }));
         reached.failed++;
       };
-      if (order.early) await givePeer();
+      if (order.delivery === 'before') await givePeer();
       const incoming = await give(lead, order.next);
+      if (order.delivery === 'during') await givePeer();
       if (order.next !== order.initial) {
         held = published;
         contracts[1].resolve(published);
         await setImmediate();
         check(lead, incoming);
       }
-      if (!order.early) await givePeer();
+      if (order.delivery === 'after') await givePeer();
       expect(contracts.length).toBe(order.next === order.initial ? 1 : 2);
       expect(replies.length).toBe(cursor);
     }),
