@@ -561,6 +561,24 @@ it.each(['resolves', 'rejects'] as const)(
   },
 );
 
+it('keeps a usable contract when a dropped download fails later', async () => {
+  const { start, contracts, replies } = host();
+  const screen = new AbortController();
+  const absent = { ...requirement(), operation: 'Daily rain' };
+  start(absent);
+  contracts[0].resolve(original);
+  await setImmediate();
+  const searching = start(absent, screen.signal);
+  expect(contracts).toHaveLength(2);
+  screen.abort();
+  contracts[1].reject(new Error('late discovery failure'));
+  await setImmediate();
+  expect(errorOf(searching())).toBe(screen.signal.reason);
+  start();
+  expect(contracts).toHaveLength(2);
+  expect(replies).toHaveLength(1);
+});
+
 it.each(['late reply', 'late rejection', 'reply just delivered'] as const)(
   'cancels its dispatch with a %s and lets another dispatch finish',
   async delivery => {
@@ -609,6 +627,16 @@ it('drops rediscovery if a read cancels after receiving a reply from a newer con
   expect(next()).toEqual(value(11));
 });
 
+// Aborts at the moment that the session stops listening, so that no listener hears it.
+function abortOnceUnheard(screen: AbortController) {
+  const { signal } = screen;
+  const { removeEventListener } = signal;
+  signal.removeEventListener = (...listener: Parameters<typeof removeEventListener>) => {
+    removeEventListener.apply(signal, listener);
+    screen.abort();
+  };
+}
+
 it('rejects with the reason when a cancel comes just after rediscovery ends', async () => {
   const { start, contracts, replies } = host();
   const screen = new AbortController();
@@ -617,14 +645,23 @@ it('rejects with the reason when a cancel comes just after rediscovery ends', as
   await setImmediate();
   replies[0].resolve({ contractVersion: 'moved' });
   await setImmediate();
-  const { removeEventListener } = screen.signal;
-  screen.signal.removeEventListener = (...listener: Parameters<typeof removeEventListener>) => {
-    removeEventListener.apply(screen.signal, listener);
-    screen.abort();
-  };
+  abortOnceUnheard(screen);
   contracts[1].resolve(moved);
   await setImmediate();
   expect(errorOf(read())).toBe(screen.signal.reason);
+});
+
+it('does not start rediscovery for a read that is cancelled just before it', async () => {
+  const { start, contracts, replies } = host();
+  const screen = new AbortController();
+  const read = start(requirement(), screen.signal);
+  contracts[0].resolve(original);
+  await setImmediate();
+  abortOnceUnheard(screen);
+  replies[0].resolve(reply('moved'));
+  await setImmediate();
+  expect(errorOf(read())).toBe(screen.signal.reason);
+  expect(contracts).toHaveLength(1);
 });
 
 it('cancels every read that shares a signal, whatever the provider does with it', async () => {

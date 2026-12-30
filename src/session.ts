@@ -244,6 +244,7 @@ export function session(
     stage: DiscoveryStage,
     signal?: CancelSignal,
   ) {
+    stopIfCancelled(signal);
     let shared = state.download;
     let start;
     if (!shared) {
