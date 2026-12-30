@@ -34,6 +34,10 @@ design and the open problems.
 
 ## Status
 
+**The goal** is an app that reads a publisher's contract and can use the API straight away, as an agent would, then adapts by itself when
+the API changes and offers what is new. [The north star](dev_docs/direction.md#the-north-star) has the full version. What follows is how
+far it has got.
+
 This is a research prototype, in a private workspace package that isn't published to npm. It is TypeScript source with no runtime
 dependencies.
 
@@ -94,3 +98,9 @@ The mascot is a hermit crab. It outgrows one shell and moves into another, and i
 crab. In the banner, each shell is a shape an API might take, and the crab is the reading you asked
 for. The orange path is the evidence that leads to it. The [icon](assets/icon.svg) is the same crab,
 with a C for its shell.
+
+## License
+
+[MIT](LICENSE), except for the copy of
+[DigitalOcean's API document](dev_docs/research/experiments/public-apis/README.md#digitaloceans-document), which is under the Apache
+License 2.0.
