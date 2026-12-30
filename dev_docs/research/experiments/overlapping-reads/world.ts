@@ -249,7 +249,9 @@ export function world(
     } else if (code === 'provider_failed') {
       seen.failed++;
       if (failures === failuresBefore) wrong('a failure that no download had');
-    } else if (code === 'invalid_reply' ? fault !== 'garbled' : code !== 'ambiguous_match') {
+    } else if (code === 'ambiguous_match') {
+      if (now) wrong('a needless ambiguity');
+    } else if (code !== 'invalid_reply' || fault !== 'garbled') {
       wrong('refused as ' + code);
     }
   }
@@ -259,8 +261,8 @@ export function world(
       live = contract;
     },
     read,
-    // The host made this call itself, some time ago, and reads the reply now. It teaches `first` at any moment.
     cancel: (index: number) => running[index]?.cancel(),
+    // The host made this call itself, some time ago, and reads the reply now. It teaches `first` at any moment.
     readOldReply: () => {
       const reply = { contractVersion: 'base', body: answer('base', 'S1') };
       const { outputs } = ask('S1');

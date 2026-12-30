@@ -18,9 +18,9 @@ checked against what the session knows when it arrives, not when the request was
   after a change or the separate history for each provider.
 - **`read` assumes that nothing else happens while it runs.** It picks up the contract, the learned IDs and the cached bindings at
   the start, and writes to them at the end. That stops being true as soon as it can wait.
-- **A reply from a newer contract is about to become readable.** [#25](https://github.com/bestdan/cladogen/issues/25), which is in review
-  as [#121](https://github.com/bestdan/cladogen/pull/121), accepts it if the new contract leads to exactly the same request. This design
-  needs that rule and extends it to anything that changed during the wait, so its first step starts after #25 lands.
+- **A reply from a newer contract is about to become readable.** [issue #25](https://github.com/bestdan/cladogen/issues/25), which is in
+  review as [PR #121](https://github.com/bestdan/cladogen/pull/121), accepts it if the new contract leads to exactly the same
+  request. This design needs that rule and extends it to anything that changed during the wait, so its first step starts after that lands.
 
 A [prototype](../research/experiments/overlapping-reads/README.md) of this design has been tried. It worked with `fetch` against a local
 HTTP server, and three tools searched it, or a model of it, for faults. No runtime code is part of this proposal.
@@ -71,7 +71,8 @@ settled. The same replies in the same order therefore give the same results.
 | The caller withdraws its permission                       | `stale_reply`. The next read is refused as `permission_denied`, and sends nothing               |
 
 - **One download at a time for each provider.** A read that needs the contract joins the download that is running, and shares its
-  result. A read that already has a usable contract doesn't wait for it.
+  result. A read that already has a usable contract doesn't wait for it. The download is the `discover` of the
+  read that started it, so pass the same provider each time for one name.
 - **A contract stays in force until another arrives.** Once a reply names another version, no new read is sent with the old
   contract. Replies already on their way are still judged by it.
 - **A read uses the requirement as it was when it was called.** The app can reuse and change its object while it waits. Only
@@ -110,17 +111,18 @@ await client.readAsync('A', weather, requirement, { signal: screen.signal });
 
 ### The promises
 
-None has to change. These are the ones that waiting puts at risk:
+None has to change. These are the ones that waiting puts at risk. The words of `expected-version` are those
+of [PR #121](https://github.com/bestdan/cladogen/pull/121).
 
-| Promise                           | What keeps it                                                                                                     |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `permitted-providers`             | Permission is checked at the call, before the request and when the reply arrives                                  |
-| `same-measure`, `changed-meaning` | The outputs are selected again with what is known when the reply arrives                                          |
-| `expected-version`                | A reply must name the version held then. #121's wording, "at most once" and "now holds", covers a shared download |
-| `learn-from-success`              | Only the last step, after the decode, writes to the history. A cancelled read never gets there                    |
-| `separate-providers`              | The contract, the download and the history belong to one provider name                                            |
-| `no-retry`                        | A read sends at most one request, and joins or starts at most one download before it and one after                |
-| `private-errors`                  | Reads that share a failure share its `cause`. `discover` is given no inputs to put there                          |
+| Promise                           | What keeps it                                                                                                      |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `permitted-providers`             | Permission is checked at the call, before the request and when the reply arrives                                   |
+| `same-measure`, `changed-meaning` | The outputs are selected again with what is known when the reply arrives                                           |
+| `expected-version`                | A reply must name the version held then. The new wording, "at most once" and "now holds", covers a shared download |
+| `learn-from-success`              | Only the last step, after the decode, writes to the history. A cancelled read never gets there                     |
+| `separate-providers`              | The contract, the download and the history belong to one provider name                                             |
+| `no-retry`                        | A read sends at most one request, and joins or starts at most one download before it and one after                 |
+| `private-errors`                  | Reads that share a failure share its `cause`. `discover` is given no inputs to put there                           |
 
 `get-only`, `follow-changes`, `no-guessing` and `whole-series` depend on the selection and the decode, which `readAsync` shares with `read`.
 
@@ -129,8 +131,9 @@ None has to change. These are the ones that waiting puts at risk:
 Each is one pull request, in this order. Each needs `just fmt`, `just check` and `just test-integrity`, and 1 to 3 also need
 [the longer search](../verification.md#search-further).
 
-1. **Split `read` into steps that both methods can use,** after #25 lands: choose a contract, select, and finish a reply. Keep the
-   contract in force apart from whether a new read may use it. Nothing changes for a host. The existing tests must pass unchanged.
+1. **Split `read` into steps that both methods can use,** after [issue #25](https://github.com/bestdan/cladogen/issues/25) lands: choose a
+   contract, select, and finish a reply. Keep the contract in force apart from whether a new read may use it. Nothing changes for a host.
+   The existing tests must pass unchanged.
 2. **Add `readAsync` with the shared download and the rule.**
    - Tests: `tests/overlap.test.ts` runs random orders of reads, contract changes and deliveries, and compares each result with a
      fresh proposal, as `tests/reuse.test.ts` does. It fails if it reaches too few overtaken, shared or followed reads. Examples cover each
@@ -144,10 +147,10 @@ Each is one pull request, in this order. Each needs `just fmt`, `just check` and
    Planted bugs: a cancelled read still teaches, and a dropped download still counts. Documents: usage and read failures.
 4. **Use `readAsync` in the [example app](../../example/index.tsx).** This shows that nothing needs Node or a web type. Test: `pnpm bundle`,
    and one run by hand.
-5. **Close out.** Write the decision records, delete this design and close #118.
+5. **Close out.** Write the decision records, delete this design and close [issue #118](https://github.com/bestdan/cladogen/issues/118).
 
-[#27](https://github.com/bestdan/cladogen/issues/27), the contract update for startup and background use, comes after step 2. It is a caller
-of the same download: a read that starts during the update joins it if it has no contract yet, and otherwise doesn't wait. The one
+The contract update for startup and background use, [issue #27](https://github.com/bestdan/cladogen/issues/27), comes after step 2. It is a
+caller of the same download: a read that starts during the update joins it if it has no contract yet, and otherwise doesn't wait. The one
 difference is that a failed update leaves the current contract usable, because no reply has shown that it is out of date.
 
 ## Decisions
@@ -208,7 +211,7 @@ prototype and tla-ts both caught all thirteen. Quint caught the five that its mo
 - **Waiting for a free slot,** or any limit on how many requests run at once. The host can do both in `dispatch`.
 - **`read` and `readAsync` used together for one provider.** `read` can't join a download, so it makes its own, and the contract that
   arrives first is kept. The searches didn't cover this. Step 2 adds it to its test.
-- **What #27's method is called and returns.**
+- **What the method in [issue #27](https://github.com/bestdan/cladogen/issues/27) is called and returns.**
 
 ## Graduation
 

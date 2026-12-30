@@ -5,7 +5,7 @@ Compares three ways to check the rule for overlapping reads in the
 mistakes for each one and reports which it caught.
 
 ```sh
-node dev_docs/research/experiments/overlapping-reads/run.mjs [search] [tla] [quint]
+node dev_docs/research/experiments/overlapping-reads/run.mjs [search] [tla] [quint] [http]
 ```
 
 All three take a few minutes with four jobs (`JOBS`), and `search` alone about half a minute. It needs network, and Java 21 for Quint. It
@@ -16,6 +16,7 @@ in the repository. **The prototype exists only to try the design.** It repeats c
 | ---------------------------------- | ------------------------------------------------------------------------------------- |
 | [`world.ts`](world.ts)             | One provider with four contracts. It judges each read by what the host saw            |
 | [`search.ts`](search.ts)           | Random orders of reads, contract changes, deliveries and cancels, on the prototype    |
+| [`http.ts`](http.ts)               | The design's provider with `fetch`, against an HTTP server on this machine            |
 | [`overlap.tla.ts`](overlap.tla.ts) | The same world for tla-ts, which tries every order of a few actions, on the prototype |
 | [`overlap.qnt`](overlap.qnt)       | The rule again, written by hand in Quint. It has no code from the library             |
 
@@ -39,15 +40,20 @@ On December 30, 2026, with tla-ts 0.0.37 and Quint 0.35.1, on a busy 12-core Lin
 | One cancelled read drops the download for the others    | caught        | caught | not in the model |
 | A dropped download still counts when it arrives         | caught        | caught | not in the model |
 
-With no mistake, all three passed. Each search reached reads that both gave a value and reads that followed a changed contract.
+With no mistake, all three passed. tla-ts also passed a world with a cancel and no lesson (955 states). Each
+search reached reads that both gave a value and reads that followed a changed contract.
 
 |                        | Random search                                     | tla-ts                                               | Quint, with its TLC backend                       |
 | ---------------------- | ------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------- |
 | Runs                   | The prototype's code                              | The prototype's code, translated                     | A model                                           |
 | Covers                 | 3,000 random worlds of 14 steps for each case     | Every order of two reads, one change and one lesson  | Every order of two reads and two contract changes |
 | States with no mistake | Not counted                                       | 1,112                                                | 12,358                                            |
-| Time with no mistake   | About 10 s                                        | 85 s to 105 s                                        | About 45 s                                        |
+| Time with no mistake   | About 10 s                                        | 60 s to 115 s                                        | 45 s to 65 s                                      |
 | Can miss               | A rare order. One mistake broke 4 worlds in 3,000 | What needs more reads, or that it translates wrongly | Any difference between the code and the model     |
+
+**It also works over HTTP.** `http.ts` runs the provider that the design shows, with `fetch`, against a server on the same machine. All
+seven checks passed: three reads shared one download, three followed a moved field, a changed route refused a read and the next one
+worked, a cancelled read left the download to its neighbour, and a request that ran out of time failed without harm to the next.
 
 **Use a random search as the required check, and tla-ts by hand.** Both run the code, so they can catch a slip in it. Quint can only show
 that the rule is sound. That is worth most before there is code, and here a prototype was as quick to write.

@@ -1,9 +1,9 @@
 // Compares three ways to check the rule for overlapping reads: a random search and tla-ts, which both run a prototype of
 // `readAsync`, and Quint, which checks a model of the rule. Each one gets the same planted mistakes.
 //
-//   node dev_docs/research/experiments/overlapping-reads/run.mjs [search] [tla] [quint]
+//   node dev_docs/research/experiments/overlapping-reads/run.mjs [search] [tla] [quint] [http]
 //
-// Run from the repository root. Needs network, and Java 21 or later for Quint. It installs the tools into a temporary
+// `http` plants nothing. It runs the prototype with `fetch` against a server on this machine. Run from the repository root. Needs network, and Java 21 or later for Quint. It installs the tools into a temporary
 // directory, and only reads the repository.
 import { execFile, execFileSync } from 'node:child_process';
 import {
@@ -21,8 +21,8 @@ import { join } from 'node:path';
 const base = '0d267a7'; // The commit that prototype.patch applies to.
 const tools = { tla: '0.0.37', '@informalsystems/quint': '0.35.1' };
 const jobs = Number(process.env.JOBS ?? 4);
-const seconds = 170; // The limit for each case.
-const chosen = process.argv.length > 2 ? process.argv.slice(2) : ['search', 'tla', 'quint'];
+const seconds = 400; // The limit for each case. A busy machine can need several times the usual time.
+const chosen = process.argv.length > 2 ? process.argv.slice(2) : ['search', 'tla', 'quint', 'http'];
 
 // The checks of the prototype that the mistakes take away.
 const unusable = '      state.doc = undefined;\n      await download(';
@@ -206,6 +206,12 @@ const checks = {
       time,
     };
   },
+  async http(dir) {
+    const { status, text, time } = await run(process.execPath, ['http.ts'], dir);
+    const passed = text.match(/^ok: /gm)?.length;
+    if (status !== 0) return { result: 'error: ' + text.trim().slice(-300), time };
+    return { result: 'passed', detail: passed + ' checks', time };
+  },
   async quint(dir, index, invariant = 'safe') {
     const args = ['verify', 'overlap.qnt', '--invariant', invariant, '--backend', 'tlc'];
     args.push('--server-endpoint', 'localhost:' + (18822 + index));
@@ -234,7 +240,7 @@ function prepare({ name, edits, tla }) {
     }
     writeFileSync(path, withNames(code));
   }
-  for (const file of ['world.ts', 'search.ts', 'overlap.tla.ts', 'overlap.qnt']) {
+  for (const file of ['world.ts', 'search.ts', 'http.ts', 'overlap.tla.ts', 'overlap.qnt']) {
     let code = withNames(readFileSync(join(here, file), 'utf8'));
     if (file === 'overlap.tla.ts' && tla) {
       code = replaceOnce(code, "['none', 'none']", JSON.stringify(tla.faults));
@@ -262,7 +268,8 @@ const controls = {
   ],
 };
 // The random search always has cancels, and Quint never does.
-const fits = (tool, { name }) => tool === 'tla' || name !== 'none, with a cancel';
+const fits = (tool, { name }) =>
+  tool === 'http' ? name === 'none' : tool === 'tla' || name !== 'none, with a cancel';
 const work = chosen.flatMap(tool => [
   ...cases.filter(c => fits(tool, c)).map(c => ({
     tool,
