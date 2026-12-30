@@ -35,7 +35,7 @@ condition to its code and gives the rules to follow when changing the read path.
 | The operation requires a request body                                                                                                                               | `validate`                                     | `incompatible_definition` | Require a compatible definition                        |
 | Malformed proposal, one that selects an ineligible element, or one for a series without exactly the wanted columns                                                  | `validate`                                     | `invalid_proposal`        | Reject the proposal                                    |
 | Binding or catalog facts for another contract version                                                                                                               | `validate`                                     | `stale_binding`           | Rebuild against the current contract version           |
-| Reply without the expected contract version, refresh succeeded                                                                                                      | `dispatch`, body never read                    | `stale_reply`             | Withhold data. A separate read may proceed             |
+| Reply without the expected contract version, refresh succeeded, and the new contract [can't read it](#rules)                                                        | `dispatch`, body never decoded                 | `stale_reply`             | Withhold data. A separate read may proceed             |
 | Reply without the expected contract version, refresh failed                                                                                                         | `refresh`                                      | The refresh failure's own | Follow that code. The next read must discover again    |
 | Reply to the host's own call names another contract version, or none                                                                                                | `reply`, body never read                       | `stale_reply`             | Read the same reply with the contract it names, if any |
 | Text that the publisher lists and the caller does not                                                                                                               | `decode`                                       | `incompatible_definition` | Accept the value, or do without it                     |
@@ -107,6 +107,10 @@ requires a request body, because the host can send one.
 - **Never let a removal notice return a value or block a read by its shape.** A malformed notice matches nothing.
 - **Never make a host repeat its own call.** Keep every refusal of a reply it already has repeatable without one, and compare
   the contract version before anything else. A fault in the wrong contract says nothing about the reply.
+- **Read a reply that names a newer contract version only if the new contract asks for it in the same way.** After one download, the
+  two must name the same version, the request must be exactly the same, every output must be selected again under the normal rules,
+  and the reply must have a body. Otherwise refuse with `stale_reply`, whatever the reason,
+  [and teach nothing](decisions/2026-12-30-read-a-reply-after-the-contract-changed.md).
 - **Keep the refresh failure's own code.** At stage `dispatch`, `stale_reply` always means that rediscovery completed. If
   rediscovery failed, report that failure at stage `refresh`. At stage `reply`, nothing is rediscovered, because the host
   supplies the contract.

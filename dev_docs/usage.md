@@ -27,7 +27,8 @@ const { amount } = client.read('A', source, requirement); // 13
 
 `offline` is a stand-in for a service. A real host supplies its own [`Provider`](../src/session.ts), which has two synchronous
 methods: `discover()` returns the parsed OpenAPI document, and `dispatch(request)` returns the reply's `body` and the
-`contractVersion` that the reply names. Cladogen has no network client.
+`contractVersion` that the reply names. Leave `body` out if the server declined the request or failed, because Cladogen doesn't see the
+status. Cladogen has no network client.
 
 ### When the request is asynchronous
 
@@ -45,7 +46,8 @@ known = call.identities; // Keep these only after the decode succeeds.
 ```
 
 `contract` is the parsed OpenAPI document, and `known` starts as `new Map()`, one for each provider. The host must do what a session
-would have done: check the contract version, keep each provider's IDs apart and fetch the contract again when it changes.
+would have done: check the contract version, keep each provider's IDs apart and fetch the contract again when it changes. This example
+discards every reply that names another version. A session [reads some of them](#when-the-contract-changes).
 
 ### What you ask for
 
@@ -84,8 +86,16 @@ The synchronous API accepts plain JSON in a narrow OpenAPI subset:
 
 ### When the contract changes
 
-Each read validates the assembled binding and requests fresh values. Cladogen discards a reply that names another contract version,
-or none. It then discovers the contract again and revalidates entries. The caller decides whether to try another read. Failed
+Each read validates the assembled binding and requests fresh values. If a reply names another contract version, or none, Cladogen
+discovers the contract again, once, and revalidates entries. It then [reads that reply](decisions/2026-12-30-read-a-reply-after-the-contract-changed.md)
+only if all of these are true:
+
+- The reply and the new contract name the same version.
+- The new contract leads to exactly the same request, input values included.
+- Every output that you asked for still matches. One that moved is read from its new place.
+- The reply has a body.
+
+Otherwise it discards the reply and refuses the read as `stale_reply`. The caller decides whether to try another read. Failed
 discovery leaves old entries unavailable. There is no automatic retry.
 
 ### Use a publisher's alias catalog
@@ -297,7 +307,7 @@ output or column, `dispatched` says whether Cladogen attempted a request, and `a
 | `invalid_reply`           | Show no value and investigate the provider's response                                                                                                                                                |
 | `provider_failed`         | Apply the host's own retry policy. `cause` holds the provider's error                                                                                                                                |
 
-- A failure at stage `refresh` means a reply drifted and rediscovery then failed. The next read
+- A failure at stage `refresh` means a reply named another contract version and rediscovery then failed. The next read
   discovers again.
 - Public fields contain only fixed text and names the caller chose. They omit input values, replies
   and publication prose. `cause` is the provider's own error and can contain any of them, so redact

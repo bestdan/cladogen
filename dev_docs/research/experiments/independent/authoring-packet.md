@@ -96,7 +96,7 @@ attempted. It is true exactly at the stages `dispatch`, `refresh` and `decode`.
 | Scope, unit, format or meaning version differs, or another input is required     | `propose` or `validate`             | `incompatible_definition` |
 | Malformed mapping, or one that selects an ineligible element                     | `validate`                          | `invalid_proposal`        |
 | Mapping or catalog facts for another contract version                            | `validate`                          | `stale_binding`           |
-| Reply without the expected contract version, rediscovery succeeded               | `dispatch`                          | `stale_reply`             |
+| Reply with another contract version that rule 12 does not allow                  | `dispatch`                          | `stale_reply`             |
 | Reply without the expected contract version, rediscovery failed                  | `refresh`                           | The rediscovery failure's |
 | Missing field or invalid scalar in the reply                                     | `decode`                            | `invalid_reply`           |
 | Provider throws                                                                  | `discover`, `refresh` or `dispatch` | `provider_failed`         |
@@ -140,13 +140,15 @@ refusals. The case format cannot express either.
 11. **It resolves the current contract directly.** Contract versions it never saw do not matter
     (`direction.md`).
 12. **It notices a new contract version from a reply.** It discovers a provider's contract, then reuses it. If
-    the provider has published since, the next read is sent, the reply does not carry the expected
-    contract version, the body is discarded, and the read is refused as `stale_reply`. The contract has then
-    already been refreshed. Nothing is retried, so the **following** read is the first to use the new
-    contract (`README.md`, `read-failures.md`).
+    the provider has published since, the next read is sent, and the reply does not carry the expected
+    contract version. The contract is then refreshed. The reply is read with the new contract only if it
+    has a body, names the new contract's version, and the new contract leads to exactly the same request
+    and allows every output under these rules. Its request still carries the old `expectedContractVersion`.
+    Otherwise the body is discarded, the read is refused as `stale_reply`, and the **following** read is
+    the first to use the new contract. Nothing is retried (`usage.md`, `read-failures.md`).
 13. **A read refused between discovery and dispatch discovers first when tried again.** The same
     attempt means the same requirement with the same input values. That attempt meets the current
-    contract without a `stale_reply` before it. Other reads still use the contract the session holds
+    contract without a reply to the old one before it. Other reads still use the contract the session holds
     (`read-failures.md`, `decisions/2026-12-22-bound-remembered-refusals.md`).
 14. **A failed rediscovery leaves nothing usable.** The read is refused with that failure's code at
     stage `refresh`. The next read must discover again (`README.md`, `read-failures.md`).
@@ -516,7 +518,7 @@ Keys:
       "stage": "dispatch",
       "target": null,
       "dispatched": true,
-      "evidence": "Rule 12. The session still holds v1 and the reply carries v2.",
+      "evidence": "Rule 12. The session still holds v1, the reply carries v2, and v2 has another route.",
       "disputed": { "fields": ["target"], "why": "Open 2" }
     },
     {
@@ -616,7 +618,7 @@ refused in the other (or a `miss`, for a catalog read), with neither outcome dis
 | `catalog`                 | A catalog fact authorizes only what it states (rule 18)                                  | a catalog fact                           |
 | `permission-withdrawal`   | A provider the caller no longer permits is not contacted (rule 15)                       | a read's `allowedProviders`              |
 | `failed-decode`           | A read that failed to decode teaches nothing (rule 9)                                    | a reply                                  |
-| `stale-reply`             | A reply at another contract version is withheld (rule 12)                                | a reply or a step                        |
+| `stale-reply`             | A reply is withheld if rule 12 does not allow it                                         | a reply or a step                        |
 | `changed-input`           | A used session validates and sends a new input value (rule 16)                           | any                                      |
 | `installed-mapping`       | An installed mapping faces the same checks (rule 19)                                     | the installed mapping                    |
 | `failed-rediscovery`      | After a failed rediscovery, the old contract is not used (rule 14)                       | a reply                                  |

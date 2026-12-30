@@ -70,6 +70,24 @@ const superseded: Record<string, string> = {
   'infra-30 repeat': 'invalid_reply',
   'infra-31 repeat': 'invalid_reply',
 };
+// These replies name a newer contract version, which the rules then always withheld. Now a reply is read if the
+// new contract leads to the same request (dev_docs/decisions/2026-12-30-read-a-reply-after-the-contract-changed.md).
+// Each path is where the new contract keeps the output. The last one follows an ID that its publisher reused.
+const readSince: Record<string, string[]> = {
+  ...Object.fromEntries(
+    ['07', '08', '09', '10', '11', '12'].map(id => [`infra-${id} transition`, ['timing', 'delta']]),
+  ),
+  'infra-13 notice': ['peak'],
+  ...Object.fromEntries(['16', '17', '18', '19'].map(id => [`infra-${id} swap`, ['gate']])),
+  'infra-16 combined': ['counts', 'manual'],
+  'infra-19 combined': ['counts', 'manual'],
+  'science-14 r_drift': ['field', 'visibility'],
+  'science-15 r_drift': ['field', 'visibility'],
+  'science-16 r_drift': ['measured', 'no3'],
+  'science-23 r_drift': ['lab', 'soc'],
+  'science-39 r_drift': ['counts', 'cells'],
+  'infra-23 transition': ['length'],
+};
 // The published files keep their recorded hashes, so they still use the names from before
 // `contractVersion`.
 const renamed = (source: string) =>
@@ -80,8 +98,8 @@ const renamed = (source: string) =>
 // These cases were published after their one independent run, so they only catch regressions now.
 it.each([
   ['weather', { match: 326, disputed: 33, 'unnecessary refusal': 2 }],
-  ['infra', { match: 139, 'unnecessary refusal': 2 }],
-  ['science', { match: 144, disputed: 8 }],
+  ['infra', { match: 125, 'unsupported acceptance': 14, 'unnecessary refusal': 2 }],
+  ['science', { match: 139, 'unsupported acceptance': 5, disputed: 8 }],
 ])('still meets every published %s prediction', (domain, counts) => {
   const file = (name: string) =>
     renamed(readFileSync(
@@ -92,11 +110,23 @@ it.each([
   expect(checked.problems).toEqual([]);
   const { reads, summary } = run(library, checked);
   expect(reads).toHaveLength(checked.keys.length);
-  const differ = reads.filter(r => r.verdict !== 'match' && r.verdict !== 'disputed');
+  const named = (r: { case: string; read: string }) => r.case + ' ' + r.read;
+  const since = reads.filter(r => r.verdict === 'unsupported acceptance');
+  expect(since.map(named).sort())
+    .toEqual(Object.keys(readSince).filter(read => read.startsWith(domain)).sort());
+  for (const r of since) {
+    const key = checked.keys.find(k => named(k) === named(r) && k.start === r.start);
+    expect(key).toMatchObject({ code: 'stale_reply', stage: 'dispatch' });
+    const { outputs } = r.observed as Extract<Result, { outcome: 'accept' }>;
+    expect(Object.values(outputs).map(o => o.path)).toEqual([readSince[named(r)]]);
+  }
+  const differ = reads.filter(r =>
+    r.verdict !== 'match' && r.verdict !== 'disputed' && r.verdict !== 'unsupported acceptance'
+  );
   expect(differ).toEqual(differ.map(r => ({
     ...r,
     verdict: 'unnecessary refusal',
-    observed: expect.objectContaining({ code: superseded[r.case + ' ' + r.read] }),
+    observed: expect.objectContaining({ code: superseded[named(r)] }),
   })));
   // A read that newly differs in a field its key leaves open is no failure, but should be noticed.
   expect(summary).toEqual(counts);

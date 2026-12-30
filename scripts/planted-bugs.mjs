@@ -46,11 +46,11 @@ export const plantedBugs = [
       ['a request that failed is sent again', 'session.ts', [
         "throw new ReadError('provider_failed', 'dispatch', 'dispatch failed', { cause });",
         `reply = source.dispatch({
-        ...checked.request, provider: name, expectedContractVersion: doc.info.version });`,
+        ...selected.checked.request, provider: name, expectedContractVersion: doc.info.version });`,
       ]],
       ['a refusal repeats the request that failed', 'session.ts', [
         "'dispatch failed', { cause }",
-        "'dispatch failed: ' + JSON.stringify(checked.request), { cause }",
+        "'dispatch failed: ' + JSON.stringify(selected.checked.request), { cause }",
       ]],
       ['a refusal repeats a value from the reply', 'decode.ts', [
         "'invalid scalar'",
@@ -145,8 +145,8 @@ export const plantedBugs = [
         checkBeforeDispatch.replace('(caller,', '(c,'),
       ]],
       ['any reply that names a contract version is accepted', 'session.ts', [
-        'reply?.contractVersion !== doc.info.version',
-        '!reply?.contractVersion',
+        'named !== doc.info.version',
+        '!named',
       ]],
       [
         'history is updated before the reply decodes',
@@ -239,8 +239,8 @@ export const plantedBugs = [
     rule: 'dev_docs/decisions/2026-12-22-share-bindings-across-input-values.md',
     bugs: [
       ['a hit resends the first request', 'session.ts', [
-        '...checked.request,',
-        '...(parts[0][1].request ??= checked.request),',
+        '...selected.checked.request,',
+        '...(selected.parts[0][1].request ??= selected.checked.request),',
       ]],
       [
         'a hit is checked against the evidence it was proposed from',
@@ -718,6 +718,65 @@ export const plantedBugs = [
       ['a parameter whose required is not a boolean is left out', 'document.ts', [
         '(p.required === undefined || p.required === false)',
         'p.required !== true',
+      ]],
+    ],
+  },
+  {
+    // A late reply names a newer contract version than its request was built from.
+    rule: 'dev_docs/decisions/2026-12-30-read-a-reply-after-the-contract-changed.md',
+    bugs: [
+      ['a reply is read with a downloaded contract of another version', 'session.ts', [
+        'named === doc.info.version && hasBody(reply)',
+        'hasBody(reply)',
+      ]],
+      ['a reply is read although the downloaded contract leads to another request', 'session.ts', [
+        ' || JSON.stringify(current.checked.request) !== sent',
+        '',
+      ]],
+      ['only the route of the new request is compared', 'session.ts', [
+        'JSON.stringify(current.checked.request) !== sent',
+        'current.checked.request.path !== JSON.parse(sent).path',
+      ]],
+      ['the values in the new request are not compared', 'session.ts', [
+        'JSON.stringify(current.checked.request) !== sent',
+        `JSON.stringify([current.checked.request.path, Object.keys(current.checked.request.query).sort()])
+          !== JSON.stringify([JSON.parse(sent).path, Object.keys(JSON.parse(sent).query).sort()])`,
+      ]],
+      ['a late reply is read from the old places', 'session.ts', ['selected = current;', '']],
+      ['a late reply is read although the new contract refuses an output', 'session.ts', [
+        'return undefined;\n      }',
+        'return selected;\n      }',
+      ]],
+      ['a late reply with no body is read', 'session.ts', [' && hasBody(reply)', '']],
+      ['a late reply with null for its body is read', 'session.ts', [' && body !== null', '']],
+      ['another version downloads the contract again', 'session.ts', [
+        "doc = refresh(name, state, source, 'refresh');",
+        `doc = refresh(name, state, source, 'refresh');
+         if (named !== doc.info.version) doc = refresh(name, state, source, 'refresh');`,
+      ]],
+      ['a late reply that is withheld teaches', 'session.ts', [
+        'return select(true);\n      } catch',
+        `const late = select(true);
+         for (const [id, meaning] of late.checked.identities) prior.set(id, meaning);
+         return late;\n      } catch`,
+      ]],
+      ['a late reply teaches what the old contract said', 'session.ts', [
+        learn,
+        learn.replace('checked.', 'taught.'),
+      ], [
+        'let reply: ReturnType',
+        'const taught = selected.checked;\n    let reply: ReturnType',
+      ]],
+      ['a change that the adapter makes to the request counts as sent', 'session.ts', [
+        'const sent = JSON.stringify(selected.checked.request);',
+        '',
+      ], [
+        'const named = reply?.contractVersion;',
+        'const sent = JSON.stringify(selected.checked.request); const named = reply?.contractVersion;',
+      ]],
+      ['a fault in the proposer replaces the refusal of a late reply', 'session.ts', [
+        'catch {\n        return undefined;',
+        'catch (error) {\n        if (!(error instanceof ReadError)) throw error;\n        return undefined;',
       ]],
     ],
   },

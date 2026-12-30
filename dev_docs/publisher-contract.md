@@ -5,17 +5,17 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 
 ## Always required
 
-| Fact                                                                                                       | If it is missing or wrong                                                                    |
-| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| A new contract version, in `info.version`, for every contract change                                       | Cladogen keeps using the old contract and can return the wrong value                         |
-| Each reply names the contract version that produced it                                                     | A missing or different contract version is refused. A false one can hide a changed value     |
-| The unit an output states is true of every reply from its contract version                                 | **Cannot detect this.** The number is returned as if it were in the stated unit              |
-| Leaving out an optional parameter or request body never changes what an output means                       | **Cannot detect this.** A default that changes the meaning returns the wrong value           |
-| An `operationId` that no other operation under `paths` uses, whatever its method                           | Refused                                                                                      |
-| Labels in wording the caller accepts, for the first read in each session                                   | Refused                                                                                      |
-| Each output is a `number` or an `integer` that states one unit, or text that lists every value it can hold | Refused                                                                                      |
-| A listed value keeps its meaning, however many are added                                                   | **Cannot detect this.** The caller gets a word it accepts, but one that means something else |
-| At most one scope for each output                                                                          | Refused                                                                                      |
+| Fact                                                                                                       | If it is missing or wrong                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A new contract version, in `info.version`, for every contract change                                       | Cladogen keeps using the old contract and can return the wrong value                                                                                                          |
+| Each reply names the contract version that produced it                                                     | A reply that names none is refused. One that names another version is read [only with that version](usage.md#when-the-contract-changes). A false one can hide a changed value |
+| The unit an output states is true of every reply from its contract version                                 | **Cannot detect this.** The number is returned as if it were in the stated unit                                                                                               |
+| Leaving out an optional parameter or request body never changes what an output means                       | **Cannot detect this.** A default that changes the meaning returns the wrong value                                                                                            |
+| An `operationId` that no other operation under `paths` uses, whatever its method                           | Refused                                                                                                                                                                       |
+| Labels in wording the caller accepts, for the first read in each session                                   | Refused                                                                                                                                                                       |
+| Each output is a `number` or an `integer` that states one unit, or text that lists every value it can hold | Refused                                                                                                                                                                       |
+| A listed value keeps its meaning, however many are added                                                   | **Cannot detect this.** The caller gets a word it accepts, but one that means something else                                                                                  |
+| At most one scope for each output                                                                          | Refused                                                                                                                                                                       |
 
 - **Provider and contract version:** `info.title` and `info.version` are strings that are not empty. Anything else
   is refused.
@@ -286,12 +286,12 @@ accept it. The same goes for a number and text with one label: if either has an 
 
 ## Optional
 
-| Fact                                                        | What it buys                                                                                                  |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| IDs                                                         | A session follows an element whose label changed, and can settle a tie with elements it does not know         |
-| `x-scope`                                                   | A caller can ask for that condition by name, without listing wording for it                                   |
-| An [alias catalog](usage.md#use-a-publishers-alias-catalog) | A host can match new wording it was not given. It needs IDs, versions and new facts for each contract version |
-| Declining to run a request for an older contract version    | It avoids a wasted request. Cladogen discards the reply either way                                            |
+| Fact                                                        | What it buys                                                                                                             |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| IDs                                                         | A session follows an element whose label changed, and can settle a tie with elements it does not know                    |
+| `x-scope`                                                   | A caller can ask for that condition by name, without listing wording for it                                              |
+| An [alias catalog](usage.md#use-a-publishers-alias-catalog) | A host can match new wording it was not given. It needs IDs, versions and new facts for each contract version            |
+| Declining to run a request for an older contract version    | It avoids a wasted request if the route or an input changed. If neither did, answering saves the client a second request |
 
 ## Removing something on purpose
 
