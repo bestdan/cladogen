@@ -540,3 +540,4 @@ it('asks a custom proposer for text too, and checks what it answers', () => {
   expect(asked).toEqual(['amount', 'correction']);
 });
 // Throwaway: makes lost-checks compare this file.
+const   badly = 1;
