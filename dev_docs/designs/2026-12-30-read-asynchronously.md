@@ -73,8 +73,8 @@ settled. The same replies in the same order therefore give the same results.
 - **One download at a time for each provider.** A read that needs the contract joins the download that is running, and shares its
   result. A read that already has a usable contract doesn't wait for it. The download is the `discover` of the
   read that started it, so pass the same provider each time for one name.
-- **A contract stays in force until another arrives.** Once a reply names another version, no new read is sent with the old
-  contract. Replies already on their way are still judged by it.
+- **A contract stays in force until another arrives.** Once a reply names another version, or none, no new read is sent with the
+  old contract. Replies already on their way are still judged by it.
 - **A read uses the requirement as it was when it was called.** The app can reuse and change its object while it waits. Only
   `allowedProviders` is looked at again, just before the request and when the reply arrives.
 - **Only a decoded reply teaches.** It adds to what the session knows then, so two reads can't overwrite each other's evidence.
@@ -136,7 +136,8 @@ Each is one pull request, in this order. Each needs `just fmt`, `just check` and
    The existing tests must pass unchanged.
 2. **Add `readAsync` with the shared download and the rule.**
    - Tests: `tests/overlap.test.ts` runs random orders of reads, contract changes and deliveries, and compares each result with a
-     fresh proposal, as `tests/reuse.test.ts` does. It fails if it reaches too few overtaken, shared or followed reads. Examples cover each
+     fresh proposal, as `tests/reuse.test.ts` does. It fails if it reaches too few overtaken, shared or followed reads. The world
+     must also have a `dispatch` that fails and permission withdrawn during `discover`, which the prototype's had not. Examples cover each
      row of the tables above, apart from cancelling, and a `discover` that throws before it returns a promise.
    - Planted bugs: a late reply is read with the old contract, IDs learned during the wait are ignored, each read downloads for
      itself, and a failed download is never forgotten.
@@ -210,7 +211,8 @@ prototype and tla-ts both caught all thirteen. Quint caught the five that its mo
 - **A reply that several identical reads could share.** Two reads of one station still send two requests.
 - **Waiting for a free slot,** or any limit on how many requests run at once. The host can do both in `dispatch`.
 - **`read` and `readAsync` used together for one provider.** `read` can't join a download, so it makes its own, and the contract that
-  arrives first is kept. The searches didn't cover this. Step 2 adds it to its test.
+  arrives first is kept while a new read may still use it. The prototype gets one rare order wrong: `read` replaces the contract, then fails
+  to download another, and the waiting read still sends a request. The searches didn't cover this. Step 2 adds it to its test.
 - **What the method in [issue #27](https://github.com/bestdan/cladogen/issues/27) is called and returns.**
 
 ## Graduation

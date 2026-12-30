@@ -3,7 +3,9 @@
 //
 //   node dev_docs/research/experiments/overlapping-reads/run.mjs [search] [tla] [quint] [http]
 //
-// `http` plants nothing. It runs the prototype with `fetch` against a server on this machine. Run from the repository root. Needs network, and Java 21 or later for Quint. It installs the tools into a temporary
+// `http` plants nothing. It runs the prototype with `fetch` against a server on this machine.
+//
+// Run from the repository root. Needs network, and Java 21 or later for Quint. It installs the tools into a temporary
 // directory, and only reads the repository.
 import { execFile, execFileSync } from 'node:child_process';
 import {
@@ -197,7 +199,12 @@ const checks = {
     // It can exit 0 after it skipped an action or explored nothing.
     const skipped = text.match(/^tla-ts (calls no|checks \d+ of the) .*$/m)?.[0];
     if (skipped) return { result: 'error: ' + skipped };
-    if (status === 12) return { result: 'caught', detail: text.match(/Invariant \w+/)?.[0], time };
+    if (status === 12) {
+      const detail = text.match(/Invariant \w+/)?.[0];
+      // A control must fail because its own state was reached.
+      const meant = !extra || detail === 'Invariant never';
+      return { result: meant ? 'caught' : 'error: ' + detail, detail, time };
+    }
     if (status === 0 && states(text)) {
       return { result: 'passed', detail: states(text) + ' states', time };
     }

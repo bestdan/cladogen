@@ -8,8 +8,8 @@ mistakes for each one and reports which it caught.
 node dev_docs/research/experiments/overlapping-reads/run.mjs [search] [tla] [quint] [http]
 ```
 
-All three take a few minutes with four jobs (`JOBS`), and `search` alone about half a minute. It needs network, and Java 21 for Quint. It
-installs the tools in a temporary directory, adds [`prototype.patch`](prototype.patch) to a copy of `src` from `0d267a7`, and changes nothing
+All of it takes a few minutes with four jobs (`JOBS`), and `search` alone about half a minute. It needs network, and Java 21 for
+Quint. It installs the tools in a temporary directory, adds [`prototype.patch`](prototype.patch) to a copy of `src` from `0d267a7`, and changes nothing
 in the repository. **The prototype exists only to try the design.** It repeats code that the build must share with `read`.
 
 | File                               | Holds                                                                                 |
@@ -72,7 +72,7 @@ that the rule is sound. That is worth most before there is code, and here a prot
 
 - **It searches, and proves nothing.** The author of the rule also wrote the world and most of the mistakes.
 - **The world is small:** one provider, one output and the built-in proposer. A read with several outputs, a custom proposer, `read` used
-  beside `readAsync`, and more than 1,000 refusals are not covered.
+  beside `readAsync`, more than 1,000 refusals, a `dispatch` that fails, and permission withdrawn during `discover` are not covered.
 - **tla-ts had a different small world for some mistakes,** with a failure or a cancel, or with a third read. `run.mjs` lists them.
 - **Quint's eight gaps are a choice.** The model could hold them, at the cost of writing each one.
 - **Times vary.** Other work was running on the machine.
