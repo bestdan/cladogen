@@ -71,12 +71,16 @@ Planted bugs:
 
 ## expected-version
 
-Cladogen only reads a reply that names the contract version it expects.
+Cladogen only reads a reply with the contract version that the reply names. If the request was built from another version, Cladogen
+downloads the contract at most once. It then reads the reply only if the contract it now holds has the version that the reply names, and
+leads to exactly the same request.
 
 Planted bugs:
 
 - any reply that names a contract version is accepted
 - a held reply that names no contract version is read
+- a reply is read with a downloaded contract of another version
+- a reply is read although the downloaded contract leads to another request
 
 ## learn-from-success
 

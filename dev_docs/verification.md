@@ -145,7 +145,9 @@ node dev_docs/research/2026-12-23-tla-ts-trial/references/run.mjs
 ```
 
 The trial is a dated record, and its harness calls the contract version `revision`. Run it in a checkout of an
-earlier commit, such as `9e69f78`. To check later code, use a copy of the harness and the runner with the name changed.
+earlier commit, such as `9e69f78`. For later code, start from
+[the harness for a reply after the contract changed](research/2026-12-30-late-reply-model-check/README.md), which uses the current names
+and runs several cases at once.
 
 It takes about four minutes and installs a pinned version into a temporary directory. Keep the default
 of one worker, because four workers crash. For a new operation, copy the harness and the runner, add the operation to

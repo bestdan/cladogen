@@ -72,7 +72,7 @@ the publisher can change what is in it without breaking the app.
 | **Unit, type and scope**   | Must all match, however the field was found. A scope is a fixed condition, such as `Observed`                                         |
 | **ID,** in `x-identity`    | Optional. Once a session has read a field, its ID finds the field again under a new label                                             |
 | **Meaning version**        | Goes with the ID. If the publisher changes it, the meaning changed, and the read is refused                                           |
-| **Contract version**       | Every reply must name the version it was made from, so a reply that names another version, or none, is not read                       |
+| **Contract version**       | Every reply must name the version it was made from. Cladogen reads it only with that version of the contract                          |
 
 ## One change, from start to finish
 
@@ -88,12 +88,15 @@ An app reads rainfall from `v1`. The provider then releases `v2`, which changes 
 
 The app makes the same call each time, `client.read('A', source, requirement)`:
 
-| Read                                          | Result                                      | Why                                                                               |
-| --------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------- |
-| 1. On `v1`                                    | 13                                          | Every label matches. The session learns the IDs                                   |
-| 2. The first after `v2` is released           | Refused, `stale_reply`                      | The request was built from `v1`. The reply is discarded and `v2` is fetched       |
-| 3. The next                                   | **14, from `/hourly` and `observed.depth`** | The session knows every ID from read 1, so the new wording does not matter        |
-| 4. After `v3` is fetched. It holds a forecast | Refused, `incompatible_definition`          | The ID is the same, but its meaning version and scope are not. No request is sent |
+| Read                                          | Result                                      | Why                                                                                             |
+| --------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 1. On `v1`                                    | 13                                          | Every label matches. The session learns the IDs                                                 |
+| 2. The first after `v2` is released           | Refused, `stale_reply`                      | `v2` is fetched, and has another route than the request built from `v1`. The reply is discarded |
+| 3. The next                                   | **14, from `/hourly` and `observed.depth`** | The session knows every ID from read 1, so the new wording does not matter                      |
+| 4. After `v3` is fetched. It holds a forecast | Refused, `incompatible_definition`          | The ID is the same, but its meaning version and scope are not. No request is sent               |
+
+If `v2` had changed something else and kept the route and the inputs, read 2 would have
+[returned the value](decisions/2026-12-30-read-a-reply-after-the-contract-changed.md).
 
 In read 4, `forecast.depth` is a number in millimetres with a familiar name, and a tolerant client or a hurried developer could show it as
 rainfall.
@@ -115,7 +118,9 @@ flowchart TD
   V -->|no| X["ReadError<br/>nothing sent"]
   V -->|yes| D["Host's adapter<br/>sends the GET"]
   D --> S{"Reply names the<br/>expected version?"}
-  S -->|no| F["Discard the reply, fetch the contract again<br/>then ReadError: stale_reply"]
+  S -->|no| F{"Fetch the contract again<br/>Same version as the reply, same request<br/>and every output found?"}
+  F -->|no| Z["Discard the reply<br/>ReadError: stale_reply"]
+  F -->|yes| Q
   S -->|yes| Q{"Decode<br/>type, null, listed values"}
   Q -->|bad value| Y["ReadError<br/>no value returned"]
   Q -->|ok| O["Values<br/>and the session learns the IDs"]

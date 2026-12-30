@@ -69,6 +69,11 @@ export function offline(current: () => Publication, execute: (request: Request) 
   };
 }
 
+// A provider that declines a request made from another contract version sends no body, or null.
+function hasBody({ body }: { body?: unknown }) {
+  return body !== undefined && body !== null;
+}
+
 type Entry = { caller: SeriesRequirement; binding: SeriesBinding; meanings: Prior };
 type Selection = { parts: [string, Entry][]; checked: ValidatedSeries };
 type State = {
@@ -185,10 +190,11 @@ export function session(
     // Only a later attempt for this requirement, values included, forces another
     // discovery. So does a full set. Dropping old attempts instead could leave a
     // caller that cycles through many values refused forever.
-    const doc = state.doc && state.rejected.size < maxRejected && !state.rejected.has(lookup)
+    let doc = state.doc && state.rejected.size < maxRejected && !state.rejected.has(lookup)
       ? forOneRead(state.doc)
       : refresh(name, state, source, 'discover');
-    const { prior, entries } = state;
+    const { prior } = state;
+    let { entries } = state;
     function select(reuse: boolean): Selection {
       const shape = withoutValues(c);
       const parts: Selection['parts'] = [];
@@ -254,6 +260,14 @@ export function session(
         throw error;
       }
     }
+    // After a reply, whatever stops a selection leaves that reply stale. Another read meets the cause itself.
+    function selectAgain() {
+      try {
+        return select(true);
+      } catch {
+        return undefined;
+      }
+    }
     let selected: Selection;
     try {
       selected = select(true);
@@ -263,22 +277,32 @@ export function session(
       state.rejected.add(lookup);
       throw error;
     }
-    const { parts, checked } = selected;
+    // Taken now, because the provider is given the same query object and could change it.
+    const sent = JSON.stringify(selected.checked.request);
     counts.dispatches++;
     let reply: ReturnType<Provider['dispatch']>;
     try {
       reply = source.dispatch({
-        ...checked.request,
+        ...selected.checked.request,
         provider: name,
         expectedContractVersion: doc.info.version,
       });
     } catch (cause) {
       throw new ReadError('provider_failed', 'dispatch', 'dispatch failed', { cause });
     }
-    if (reply?.contractVersion !== doc.info.version) {
-      refresh(name, state, source, 'refresh');
-      throw new ReadError('stale_reply', 'dispatch', 'stale contract version');
+    const named = reply?.contractVersion;
+    if (named !== doc.info.version) {
+      doc = refresh(name, state, source, 'refresh');
+      entries = state.entries;
+      // The reply already holds what another read would ask for, if the contract that it names asks
+      // for it in the same way.
+      const current = named === doc.info.version && hasBody(reply) ? selectAgain() : undefined;
+      if (!current || JSON.stringify(current.checked.request) !== sent) {
+        throw new ReadError('stale_reply', 'dispatch', 'stale contract version');
+      }
+      selected = current;
     }
+    const { parts, checked } = selected;
     const values = checked.decode(reply.body);
     for (const [id, meaning] of checked.identities) prior.set(id, meaning);
     for (const [key, entry] of parts) entries.set(key, entry);

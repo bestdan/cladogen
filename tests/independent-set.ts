@@ -452,8 +452,12 @@ const v2 = got(revisedKey, 'A', 'v2');
 const v3 = got(revisedKey, 'A', 'v3');
 const r1 = got(ordinaryKey, 'B', 'r1');
 const r2 = got(interpretiveKey, 'B', 'r2');
+// The new contract leads to the same request, so the reply to the old one is read.
+const r2Early = got(interpretiveKey, 'B', 'r1');
 const beside = (selected: Selected) => got(originalKey, 'A', 'v2', selected);
-const known = beside({ amount: { path: ['observed', 'rain'], value: 31 } });
+const twin = { amount: { path: ['observed', 'rain'], value: 31 } };
+const known = beside(twin);
+const knownEarly = got(originalKey, 'A', 'v1', twin);
 const snowfall = beside({ snow: { path: ['observed', 'snow'], value: 33 } });
 const both = got(originalKey, 'A', 'v1', {
   amount: { path: ['observed', 'rain'], value: 13 },
@@ -506,7 +510,7 @@ const expected: Record<string, Record<string, Record<string, Expected>>> = {
     new: { first: v1 },
     mapped: { first: refused('invalid_proposal', 'validate', output) },
   },
-  'weather-60': { used: { before: v1, drifted: stale, after: known, snow: snowfall } },
+  'weather-60': { used: { before: v1, drifted: knownEarly, after: known, snow: snowfall } },
   'weather-61': { used: { before: both, drifted: stale, after: tied, snow: snowfall } },
   'weather-62': { used: { before: v1, drifted: stale, after: tied, snow: snowfall } },
   'weather-63': {
@@ -517,10 +521,10 @@ const expected: Record<string, Record<string, Record<string, Expected>>> = {
       snow: refused('invalid_publication', 'propose', { kind: 'output', name: 'snow' }),
     },
   },
-  'weather-70': { used: { a1: v1, b1: r1, a2: stale, a3: v2, b2: stale, b3: r2 } },
-  // A read refused before dispatch discovers when it is tried again, so b2 never sees a stale reply.
+  'weather-70': { used: { a1: v1, b1: r1, a2: stale, a3: v2, b2: r2Early, b3: r2 } },
+  // A read refused before dispatch discovers when it is tried again, so b2 never sees a reply from r2.
   'weather-71': { used: { a1: v1, b1: nothing, a2: stale, a3: v2, b2: nothing, b3: nothing } },
-  'weather-72': { used: { a1: v1, b1: r1, a2: stale, a3: nothing, b2: stale, b3: r2 } },
+  'weather-72': { used: { a1: v1, b1: r1, a2: stale, a3: nothing, b2: r2Early, b3: r2 } },
   'weather-73': { used: { a1: v1, b1: r1, a2: stale, a3: v2, b2: stale, b3: unlike } },
   'weather-80': { new: { lookup: r2 } },
   'weather-81': { new: { lookup: { outcome: 'miss' } } },

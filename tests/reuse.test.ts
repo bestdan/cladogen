@@ -1,5 +1,6 @@
 import { expect, it } from '@jest/globals';
 import * as fc from 'fast-check';
+import { isDeepStrictEqual } from 'node:util';
 import { requirement } from '../dev_docs/research/experiments/weather/client/requirement';
 import {
   type Contract,
@@ -38,7 +39,12 @@ type Trouble =
   | 'empty'
   | 'fractional'
   | 'corrected'
-  | 'crashed';
+  | 'crashed'
+  // These four happen once the request is on its way. They matter only if the contract has changed.
+  | 'declined'
+  | 'republished'
+  | 'withdrawn'
+  | 'edited';
 type HeldTrouble = 'none' | 'garbled' | 'empty' | 'fractional' | 'corrected' | 'drifted';
 type Step =
   | { act: 'publish'; name: Name; contract: number }
@@ -159,7 +165,13 @@ const read = fc.record({
     'fractional',
     'fractional',
     ...Array<Trouble>(5).fill('corrected'),
-    'crashed',
+    ...Array<Trouble>(5).fill('crashed'),
+    'declined',
+    'declined',
+    'republished',
+    'republished',
+    ...Array<Trouble>(3).fill('withdrawn'),
+    ...Array<Trouble>(3).fill('edited'),
   ),
 });
 // The host calls the live contract itself, and hands over the reply.
@@ -226,7 +238,16 @@ const worlds: fc.Arbitrary<World> = fc.record<World>({
     { minLength: 1, maxLength: 35, size: 'max' },
   ),
 }).map(world => {
-  if (!world.shapes[1].outputs.includes('hours')) return world;
+  const { outputs } = world.shapes[1];
+  if (outputs.includes('correction')) {
+    // Without this, too few replies that hold text arrive just after the contract changed.
+    const steps = [0, 1, 2].flatMap(contract => [
+      { act: 'publish' as const, name: 'A' as const, contract },
+      reading(1),
+    ]);
+    return { ...world, steps: [...world.steps, ...steps] };
+  }
+  if (!outputs.includes('hours')) return world;
   // Without this, too few worlds that ask for a series read it again after it changes.
   const publishing = (c: Contract): Contract => ({
     ...c,
@@ -237,7 +258,7 @@ const worlds: fc.Arbitrary<World> = fc.record<World>({
   const { A, B } = world.contracts;
   const steps = [0, 1, 2].flatMap(contract => [
     { act: 'publish' as const, name: 'A' as const, contract },
-    // One read finds out that the contract changed, and the next one follows it.
+    // One read finds out that the contract changed. If it is refused, the next one follows the change.
     reading(1),
     reading(1),
   ]);
@@ -506,7 +527,18 @@ const states = [
   'refused a series that changed its meaning',
   'read one amount after a series taught another with its label',
   'refused a tie between known measures',
-  'drift withheld a reply',
+  'read a reply after drift',
+  'read a reply after drift from another field',
+  'read a series after drift',
+  'read text after drift',
+  'learned from a reply after drift',
+  'drift withheld a reply for another request',
+  'drift withheld a reply that the new contract refuses',
+  'drift withheld a reply with no body',
+  'drift withheld a reply from a contract that was replaced again',
+  'drift withheld a reply after permission was withdrawn',
+  'drift withheld a reply after its request was edited',
+  'drift withheld a reply after a crash',
   'refresh failed after drift',
   'discovery failed before dispatch',
   'decode failed',
@@ -536,6 +568,7 @@ const needsWrapper = [
   'refused as invalid_proposal',
   'refused as unexpected',
   'crashed during a read',
+  'drift withheld a reply after a crash',
 ];
 const proposers = {
   wrapped: states,
@@ -581,6 +614,8 @@ function run(
     reads: [],
   });
   const providers = { A: start(contracts.A[0]), B: start(contracts.B[0]) };
+  // Every contract that the session was given, by its version.
+  const given = new Map<string, Contract>();
   let proposals = 0;
   let interrupt = () => {};
   let crash = () => {};
@@ -729,6 +764,7 @@ function run(
     let discoveries = 0;
     const sent: { request: Request; basis?: Publication; reply?: ReturnType<typeof reply> }[] = [];
     let interrupted = false;
+    let crashedLate = false;
     interrupt = () => {
       if (sent.length || (trouble !== 'revoked' && trouble !== 'mutated')) return;
       interrupted = true;
@@ -737,7 +773,8 @@ function run(
     };
     crash = () => {
       if (trouble !== 'crashed') return;
-      interrupted = true;
+      if (sent.length) crashedLate = true;
+      else interrupted = true;
       throw new TypeError('bug');
     };
     const before = proposed();
@@ -748,7 +785,13 @@ function run(
           interrupt();
           provider.held = undefined;
           if (trouble === 'outage') throw Error('outage');
-          return provider.held = evolve(step.name, live);
+          // Nothing but the version is new, so only the version can show that this is another contract.
+          if (trouble === 'republished' && sent.length) {
+            provider.live = { ...live, release: live.release === 1 ? 2 : 1 };
+          }
+          const doc = evolve(step.name, provider.live);
+          given.set(doc.info.version, provider.live);
+          return provider.held = doc;
         },
         // Unlike `offline`, this provider answers with data even when its contract version has moved on.
         dispatch(request) {
@@ -757,6 +800,12 @@ function run(
           if (trouble === 'refused') throw Error('refused');
           dispatched.reply = reply(evolve(step.name, live), trouble);
           const { contractVersion, body } = dispatched.reply;
+          if (trouble === 'withdrawn') caller.allowedProviders = [];
+          if (trouble === 'edited') caller.inputs.station.value = 'S99';
+          // Only a provider that was asked for another contract version has a reason to decline.
+          if (trouble === 'declined' && contractVersion !== request.expectedContractVersion) {
+            return { contractVersion };
+          }
           return { contractVersion, body: trouble === 'garbled' ? {} : body };
         },
       }, caller)
@@ -772,8 +821,7 @@ function run(
       continue;
     }
     // The contract that the session read, which may no longer be the live one.
-    const contractOf = (doc: Publication) =>
-      contracts[step.name].find(c => evolve(step.name, c).info.version === doc.info.version)!;
+    const contractOf = (doc: Publication) => given.get(doc.info.version)!;
     const [dispatched] = sent;
     expect(sent.length).toBeLessThan(2);
     const basis = dispatched ? dispatched.basis : provider.held;
@@ -853,21 +901,48 @@ function run(
       continue;
     }
 
-    const contractVersion = basis.info.version;
+    const expectedContractVersion = basis.info.version;
     expect(dispatched.request).toEqual({
       ...fresh.value.request,
       provider: step.name,
-      expectedContractVersion: contractVersion,
+      expectedContractVersion,
     });
     if (!dispatched.reply) {
       refused('provider_failed');
       continue;
     }
-    const { body, fields } = dispatched.reply;
-    if (dispatched.reply.contractVersion !== contractVersion) {
-      refused(trouble === 'outage' ? 'provider_failed' : 'stale_reply');
-      reach(trouble === 'outage' ? 'refresh failed after drift' : 'drift withheld a reply');
-      continue;
+    const { body, fields, contractVersion } = dispatched.reply;
+    let checked = fresh.value;
+    const drifted = contractVersion !== expectedContractVersion;
+    expect(discoveries).toBeLessThan(drifted ? 3 : 2);
+    if (drifted) {
+      if (trouble === 'outage') {
+        refused('provider_failed');
+        reach('refresh failed after drift');
+        continue;
+      }
+      // The reply may be read only as another read would read it, from the contract that it names.
+      const current = evolve(step.name, live);
+      const again = propound(asked, current, history);
+      const withheld = {
+        declined: 'with no body',
+        republished: 'from a contract that was replaced again',
+        withdrawn: 'after permission was withdrawn',
+        edited: 'after its request was edited',
+      }[trouble as string]
+        ?? (crashedLate
+          ? 'after a crash'
+          : 'code' in again
+          ? 'that the new contract refuses'
+          : isDeepStrictEqual(again.value.request, fresh.value.request)
+          ? undefined
+          : 'for another request');
+      if (withheld || !('value' in again)) {
+        refused('stale_reply');
+        reach('drift withheld a reply ' + withheld);
+        continue;
+      }
+      checked = again.value;
     }
     if (trouble === 'garbled') {
       refused('invalid_reply');
@@ -890,14 +965,13 @@ function run(
 
     // Each value names its field, so equal values mean the session used the fresh proposal's binding.
     if (!('value' in outcome)) throw Error('refused a good reply as ' + outcome.code);
-    const checked = fresh.value;
     expect(outcome.value).toEqual(checked.decode(body));
     expect(noticed(asked, live)).toBe(false);
     // Exactly these inputs, whatever else the contract offers.
     expect(dispatched.request).toEqual({
       ...request,
       provider: step.name,
-      expectedContractVersion: contractVersion,
+      expectedContractVersion,
     });
     // Only an ID that an earlier read taught can tell an input from a parameter that shares its label.
     if (live.inputs === 'rival') expect(reads.length).toBeGreaterThan(0);
@@ -910,6 +984,18 @@ function run(
     } else {
       const returned = single.map(o => fields.get(outcome.value[o.name]));
       expect(right.map(known => known.map(m => m.path))).toEqual(returned.map(path => [path]));
+    }
+    if (drifted) {
+      reach('read a reply after drift');
+      if (wantsSeries) reach('read a series after drift');
+      if (asked.outputs.some(o => o.name === 'correction')) reach('read text after drift');
+      const former = attempt(() => fresh.value.decode(body));
+      if (!isDeepStrictEqual(former, { value: outcome.value })) {
+        reach('read a reply after drift from another field');
+      }
+      if ([...checked.identities.keys()].some(key => !history.has(key))) {
+        reach('learned from a reply after drift');
+      }
     }
     if (wantsSeries) {
       expect(holdsSeries(live, provider.series)).toBe(true);
@@ -965,7 +1051,9 @@ function run(
     }
     if ('code' in cold) reach('only history allowed the read');
     const own = new Map([...history].filter(([key]) => provider.own.has(key)));
-    if ('code' in propound(asked, basis, own)) reach('only a held reply allowed the read');
+    if ('code' in propound(asked, evolve(step.name, live), own)) {
+      reach('only a held reply allowed the read');
+    }
     for (const key of checked.identities.keys()) provider.own.add(key);
     if (live.extra === 'twin') reach('one known ID settled a tie');
     if (live.inputs === 'rival') reach('one known ID settled a tie between parameters');
