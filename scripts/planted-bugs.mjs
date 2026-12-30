@@ -183,18 +183,18 @@ export const plantedBugs = [
         'let shared: Download | undefined;',
       ]],
       ['a failed async download is never forgotten', 'session.ts', [
-        'if (state.doc === before) state.usable = false;\n        throw error;\n      } finally {',
-        'if (state.doc === before) state.usable = false;\n        throw error;\n      }\n      {',
+        'if (!updating && state.doc === before) state.usable = false;\n        throw error;\n      } finally {',
+        'if (!updating && state.doc === before) state.usable = false;\n        throw error;\n      }\n      {',
       ]],
       ['a cancelled read still teaches', 'session.ts', [
         'if (signal) stopIfCancelled(signal);\n    ' + learn,
         learn + '\n    if (signal) stopIfCancelled(signal);',
       ]],
       ['a dropped download still counts when it arrives', 'session.ts', [
-        'const doc = await incoming;\n          if (!wanted()) return;',
+        'const doc = await incoming;\n          if (!wanted()) return unchanged(state);',
         'const doc = await incoming;',
       ], [
-        'if (!wanted()) return;\n        checkDiscovery',
+        'if (!wanted()) return unchanged(state);\n        checkDiscovery',
         'checkDiscovery',
       ]],
     ],

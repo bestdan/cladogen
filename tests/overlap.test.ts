@@ -128,6 +128,109 @@ const failure = (code: string, fields = {}) => ({
   error: expect.objectContaining({ code, ...fields }),
 });
 
+it.each([true, false])(
+  'shares startup discovery between reads and updates (update first: %s)',
+  async updateFirst => {
+    const { start, contracts, replies, client, source } = host();
+    const first = updateFirst ? client.update(name, source) : undefined;
+    const cancelled = new AbortController();
+    const stopped = start(requirement(), cancelled.signal);
+    const update = first ?? client.update(name, source);
+    const joined = client.update(name, source);
+    cancelled.abort('screen closed');
+    await setImmediate();
+    expect(stopped()).toEqual({ error: 'screen closed' });
+    expect(contracts).toHaveLength(1);
+    expect(replies).toHaveLength(0);
+    expect(getEventListeners(cancelled.signal, 'abort')).toHaveLength(0);
+    const waiting = start();
+    expect(contracts).toHaveLength(1);
+    expect(replies).toHaveLength(0);
+    contracts[0].resolve(original);
+    const installed = { changed: true, kept: 0, dropped: 0 };
+    await expect(update).resolves.toEqual(installed);
+    await expect(joined).resolves.toEqual(installed);
+    await setImmediate();
+    expect(replies).toHaveLength(1);
+    replies[0].resolve(reply('original'));
+    await setImmediate();
+    expect(waiting()).toEqual(value(11));
+  },
+);
+
+it('keeps reading during a background update and checks a late reply against the new contract', async () => {
+  const { start, contracts, replies, client, source } = host();
+  const startup = client.update(name, source);
+  contracts[0].resolve(original);
+  await startup;
+
+  const update = client.update(name, source);
+  const before = start();
+  const late = start();
+  expect(contracts).toHaveLength(2);
+  expect(replies.map(({ request }) => request.expectedContractVersion)).toEqual([
+    'original',
+    'original',
+  ]);
+  replies[0].resolve(reply('original'));
+  await setImmediate();
+  expect(before()).toEqual(value(11));
+  contracts[1].resolve(moved);
+  await expect(update).resolves.toEqual({ changed: true, kept: 0, dropped: 1 });
+
+  replies[1].resolve(reply('original'));
+  const fresh = start();
+  expect(replies[2].request.expectedContractVersion).toBe('moved');
+  replies[2].resolve(reply('moved'));
+  await setImmediate();
+  expect(late()).toEqual(failure('stale_reply'));
+  expect(fresh()).toEqual(value(22));
+  expect(contracts).toHaveLength(2);
+});
+
+it('shares a failed update with reads that need discovery and keeps a usable contract', async () => {
+  const { start, contracts, replies, client, source } = host();
+  const cold = client.update(name, source);
+  const waiting = start();
+  const cause = new Error('offline');
+  contracts[0].reject(cause);
+  await expect(cold).rejects.toMatchObject({ code: 'provider_failed', stage: 'discover', cause });
+  await setImmediate();
+  expect(waiting()).toEqual(failure('provider_failed', { stage: 'discover', cause }));
+  expect(replies).toHaveLength(0);
+
+  const startup = client.update(name, source);
+  contracts[1].resolve(original);
+  await startup;
+  const background = client.update(name, source);
+  contracts[2].reject(cause);
+  await expect(background).rejects.toMatchObject({ code: 'provider_failed', cause });
+  const working = start();
+  expect(contracts).toHaveLength(3);
+  replies[0].resolve(reply('original'));
+  await setImmediate();
+  expect(working()).toEqual(value(11));
+
+  const refresh = client.update(name, source);
+  const drifted = start();
+  replies[1].resolve(reply('moved'));
+  await setImmediate();
+  const next = start();
+  expect(contracts).toHaveLength(4);
+  expect(replies).toHaveLength(2);
+  contracts[3].reject(cause);
+  await expect(refresh).rejects.toMatchObject({ code: 'provider_failed', cause });
+  await setImmediate();
+  expect(drifted()).toEqual(
+    failure('provider_failed', { stage: 'refresh', dispatched: true, cause }),
+  );
+  expect(next()).toEqual(
+    failure('provider_failed', { stage: 'discover', dispatched: false, cause }),
+  );
+  start();
+  expect(contracts).toHaveLength(5);
+});
+
 it('shares the first download and reads replies that still fit in either delivery order', async () => {
   const { start, contracts, replies } = host();
   const first = start();
@@ -796,6 +899,7 @@ function model() {
   const reads: Read[] = [];
   const requests: Request[] = [];
   const refused = new Set<string>();
+  const updates: { outcome?: boolean | 'provider_failed' }[] = [];
   const reached = {
     overtaken: 0,
     shared: 0,
@@ -812,12 +916,20 @@ function model() {
     droppedDownload: 0,
     lateDownload: 0,
     lateReply: 0,
+    updated: 0,
+    sharedUpdate: 0,
   };
   // `arrivals` tells one contract from another that names the same version.
   let held: Publication | undefined;
   let usable = false;
   let arrivals = 0;
-  const downloads: { since: number; waiting: Read[]; delivered?: boolean }[] = [];
+  const downloads: {
+    since: number;
+    waiting: Read[];
+    updates: typeof updates;
+    startedByUpdate: boolean;
+    delivered?: boolean;
+  }[] = [];
   let running: typeof downloads[number] | undefined;
 
   const select = (c: Requirement) => validate(c, held!, history, propose(c, held!, history));
@@ -836,14 +948,17 @@ function model() {
     for (const [id, meaning] of checked.identities) history.set(id, meaning);
     return values;
   }
+  function download(startedByUpdate: boolean) {
+    if (!running) {
+      running = { since: arrivals, waiting: [], updates: [], startedByUpdate };
+      downloads.push(running);
+    }
+    return running;
+  }
   function join(read: Read, phase: 'discover' | 'refresh') {
     read.phase = phase;
     if (running) reached.shared++;
-    else {
-      running = { since: arrivals, waiting: [] };
-      downloads.push(running);
-    }
-    running.waiting.push(read);
+    download(false).waiting.push(read);
   }
   const usableFor = (c: Requirement) => usable && !refused.has(JSON.stringify(c));
   function send(read: Read) {
@@ -907,6 +1022,13 @@ function model() {
     adopt,
     usableFor,
     downloads,
+    updates,
+    update() {
+      if (running) reached.sharedUpdate++;
+      const update = {};
+      updates.push(update);
+      download(true).updates.push(update);
+    },
     refuse: (c: Requirement) => refused.add(JSON.stringify(c)),
     invalidate() {
       usable = false;
@@ -926,7 +1048,7 @@ function model() {
         else reached.cancelledRefresh++;
         const waiting = running!.waiting;
         waiting.splice(waiting.indexOf(read), 1);
-        if (waiting.length) reached.keptDownload++;
+        if (waiting.length || running!.updates.length) reached.keptDownload++;
         else {
           reached.droppedDownload++;
           running = undefined;
@@ -944,11 +1066,19 @@ function model() {
         reached.lateDownload++;
         return;
       }
-      const { since, waiting } = download;
+      const { since, waiting, updates } = download;
       running = undefined;
       const current = since === arrivals;
-      if (current && found) adopt(found);
-      if (current && !found) usable = false;
+      const changed = current && found !== undefined && found.info.version !== held?.info.version;
+      if (current && found) {
+        if (!updates.length || changed) adopt(found);
+        else usable = true;
+      }
+      if (current && !found && !download.startedByUpdate) usable = false;
+      for (const update of updates) {
+        update.outcome = found ? changed : 'provider_failed';
+        if (changed) reached.updated++;
+      }
       for (const read of waiting) {
         if (!found) {
           reached.failed++;
@@ -981,6 +1111,7 @@ const pick = fc.nat(99);
 const steps = fc.array(
   fc.oneof(
     { weight: 6, arbitrary: fc.record({ do: fc.constant('start' as const), pick }) },
+    { weight: 1, arbitrary: fc.constant({ do: 'update' as const }) },
     {
       weight: 4,
       arbitrary: fc.record({
@@ -1036,9 +1167,10 @@ it('does what a fresh proposal allows in any order of reads, contracts and repli
   await fc.assert(
     // A read without a signal takes another path, so in half of the orders no read has one.
     fc.asyncProperty(fc.boolean(), steps, async (signals, order) => {
-      const { client, contracts, replies, start } = host();
+      const { client, contracts, replies, start, source } = host();
       const expected = model();
       const actual: (() => Outcome | undefined)[] = [];
+      const updates: { outcome?: boolean | 'provider_failed' }[] = [];
       const screens = new Map<Read, AbortController>();
       const lesson = { operationId: 'rain', outputs: requirement().outputs };
       for (const [at, step] of order.entries()) {
@@ -1053,6 +1185,14 @@ it('does what a fresh proposal allows in any order of reads, contracts and repli
           const read = expected.start(live);
           if (signals && step.pick % 4) screens.set(read, new AbortController());
           actual.push(start(live, screens.get(read)?.signal));
+        } else if (step.do === 'update') {
+          expected.update();
+          const result: typeof updates[number] = {};
+          updates.push(result);
+          void client.update(name, source).then(
+            report => result.outcome = report.changed,
+            error => result.outcome = error.code,
+          );
         } else if (step.do === 'download') {
           const deliveries = expected.downloads.filter(download => !download.delivered);
           if (!deliveries.length) continue;
@@ -1127,6 +1267,7 @@ it('does what a fresh proposal allows in any order of reads, contracts and repli
         expect(replies.map(({ request }) => request)).toEqual(expected.requests);
         expect(contracts.length).toBe(expected.downloads.length);
         expect(actual.map(result => result())).toEqual(expected.reads.map(r => r.outcome));
+        expect(updates).toEqual(expected.updates);
         // Only a read that still waits listens to its signal.
         const cancellable = [...screens];
         expect(cancellable.map(([, { signal }]) => getEventListeners(signal, 'abort').length))
