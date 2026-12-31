@@ -6,12 +6,12 @@ status: proposed
 # List what a reply holds
 
 An app has to know what to ask for: the label, scope and unit of every value it reads. So when a weather service adds wind
-gusts, an installed app can't offer them. `describeReply` lists every field and list that an operation's reply can hold, with what the
+gusts, an installed app can't offer them. `describeReply` lists every field, list and object that an operation's reply can hold, with what the
 publisher says about each and whether Cladogen can read it. The app or the person using it chooses, and
 [the usual checks](../usage.md) still decide what is read. This is [part of the direction](../direction.md#the-north-star),
 which says that Cladogen lists what a contract offers.
 
-It covers replies only. Listing an operation's inputs is a second pull request, with its own proposal.
+It covers replies only. Listing an operation's inputs [needs its own proposal](#list-inputs-separately).
 
 ## Example
 
@@ -46,6 +46,7 @@ const { entries, complete } = describeReply(contract, 'getStationReport');
 
 ```ts
 [
+  { lists: [], path: [], type: 'object', extra: {} },
   {
     lists: [],
     path: ['station'],
@@ -61,6 +62,7 @@ const { entries, complete } = describeReply(contract, 'getStationReport');
     label: 'Daily readings',
     extra: { 'x-row-key': 'date' },
   },
+  { lists: [['days']], path: [], type: 'object', extra: {} },
   {
     lists: [['days']],
     path: ['date'],
@@ -84,7 +86,7 @@ const { entries, complete } = describeReply(contract, 'getStationReport');
 ];
 ```
 
-The app can now offer "Wind gust, km/h". If someone picks it, the app asks for a column with that label, scope and unit, as it would for any other.
+The two objects are the reply itself and a row of the list. The app can now offer "Wind gust, km/h". If someone picks it, the app asks for a column with that label, scope and unit, as it would for any other.
 
 ## What is true today
 
@@ -101,25 +103,27 @@ Checked on `main` at `0bba810`.
 
 ### What an entry says
 
-| Part                   | Meaning                                                                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `lists`                | The path of each list around it, from the outside in. The first starts at the reply, and each later one at the row before it   |
-| `path`                 | The way from the innermost row, or from the reply if there is no list. It is empty for the items of a list of plain values     |
-| `type`                 | `number`, `integer`, `string`, `boolean`, `null`, `list`, or `unknown` for [what the walk doesn't open](#where-the-walk-stops) |
-| `nullable`             | True if the contract allows null there, or for an object on the `path`. Otherwise absent                                       |
-| `label`, `description` | The nearest wording, as for a read. Absent if there is none                                                                    |
-| `scope`, `unit`        | The one that it states. Absent if it states none or several, but a field that can be read and has no scope says `null`         |
-| `format`, `values`     | The declared `format`, and the values that text can hold. Absent if there are none                                             |
-| `canRead`              | [Whether a request can select it](#what-canread-promises). A list has none, because it is read by its columns                  |
-| `extra`                | [Every key that starts with `x-`](#publisher-keys), as published                                                               |
+| Part                   | Meaning                                                                                                                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `lists`                | The path of each list around it, from the outside in. The first starts at the reply, and each later one at the row before it              |
+| `path`                 | The way from the innermost row, or from the reply if there is no list. It is empty for the reply itself and for the items of a list       |
+| `type`                 | `number`, `integer`, `string`, `boolean`, `null`, `list`, `object`, or `unknown` for [what the walk doesn't open](#where-the-walk-stops)  |
+| `nullable`             | True if the contract allows null there, or for an object on the `path`. Otherwise absent                                                  |
+| `label`, `description` | The nearest wording. Absent if there is none                                                                                              |
+| `scope`                | The one that it states. A number, or text that lists its values, says `null` if it states none, whatever `canRead` says. Otherwise absent |
+| `unit`                 | The one that it states. Absent if it states none or several                                                                               |
+| `format`, `values`     | The declared `format`, and the values that text can hold. Absent if there are none                                                        |
+| `canRead`              | [Whether a request can select it](#what-canread-promises). A list or an object has none, because only what is in it can be read           |
+| `extra`                | [Every key that starts with `x-`](#publisher-keys), as published                                                                          |
 
-Entries come in the order that the walk reaches them, so the same contract always gives the same list. An object has no entry,
-because it only holds fields, and its own `x-` keys are not returned.
+Entries come in the order that the walk reaches them, so the same contract always gives the same list. An object's
+`title` names a group of fields, and can't be used to ask for a value.
 
 ### What `canRead` promises
 
 `canRead` is true if a **new session** would accept a request for this field alone, made from the entry's label, scope and unit or values
-and no `contexts`, and would find it in this place. A field in one list is asked for as a column of a series with `key: null`.
+and no `contexts`, and would find it in this place. The request says `type: 'number'` for an `integer` too. A field in one list is asked for as a column of a series with `key: null`.
+No request can reach a field in two or more lists, so its `canRead` is always false.
 
 - **It is the answer that `checkOutputs` gives,** not a check of the type. Two rainfall fields with one label, scope and unit are both false,
   because asking for either is a tie.
@@ -137,7 +141,7 @@ wins. For `anyOf` with null, the one other choice is looked at last.
 ### Paths
 
 A path is true for one contract version. An app that saves a choice should save the label, scope and unit, and look it up again when the version changes.
-Saving the path would read the wrong field after a move, which is the mistake that Cladogen exists to prevent.
+A saved path could find nothing after a move, or read the wrong field, which is the mistake that Cladogen exists to prevent.
 
 ### Where the walk stops
 
@@ -147,16 +151,22 @@ The walk goes level by level from the top of the reply, and follows each `$ref`.
 - a `$ref` that can't be followed
 - a map, whose names the contract doesn't give
 - only `allOf`, `oneOf`, `if`, or an `anyOf` that is more than one schema or null
+- more than one type besides null
+- an object that lists no `properties`, unless `additionalProperties` is false
+- anything else that these rules don't cover, such as an empty schema
 
-If a schema states its own type or fields beside one of those last words, the walk lists what is stated there and leaves out the rest.
+If a schema states its own type or fields beside `allOf`, `oneOf`, `if` or `anyOf`, the walk lists what is stated there and leaves out the rest. A schema that has `properties` but no `type` is still opened.
 
-It also stops after 10,000 entries. `complete` is false if there is an `unknown` entry, if something was left out or if it stopped early, so an app never takes a
+It also stops after visiting 10,000 places. Shared definitions can branch into millions of them. `complete` is false if there is an `unknown` entry, if something was left out or if it stopped early, so an app never takes a
 short list for a whole one. A `$ref` that can't be followed makes `canRead` false for every field, because it could hide a tie.
 
 ### What is refused
 
 `describeReply` finds the operation as `checkOutputs` does, by its ID and for any method. It throws the same `ReadError` if there is no such
 operation, two have the ID, the publisher removed it, or it has no JSON reply. It sends nothing, learns nothing and needs no session.
+
+It also throws if a `$ref` on the way to the reply's schema can't be followed, such as one in place of the 200 response. If that `$ref` is the schema itself, the walk has started, so the
+result is one `unknown` entry with empty `lists` and `path`.
 
 ## Decisions
 
@@ -172,6 +182,13 @@ operation, two have the ID, the publisher removed it, or it has no JSON reply. I
 - **Read dates and yes/no fields first:** each [needs its own design](../decisions/2026-12-25-read-kinds-of-field-in-stages.md), and the list is useful without them.
 
 The cost is that an app may read those fields by path, without Cladogen's checks.
+
+### Give objects an entry
+
+- **Leave objects out:** a publisher can put a key on a group of fields, such as one that says what it means if the group is null, and the key would be lost.
+- **List only objects that have a key:** a key on one field can name an object that has none of its own, and an app couldn't find it.
+
+The cost is that an app that wants only fields has to skip the objects.
 
 ### Give the path
 
@@ -191,9 +208,12 @@ The cost is that an app can save a path and break when the field moves.
 
 ## How it is checked
 
-- For random contracts, `canRead` agrees with `checkOutputs` in a new session for every entry, and the value read is the one at the entry's `lists` and `path`.
-- The walk finds a shared definition in all four places, and ends on a definition that holds itself.
-- The [pinned public documents](../research/experiments/public-apis/README.md) are listed, and the count and time for the largest reply are recorded. They decide whether 10,000 is
+- For random contracts, each entry with `canRead: true` makes a request that `checkOutputs` accepts in a new session, and the value read is the one at the entry's `lists` and `path`.
+- For each field with `canRead: false`, that request is refused, selects another place or can't be made.
+- The walk finds a shared definition at every place that uses it, such as all four in the example above. It ends on a definition that holds itself, and on objects that branch
+  into millions of places.
+- Each case that gives an `unknown` entry has a test, and makes `complete` false.
+- The [pinned public documents](../research/experiments/public-apis/README.md) are listed, and the places visited, entries and time for the largest reply are recorded. They decide whether 10,000 is
   the right limit.
 
 ## Not decided here
