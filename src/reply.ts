@@ -39,7 +39,7 @@ function refuse(code: FailureCode, reason: string): never {
 }
 
 // Neither the method nor the parameters matter, because the host has dealt with them.
-function calledOperation(operationId: string, doc: OpenApiDocument) {
+export function calledOperation(operationId: string, doc: OpenApiDocument) {
   // A caller without type checking could otherwise match an operation that publishes no ID.
   if (typeof operationId !== 'string') refuse('invalid_request', 'operation ID is not text');
   const elements = operationElements('validate', doc);
@@ -65,7 +65,14 @@ function calledOperation(operationId: string, doc: OpenApiDocument) {
 // The output checks of an ordinary read, for an operation that Cladogen does not call.
 export function selectOutputs(wanted: HeldSeriesRequirement, doc: OpenApiDocument, prior: Prior) {
   doc = forOneRead(doc);
-  const { operation, identity } = calledOperation(wanted.operationId, doc);
+  return selectCalledOutputs(wanted, calledOperation(wanted.operationId, doc), prior);
+}
+
+export function selectCalledOutputs(
+  wanted: HeldSeriesRequirement,
+  { operation, identity }: ReturnType<typeof calledOperation>,
+  prior: Prior,
+) {
   const { identities, record } = recorder(prior);
   if (identity) {
     // An ordinary read ties an ID to the caller's label for the operation, and there is none here.
@@ -102,6 +109,7 @@ export function selectOutputs(wanted: HeldSeriesRequirement, doc: OpenApiDocumen
   });
   return {
     identities,
+    selections,
     decode: (body: unknown, stage: FailureStage): Record<string, Row[string] | Row[]> =>
       Object.fromEntries(selections.map(selected => [
         selected.name,

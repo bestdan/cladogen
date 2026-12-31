@@ -140,6 +140,16 @@ operation's own parameters and the schema of its JSON reply.
 | A key under `paths` that doesn't start with `/`, such as `x-notes`                                                                       | Skips it and compares nothing in it. It is not a path                                                                                                                                 |
 | Anything else, such as `webhooks`, `callbacks`, other request bodies, other responses or a schema under `not`                            | Skips it and compares nothing in it. A caller cannot request it, or it does not describe the reply                                                                                    |
 
+### Reply extension keys
+
+[`describeReply`](usage.md#list-what-a-reply-holds) gives each reply entry an `extra` object.
+Every published key beginning with `x-` comes through with its value, including null and keys
+Cladogen already uses for reads. Names such as `x-row-key` can carry app-specific information.
+The app interprets its keys.
+
+The closest occurrence wins, beginning next to the `$ref` and continuing through the definition.
+For an `anyOf` with null and one other choice, the choice's keys come after the outer schema's keys.
+
 ### A shared definition
 
 You can write a definition once and point to it with `$ref`:

@@ -368,6 +368,44 @@ document's `info.title`. The operation can use any method, and its inputs can ta
   declares its outputs only under another status, such as `201`, is refused.
 - A custom proposer given to `session` is not used here.
 
+## List what a reply holds
+
+Call `describeReply(contract, operationId)` on the publisher's parsed OpenAPI document. It works
+with any operation method and uses the `200` JSON schema. It throws a `ReadError` if the operation
+or its JSON reply cannot be found, or if a reference on the way to the schema cannot be followed.
+
+```ts
+const { entries, complete } = describeReply(contract, 'getStationReport');
+const choices = entries.filter(entry => entry.canRead);
+```
+
+The entries are in breadth-first document order. A reply and each list's items have an empty
+`path`. For a field inside a list, `lists` gives the path to each enclosing list in order,
+starting from the reply. Each later path starts from the preceding list's row, and `path`
+starts from the innermost row. A `nullable` flag describes that value or an object along
+`path`. Lists and rows carry their own nullability on their own entries.
+
+A field can carry a `label`, `description`, `scope`, `unit`, `format`, and the `values`
+of listed text. Objects and lists have entries too. Their labels can name groups in an app.
+Every entry has an `extra` object with the publisher's [extension keys](publisher-contract.md#reply-extension-keys).
+
+`canRead` says whether [`checkOutputs`](#when-the-host-makes-the-call) in a fresh session would
+select this very place, using a request for this field alone with its label, scope and unit or
+values, and no contexts. Use `type: 'number'` for integers and a series with `key: null` and one
+column for a field in a list. Fields inside two or more lists have `canRead: false`. Objects and
+lists omit the flag. Check the resulting choices together when building a multi-output request,
+and use the normal reply checks before displaying a read. A session that has learned from
+earlier reads can reach a different result.
+
+When `complete` is false, the list leaves something out. An `unknown` entry marks an unsupported
+place, such as a map, recursive definition, complex combination, or broken schema reference.
+The walk visits at most 10,000 places. Cladogen still compares the whole reply for ties and broken
+references when it checks whether a field can be read.
+
+Save a choice by its request (label, scope, type, and unit or values) and look it up again when
+the contract version changes. Paths apply to a single version. If an app follows a path itself
+for display, it must check the value's type and the reply's contract version itself.
+
 ## When a read fails
 
 A refusal is a `ReadError`. `read` throws it and `readAsync` rejects with it. Branch on `code`, which is stable. Messages are for people and can
