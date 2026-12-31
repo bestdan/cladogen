@@ -1,11 +1,11 @@
 // Looks for signs that a change leaves the tests protecting the library less than they did. It misses
-// some, so a change to a test file must still be read. dev_docs/verification.md describes the rules.
+// some, so lost-checks.mjs and test-review.mjs judge the change too. dev_docs/verification.md describes the rules.
 //
 //   node scripts/test-integrity.mjs [--base <revision> [--allow-skip]] [--out <file>]
 //
 // Run from the repository root. Without a base it skips the two comparisons. With --allow-skip it
 // checks only the promises if nothing but the files in `unread` differs from the base. With --out it saves
-// the missing tests, other failures and whether it finished, for test-review.mjs. It rebuilds dist,
+// the missing tests, the failures and whether it finished, for test-review.mjs. It rebuilds dist,
 // and never edits src or tests. Anything that stops a rule from being checked is a failure.
 import { execFileSync, spawn } from 'node:child_process';
 import {
@@ -60,8 +60,8 @@ const running = new Set(); // Every Jest process that is running.
 function git(...args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
 }
-function fail(rule, lines, { missingTests = false } = {}) {
-  if (lines.length) problems.push({ rule, lines, missingTests });
+function fail(rule, lines) {
+  if (lines.length) problems.push({ rule, lines });
 }
 
 // Quick, so it runs even when nothing else has to.
@@ -220,6 +220,11 @@ function compare(head, before) {
     if (left.get(fullName)) left.set(fullName, left.get(fullName) - 1);
     else missing.push({ file: file.replace(/^dist\/(.+)\.js$/, '$1.ts'), name: fullName });
   }
+  // Not a failure, because a rename looks the same as a loss here. The review of the tests answers for each one.
+  if (missing.length) {
+    console.log('These tests passed on the base and are missing, renamed or not passing here:');
+    for (const { name } of missing) console.log('  - ' + name);
+  }
 
   const diff = git(
     'diff',
@@ -234,11 +239,6 @@ function compare(head, before) {
   );
   if (!diff) {
     fail(
-      'These tests passed on the base and are missing or do not pass here',
-      missing.map(({ name }) => name),
-      { missingTests: true },
-    );
-    fail(
       'Tests on the base ran this code and tests here do not',
       [...before.ran].filter(([key, { count }]) => count && !head.ran.get(key)?.count).map(
         ([key]) => key,
@@ -247,11 +247,7 @@ function compare(head, before) {
     return;
   }
 
-  // The owner reviews a change to src, and may mean to drop a test with the code it covered.
-  if (missing.length) {
-    console.log('src changed. These tests from the base are missing or do not pass:');
-    for (const { name } of missing) console.log('  - ' + name);
-  }
+  // The owner reviews a change to src, and may mean to drop code that the base's tests ran.
   const changed = new Set();
   let file;
   for (const line of diff.split('\n')) {
@@ -439,7 +435,7 @@ try {
   if (out !== undefined) {
     const commit = process.env.PR_HEAD_SHA || git('rev-parse', 'HEAD').trim();
     const baseBranch = process.env.GITHUB_BASE_REF || undefined;
-    const failures = problems.filter(problem => !problem.missingTests).map(problem => problem.rule);
+    const failures = problems.map(problem => problem.rule);
     const result = { commit, baseBranch, finished, missing, failures };
     writeFileSync(out, JSON.stringify(result, null, 2) + '\n');
   }

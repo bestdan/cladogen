@@ -1,14 +1,11 @@
 ---
 created: 2026-12-23
-status: accepted
+status: superseded
+superseded_by: 2026-12-31-judge-test-changes-with-mutants-and-an-agent.md
 convention: ../verification.md
 ---
 
 # A pull request that loses a test waits for the owner
-
-> [!NOTE]
-> 2026-12-27: For now every test change waits for the owner, not only one that loses a test. The note in
-> [planted bugs](2026-12-23-judge-test-changes-by-planted-bugs.md) says why.
 
 ## Context
 

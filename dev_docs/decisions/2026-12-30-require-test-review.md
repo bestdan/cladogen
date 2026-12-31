@@ -6,6 +6,10 @@ convention: ../verification.md
 
 # Require test review, and judge it by its blocks
 
+> [!NOTE]
+> 2026-12-31: Deleting `.github/test-review.md` is no longer enough to switch the check off. The same pull request must
+> [stop test and README changes from landing by themselves](../verification.md#turn-the-review-off).
+
 ## Context
 
 `test-review` was to become a required check only if at least four of five real pull requests were ready no more than 10 minutes later

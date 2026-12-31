@@ -7,17 +7,18 @@
 # Design: bestdan/workflow-skills
 # dev_docs/designs/2026-10-03-graduated-merge-autonomy.md.
 #
-# Deliberately strict while the repo is new: only the root README is auto. The
-# tests, the runtime in src/, the example, dependencies and build config match no
+# Deliberately strict while the repo is new: only the root README and the tests are
+# auto. The runtime in src/, the example, dependencies and build config match no
 # `auto` glob, so they wait for the owner.
 #
-# For the tests this is temporary. `test-integrity` misses too many weakened tests
-# to judge a test change alone. `tests/*.test.ts` goes back in `auto` once two more
-# checks, `lost-checks` and `test-review`, are required. That is step 4 of
-# dev_docs/designs/2026-12-26-check-tests-with-mutations/README.md.
+# Both are auto only because `test-integrity`, `lost-checks` and `test-review` are
+# required on main. `test-review` passes without a review if .github/test-review.md
+# is gone. So a pull request that deletes that file must also set `auto: []` here
+# ("Turn the review off" in dev_docs/verification.md).
 
 auto:
   - README.md
+  - tests/*.test.ts
 
 always_human:
   # The contract for how a session caches, refreshes and learns. Weakening it
