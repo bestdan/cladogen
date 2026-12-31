@@ -6,6 +6,8 @@ pull request that makes the tests fewer or faster and loses nothing that they pr
 **Most runs should change nothing, and those should be cheap.** The steps are in order of cost, so stop at the first one that says so.
 When in doubt, leave the test alone.
 
+Git, `gh`, `pnpm` and `just` need the network and files outside the repository. If a sandbox stops one, run it outside the sandbox if you may.
+
 If the prompt that started you says to, you may do these two things differently, and nothing else:
 
 - **Go on although agent landing is off.** Then stop once the pull request is ready, and leave the merge to the owner.
@@ -79,7 +81,8 @@ These are not reasons to change a test:
 - **It is random, long or large.** Never lower a number of cases, a size or a limit to save time. That number is what the test checks.
 - **You would have written it another way.**
 
-Write down each candidate, with the lines or the time that you expect to save. **Finish here unless they save at least 20 lines or one second
+Write down each candidate, with the lines or the time that you expect to save. Estimate the time from the code: most tests here take a few
+milliseconds, so only work that is plainly slow can save a second. **Finish here unless they save at least 20 lines or one second
 together.** Less than that is not worth a review and a full set of checks.
 
 ## 4. Set up
@@ -87,7 +90,8 @@ together.** Less than that is not worth a review and a full set of checks.
 Make a worktree from `origin/main` on a new branch, with your harness's own tool if it has one. Never edit the checkout that you started in.
 In the worktree, run `pnpm install --frozen-lockfile`.
 
-Run the file with `just test <file name>`. Write down the number of tests, the `Time` that Jest prints and the number of lines. If a test
+Run the file with `just test tests/<name>.test`, because a shorter pattern can match other files too. Write down the number of tests, the `Time`
+that Jest prints and the number of lines. If a test
 fails before you change anything, undo the setup and finish. Never remove or weaken a failing test.
 
 ## 5. Change the file
@@ -100,7 +104,8 @@ more to do, do the most useful part.
 
 ### Merge tests into a table
 
-Keep every input, and every assertion on it, as strict as it was. A test that loses either is a removal, and needs [the proof](#remove-a-test)
+Keep every input, and every assertion on it, as strict as it was. The same input in two tests can become one row. A test that loses an input or
+an assertion is a removal, and needs [the proof](#remove-a-test)
 below.
 
 - **Name each row for what it expects,** as well as for its input.
@@ -128,8 +133,9 @@ Plant bugs only in a copy, so that `src` in the worktree never changes. This mak
 copy="$(mktemp -d)" && git ls-files -z | tar -c --null -T - | tar -x -C "$copy" && ln -s "$PWD/node_modules" "$copy/node_modules"
 ```
 
-Edit `src` there, and run `node --run test -- <file name> -t '<test name>'` in the copy. `-t` takes a regular expression, so check that it ran
-the test that you mean.
+Edit `src` there, and run `node --run test -- tests/<name>.test -t '<test name>'` in the copy. `-t` takes a regular expression, so check that it ran
+the test that you mean. When `toThrow` gets the wrong error, Jest shows the line in `src` that threw, so look for the assertion in the stack
+trace.
 
 ### Check the result
 
