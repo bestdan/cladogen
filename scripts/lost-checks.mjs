@@ -24,10 +24,10 @@ import {
   changedPaths,
   changedTests,
   git,
+  isSlow as isSlowFile,
   isSource,
   isTypeScript,
   readVersions,
-  slowFile,
 } from './lost-checks-versions.mjs';
 
 // What this check is made of. A change to one of these runs the check's own tests.
@@ -93,19 +93,18 @@ async function baseline({ dir }, files) {
   return files.map(file => measured.get(file));
 }
 
-// The same for the slow file, with a process for each test. Counting what its tests reach would make them many
+// The same for a slow file, with a process for each test. Counting what its tests reach would make them many
 // times slower, so they count as reaching everything.
-async function baselineSlow({ dir, tests }) {
-  if (!tests.has(slowFile)) return [];
+async function baselineSlow({ dir }, slowFile) {
   const file = { dir: 'dist', file: slowFile };
   const [{ results }] = await run([{ root: dir, files: [{ ...file, namesOnly: true }] }]);
   const { tests: listed, error } = results?.[0] ?? { error: 'it stops early' };
-  if (error !== undefined) return [{ file: slowFile, error, tests: [] }];
+  if (error !== undefined) return { file: slowFile, error, tests: [] };
   const outcomes = await run(listed.map((_, place) => ({
     root: dir,
     files: [{ ...file, only: [place], longest: 60_000 }],
   })));
-  return [{
+  return {
     file: slowFile,
     stopped: [...listed.keys()].filter(place => outcomes[place].stopped),
     error: outcomes.map(o => o.results?.[0].error).find(e => e !== undefined),
@@ -114,7 +113,7 @@ async function baselineSlow({ dir, tests }) {
       ...outcomes[place].results?.[0].tests[place],
       reach: undefined,
     })),
-  }];
+  };
 }
 
 // The mutants that some test catches, and the first test that catches each. `testsFor` gives the files, with their
@@ -177,12 +176,13 @@ async function comparePart({ base, old, now }, changed, part, parts) {
   }
   log(`Made ${mutants.length} mutants`);
 
-  const toCompare = changed.old.filter(file => file !== slowFile);
+  const toCompare = changed.old.filter(file => !isSlowFile(file));
+  const slowFiles = [...now.tests.keys()].filter(isSlowFile);
   // This runs beside the rest, and nothing counts until it passes.
-  const slow = baselineSlow(now).then(requirePassing);
+  const slow = Promise.all(slowFiles.map(file => baselineSlow(now, file))).then(requirePassing);
   slow.catch(() => {}); // It is awaited below.
   const newFiles = requirePassing(
-    await baseline(now, [...now.tests.keys()].filter(file => file !== slowFile)),
+    await baseline(now, [...now.tests.keys()].filter(file => !isSlowFile(file))),
   );
   const hidden = newFiles.flatMap(({ file, read }) =>
     read.filter(path =>
@@ -249,7 +249,7 @@ async function comparePart({ base, old, now }, changed, part, parts) {
   });
   await ask('the other quick tests', pick(after, isQuick));
   await ask('the slow tests', pick(after, isSlow));
-  await ask(`the tests in ${slowFile}`, pick(passing(await slow), () => true));
+  await ask('the tests in the slow files', pick(passing(await slow), () => true));
 
   return {
     base,
@@ -336,7 +336,7 @@ async function listNotCompared(old, oldFiles, changed) {
       file,
       reason: `the file fails on the new src: ${error}`,
     })),
-    ...changed.filter(file => file === slowFile)
+    ...changed.filter(isSlowFile)
       .map(file => ({
         file,
         reason: 'it is too slow to compare, and the owner reads its changes',

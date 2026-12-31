@@ -319,10 +319,10 @@ describe('lost-checks', { concurrency: 4 }, () => {
       expect(1).toBe(2);
     });`;
     const { status, log, result } = await compare(
-      { 'tests/pay.test.ts': imports + pays, 'tests/reuse.test.ts': imports + pays },
+      { 'tests/pay.test.ts': imports + pays, 'tests/reuse-default.test.ts': imports + pays },
       {
         'tests/pay.test.ts': imports + pays + wrong,
-        'tests/reuse.test.ts': `${imports} it('loops', () => { for (;;); });`,
+        'tests/reuse-default.test.ts': `${imports} it('loops', () => { for (;;); });`,
       },
     );
     assert.equal(status, 1);
@@ -331,10 +331,15 @@ describe('lost-checks', { concurrency: 4 }, () => {
     assert.equal(result, undefined);
   });
 
-  it('fails unless every new test passes with no mutant, with the slow file too', async () => {
-    const old = { 'tests/pay.test.ts': imports + pays, 'tests/reuse.test.ts': imports + pays };
+  it('fails unless every new test passes with no mutant, with each slow file too', async () => {
+    const files = [
+      'tests/pay.test.ts',
+      'tests/reuse-default.test.ts',
+      'tests/reuse-wrapped.test.ts',
+    ];
+    const old = Object.fromEntries(files.map(file => [file, imports + pays]));
     const wrong = imports + pays.replace('toBe(5)', 'toBe(6)');
-    for (const file of ['tests/pay.test.ts', 'tests/reuse.test.ts']) {
+    for (const file of files) {
       const { status, log, result } = await compare(old, { [file]: wrong });
       assert.equal(status, 1);
       assert.match(log, /do not pass here with no mutant/);
@@ -343,19 +348,22 @@ describe('lost-checks', { concurrency: 4 }, () => {
     }
   });
 
-  it('asks the slow file last, and never compares its old version', async () => {
-    const outcome = await compare(
-      { 'tests/pay.test.ts': imports + pays, 'tests/reuse.test.ts': imports + pays },
-      { 'tests/pay.test.ts': imports + runsOnly },
-    );
-    passes(outcome);
-    const changed = await compare(
-      { 'tests/reuse.test.ts': imports + pays },
-      { 'tests/reuse.test.ts': imports + runsOnly },
-    );
+  it('asks each slow file last, and never compares an old version', async () => {
+    const halves = ['tests/reuse-default.test.ts', 'tests/reuse-wrapped.test.ts'];
+    const both = code => Object.fromEntries(halves.map(file => [file, imports + code]));
+    for (const half of halves) {
+      passes(
+        await compare(
+          { 'tests/pay.test.ts': imports + pays, ...both(runsOnly), [half]: imports + pays },
+          { 'tests/pay.test.ts': imports + runsOnly },
+        ),
+      );
+    }
+    const changed = await compare(both(pays), both(runsOnly));
     passes(changed);
-    assert.deepEqual(changed.result.oldTestsNotCompared.map(t => t.name), ['pays']);
-    assert.match(changed.result.oldTestsNotCompared[0].reason, /too slow/);
+    const { oldTestsNotCompared } = changed.result;
+    assert.deepEqual(oldTestsNotCompared.map(t => [t.file, t.name]), halves.map(f => [f, 'pays']));
+    for (const { reason } of oldTestsNotCompared) assert.match(reason, /too slow/);
   });
 
   it('counts a hang or a crash only if the same test stops again', async () => {

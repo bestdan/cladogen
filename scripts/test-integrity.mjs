@@ -24,13 +24,12 @@ import { join, relative, resolve } from 'node:path';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import ts from 'typescript';
 import { startRunner } from './lost-checks-run.mjs';
+import { isSlow } from './lost-checks-versions.mjs';
 import { plantedBugs } from './planted-bugs.mjs';
 import { brokenLinks, promisesFile } from './promises.mjs';
 
 const minChangedCoverage = 90;
 const timeout = 5 * 60_000;
-// Most of the suite's time goes on this file, so it checks a planted bug only if every other file passes.
-const slowTest = 'tests/reuse.test.ts';
 // Files that neither the tests nor the full check reads. checkPromises reads one of them, whatever changed. A change to any other path gets the full check.
 // The copy for planted bugs leaves these files out, so that check fails once a test needs one.
 const unread =
@@ -104,7 +103,7 @@ async function runTests(dir, name, ...flags) {
   const jest = join(root, 'node_modules/jest/bin/jest.js');
   const child = spawn(
     process.execPath,
-    [jest, '--runInBand', '--json', '--outputFile=' + output, ...flags],
+    [jest, '--maxWorkers=2', '--json', '--outputFile=' + output, ...flags],
     { cwd: dir, env, stdio: ['ignore', 'ignore', 'pipe'], timeout },
   );
   running.add(child);
@@ -196,7 +195,8 @@ async function measureBase() {
 }
 
 // Measures this version and any base at the same time. An error here comes before one in the base, as if the base
-// ran second. Both have ended when this returns or throws, so nothing still writes to `temp`.
+// ran second. Both have ended when this returns or throws, so nothing still writes to `temp`. A worker of a
+// Jest that was stopped can still finish its test file, but only Jest itself writes there.
 async function measureBoth() {
   build(root);
   const here = measure(root, 'head');
@@ -293,7 +293,13 @@ function plant(file, edits) {
 // tests must first pass there with no bug. They must also all pass with no bug in Jest.
 async function checkPlantedBugs(suite) {
   const testFiles = Map.groupBy(suite, t => t.file.replace(/^dist\/(.*)js$/, '$1ts'));
-  if (!testFiles.has(slowTest)) throw Error(`no test ran from ${slowTest}, named in slowTest`);
+  // Most of the suite's time goes on the slow files, so they check a planted bug only if every other file passes.
+  const [slow, others] = [true, false].map(want =>
+    [...testFiles.keys()].filter(f => isSlow(f) === want)
+  );
+  for (const file of ['tests/reuse-default.test.ts', 'tests/reuse-wrapped.test.ts']) {
+    if (!slow.includes(file)) throw Error(`no test ran from ${file}`);
+  }
   const broken = [];
 
   // Some tests read files from the repository. The copy has no .git, because it holds the files in `unread` too.
@@ -373,10 +379,12 @@ async function checkPlantedBugs(suite) {
     });
   }
   console.log(
-    `The first test to notice each planted bug. ${slowTest} runs only if no other test does:`,
+    `The first test to notice each planted bug. ${
+      slow.join(' and ')
+    } run only if no other test does:`,
   );
-  const left = await ask(bugs, [...testFiles.keys()].filter(file => file !== slowTest));
-  const unnoticed = left.length ? await ask(left, [slowTest]) : [];
+  const left = await ask(bugs, others);
+  const unnoticed = left.length ? await ask(left, slow) : [];
   await inJest;
   fail('No test notices these planted bugs', unnoticed.map(({ name }) => name));
   fail('These planted bugs could not be checked', broken);

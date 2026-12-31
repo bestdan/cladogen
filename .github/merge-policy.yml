@@ -22,7 +22,7 @@ auto:
 always_human:
   # The contract for how a session caches, refreshes and learns. Weakening it
   # to fit a change is a decision about safety (dev_docs/verification.md).
-  - tests/reuse.test.ts
+  - tests/reuse*.ts
   # Expected answers, written independently of the runtime. Changing one
   # accepts changed behaviour.
   - tests/keys.ts
