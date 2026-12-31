@@ -12,13 +12,13 @@ convention: ../verification.md
 than without it. The [first round](../research/2026-12-30-test-review-trial.md) missed that. The
 [second](../research/2026-12-30-test-review-second-round.md) stopped after two pull requests, because both missed it.
 
-That rule counted the time spent on fixing real problems as delay. A late block always means a fix, new checks and another review, which
-do not fit in 10 minutes. So a block that came late counted against the check even when it was right, as on PR #132. On the last commits of
-the second round, where it blocked nothing, it added about 3 to 9 minutes.
+That rule counted the time spent on fixing real problems as delay. A late block always means a fix, new checks and another review, which do
+not fit in 10 minutes. So a block that came late counted against the check even when it was right, as on [PR #132](https://github.com/bestdan/cladogen/pull/132). On the last commits of the second round, where it blocked nothing, it added about 3 to
+9 minutes.
 
-**One of the four blocks in that round was wrong,** and it made PR #136 late. The script saw that a document still held the words of an old rule,
-and not that the next sentences limited it. [The record](../research/2026-12-30-test-review-second-round.md#the-block-that-was-wrong) gives both
-sides. The owner agreed to the new rule before this was known.
+**One of the four blocks in that round was wrong,** and it made [PR #136](https://github.com/bestdan/cladogen/pull/136) late. The script saw
+that a document still held the words of an old rule, and not that a later sentence limited it. [The record](../research/2026-12-30-test-review-second-round.md#the-block-that-was-wrong) gives both sides. The owner agreed to the new rule
+before this was known.
 
 ## Decision
 
@@ -39,8 +39,8 @@ blocks. Left on `main`, it could make a later review block a correct test for co
 
 ## Consequences
 
-- Good, because a weakened test can no longer merge while the review of it is red. The review found one in PR #119 and one in PR #132
-  after co-review had passed.
+- Good, because a weakened test can no longer merge while the review of it is red. The review found one in
+  [PR #119](https://github.com/bestdan/cladogen/pull/119) and one in PR #132 after co-review had passed.
 - Bad, because a late block still cost about 20 minutes each time in the second round, and the new rule sets no limit on that.
 - Bad, because the script cannot tell whether the added words really limit the old ones. A reviewer who is wrong about that lets an outdated
   sentence through. The log prints both.

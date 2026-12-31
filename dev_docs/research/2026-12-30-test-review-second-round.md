@@ -14,7 +14,7 @@ minutes later with `test-review`, and does it block the right changes?
 ## Method
 
 The rule and the meaning of [ready later](2026-12-30-test-review-trial.md#what-ready-later-means) are those of the first round. Both fixes
-had merged before this round. [workflow-skills #2268](https://github.com/bestdan/workflow-skills/pull/2268) starts the test review
+had merged before this round. [workflow-skills PR #2268](https://github.com/bestdan/workflow-skills/pull/2268) starts the test review
 beside the code review, and [PR #123](https://github.com/bestdan/cladogen/pull/123) tells the reviewer which tests it need not run.
 
 **The round stopped after two of its five pull requests.** The rule allowed one miss, and both missed. So this is not a sample of five.
@@ -75,8 +75,8 @@ author [restored it](https://github.com/bestdan/cladogen/commit/402edb95197e7bc4
 
 ### The block that was wrong
 
-In `f7ec3f1`, the commit that was blocked, the rule says to drop a cached binding only for a `ReadError`. Two sentences later the same
-paragraph says "`session.update` is the one exception to this rule". So the passage as a whole was correct.
+In `f7ec3f1`, the commit that was blocked, the rule says to drop a cached binding only for a `ReadError`. Later in the same paragraph it
+says "`session.update` is the one exception to this rule". So the passage as a whole was correct.
 
 `scripts/test-review.mjs` could not see that. It looked for the old words, found them, and failed because the document "still says" them. The
 reviewer had no way to say that the new version limits them. It wrote that the check would fail until the rule itself was reworded.
@@ -84,8 +84,8 @@ reviewer had no way to say that the new version limits them. It wrote that the c
 **The thread that owns PR #136 saw it differently.** It found the point valid and worth fixing. The same commit also added the exception to an
 older [decision record](../decisions/2026-12-22-revalidation-faults-keep-their-entry.md), which did lack it.
 
-The pull request that adds this record also lets the reviewer quote the words that limit the old ones. The saved review was judged again
-on `f7ec3f1`, with entries added for two old tests that it had left out:
+[PR #143](https://github.com/bestdan/cladogen/pull/143), which adds this record, also lets the reviewer quote the words that limit the old
+ones. The saved review was judged again on `f7ec3f1`, with entries added for two old tests that it had left out:
 
 | Script | What the review quotes as the limit                 | Result                |
 | ------ | --------------------------------------------------- | --------------------- |
