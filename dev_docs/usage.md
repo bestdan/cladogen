@@ -59,6 +59,9 @@ const { amount } = await client.readAsync('A', source, requirement);
 The example takes the version from a header. The provider can get it [elsewhere in the reply](publisher-contract.md).
 Every refusal from `readAsync` is a rejected promise.
 
+Cladogen doesn't merge identical reads or limit how many requests run at once. Each read that sends one makes its own
+`dispatch` call, so do either of those in `dispatch` if you need it.
+
 **You must limit the time of `discover`,** as above. Cladogen has no timer. If a download never ends, every read that needs the contract
 waits unless the app cancels the read. The [Expo example](../example/index.tsx) gives discovery its own ten-second
 timer. Limit the time of `dispatch` too. A hung dispatch holds up only its own read.

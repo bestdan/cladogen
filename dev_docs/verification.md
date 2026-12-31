@@ -57,7 +57,8 @@ OVERLAP_SEED=$(date +%s) OVERLAP_RUNS=10000 pnpm test overlap
 To replay, pass the failure's seed and path as `OVERLAP_SEED` and `OVERLAP_PATH`. For the manual model check, start from
 [the overlap experiment](research/experiments/overlapping-reads/README.md). Its runner uses the historical prototype.
 For changes to the overlap rule, adapt the harness to the changed runtime and model each delivery as an action.
-The [decision record](decisions/2026-12-30-search-overlapping-reads.md) describes the bounds of the prototype evidence.
+The experiment's [results](research/experiments/overlapping-reads/README.md#result) and
+[limits](research/experiments/overlapping-reads/README.md#limits) give the bounds of the prototype evidence.
 
 ## Check real documents
 

@@ -16,7 +16,7 @@ in the repository. **The prototype exists only to try the design.** It repeats c
 | ---------------------------------- | ------------------------------------------------------------------------------------- |
 | [`world.ts`](world.ts)             | One provider with four contracts. It judges each read by what the host saw            |
 | [`search.ts`](search.ts)           | Random orders of reads, contract changes, deliveries and cancels, on the prototype    |
-| [`http.ts`](http.ts)               | The design's provider with `fetch`, against an HTTP server on this machine            |
+| [`http.ts`](http.ts)               | A provider with `fetch`, against an HTTP server on this machine                       |
 | [`overlap.tla.ts`](overlap.tla.ts) | The same world for tla-ts, which tries every order of a few actions, on the prototype |
 | [`overlap.qnt`](overlap.qnt)       | The rule again, written by hand in Quint. It has no code from the library             |
 

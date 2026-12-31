@@ -36,6 +36,11 @@ hand on a small world with deliveries as actions. Keep the
 `just check` runs the [overlap property](../../tests/overlap.test.ts). The [verification guide](../verification.md#when-to-use-a-model-checker)
 describes the manual check. The prototype results do not establish what a model checker would find on today's runtime.
 
+The build's pull requests report that tla-ts also ran on the runtime.
+[PR #125](https://github.com/bestdan/cladogen/pull/125) reports a pass in six small worlds, with 1,003 states in the main one.
+[PR #132](https://github.com/bestdan/cladogen/pull/132) reports 908 cancellation states through depth 14, on a commit from
+before its review's fixes and not run again. Neither harness was committed, and neither run covers today's runtime.
+
 ## Alternatives
 
 - **Use Quint for the required search.** It would check a separate model, which needs its own updates and cannot catch a

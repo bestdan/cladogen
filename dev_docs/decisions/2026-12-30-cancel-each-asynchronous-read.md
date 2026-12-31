@@ -39,3 +39,5 @@ The probe left no lasting test. iOS was untested.
 
 - **Let the host cancel its own fetches only.** This can stop a dispatch, but cancelling discovery with a screen's signal
   would also fail reads from other screens that share the download.
+- **Reject a cancelled read with a `ReadError`.** The host already knows why the read stopped, so it gets the signal's own
+  reason.
