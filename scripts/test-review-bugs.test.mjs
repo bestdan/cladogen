@@ -124,16 +124,22 @@ describe('the bugs of a test review', { concurrency: 4 }, () => {
     assert.ok(restored.notes[0].includes(`${back}: pays does now`), restored.notes[0]);
   });
 
-  it('asks the slow file too, before it calls a check lost', async () => {
-    const dir = repository(
-      { [file]: imports + pays, 'tests/reuse.test.ts': imports + pays },
-      { [file]: imports + runsOnly },
-    );
-    const { lost, notes } = await run(dir, { bugs: bugsOf({ divides }) });
-    assert.deepEqual(
-      [lost, notes],
-      [[], [`divides: ${file}: pays caught it, and tests/reuse.test.ts: pays does now`]],
-    );
+  it('asks each slow file too, before it calls a check lost', async () => {
+    const halves = ['tests/reuse-default.test.ts', 'tests/reuse-wrapped.test.ts'];
+    for (const half of halves) {
+      const slow = Object.fromEntries(
+        halves.map(f => [f, imports + (f === half ? pays : runsOnly)]),
+      );
+      const dir = repository(
+        { [file]: imports + pays, ...slow },
+        { [file]: imports + runsOnly },
+      );
+      const { lost, notes } = await run(dir, { bugs: bugsOf({ divides }) });
+      assert.deepEqual(
+        [lost, notes],
+        [[], [`divides: ${file}: pays caught it, and ${half}: pays does now`]],
+      );
+    }
   });
 
   it('does not count a crash, a hang or a file that cannot load as a caught bug', async () => {

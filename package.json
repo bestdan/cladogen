@@ -19,7 +19,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.runtime.json && tsc --noEmit",
-    "test": "tsc -p tsconfig.test.json && jest --runInBand",
+    "test": "tsc -p tsconfig.test.json && jest --maxWorkers=3",
     "lint": "eslint scripts src dev_docs/research/experiments tests example/index.tsx",
     "format": "dprint fmt",
     "research-index": "node scripts/research-index.mjs",

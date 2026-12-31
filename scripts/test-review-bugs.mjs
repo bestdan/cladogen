@@ -18,7 +18,7 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import ts from 'typescript';
 import { compile, startRunner } from './lost-checks-run.mjs';
-import { isSource, isTypeScript, slowFile } from './lost-checks-versions.mjs';
+import { isSlow, isSource, isTypeScript } from './lost-checks-versions.mjs';
 import { hasTest } from './test-review-tests.mjs';
 
 // The tools and data that a test may check, beside src. A bug may change one only if a test reads it.
@@ -123,11 +123,10 @@ export async function runBugs({ versions: { old, now }, changed, review, temp, p
   }
 
   // A side is a copy with some test files, and only the tests in `names` if it has them. This runs them with no bug.
-  // The slow file runs only when something needs it, with a process for each of its tests. Its new version counts as
+  // A slow file runs only when something needs it, with a process for each of its tests. Its new version counts as
   // passing, because test-review.mjs needs a test-integrity that finished, and that ran it with no bug.
   const side = (dir, files, names) => ({ dir, files, names, ran: new Map() });
   const after = side(now.dir, [...now.tests.keys()]);
-  const isSlow = file => file === slowFile;
   async function measure(sides, slow) {
     const wanted = [...new Set(sides)].flatMap(from =>
       from.files.filter(file => isSlow(file) === slow && !from.ran.has(file))
@@ -204,7 +203,7 @@ export async function runBugs({ versions: { old, now }, changed, review, temp, p
     return {};
   };
 
-  // What the tests of the sides that `sidesFor` gives say of each bug. The slow file is asked only if no other test
+  // What the tests of the sides that `sidesFor` gives say of each bug. The slow files are asked only if no other test
   // fails, and only about the bugs in `slowly`.
   async function verdicts(asked, sidesFor, slowly = asked) {
     const known = new Map();
@@ -272,7 +271,7 @@ export async function runBugs({ versions: { old, now }, changed, review, temp, p
           : from;
       }),
     ]));
-    // A bug that is given for a new test must break it, so it cannot be a loss. Then the slow file need not say.
+    // A bug that is given for a new test must break it, so it cannot be a loss. Then the slow files need not say.
     const claims = patched.filter(bug => !given.some(t => t.bug === bug.id));
     const oldSays = await verdicts(patched, bug => sides.get(bug), claims);
     const caught = patched.filter(bug => oldSays(bug).by);

@@ -67,16 +67,19 @@ One bug that passes step 3, and step 4 where it applies, is enough.
 
 - **Don't run all the tests of the new version with no bug.** The `verify` check does that on the pull request merged into its base
   branch, and must pass before a merge. Do run one with no bug if you need to know that its failure comes from your bug.
-- **Try each bug on the other files of the new version before `tests/reuse.test.ts`,** which is by far the slowest. If one of them
-  has a test that fails, the check is not lost. Run the new version of the slow file for these, and only these:
-  - **A bug that every other file misses.** Always try it on the slow file before you drop it or report it. It shows a lost check only
-    if every test there passes with it too.
-  - **A bug that must break a test that this change adds or edits in the slow file.** Run that test, even if other files notice the bug.
-- **If the change removes or edits a test in the slow file, run its old version on the new `src`.** CI does not. Run it once with no
-  bug, to see whether it still passes, and then only with a bug that no other file of the new version notices.
-- **One failing test is enough** to show that the slow file notices a bug, so you can pick one with `-t`. To show that it misses a
-  bug, run all its tests. Never lower `PROPERTY_RUNS`, or the number of cases of another random test: they then miss more, and can
-  fail with no bug.
+- **Try each bug on the other files of the new version before the slow files,** `tests/reuse-default.test.ts` and
+  `tests/reuse-wrapped.test.ts`, which are by far the slowest. If one of them has a test that fails, the check is not lost. Run
+  the new version of the slow files for these, and only these:
+  - **A bug that every other file misses.** Always try it on both slow files before you drop it or report it. It shows a lost
+    check only if every test in them passes with it too.
+  - **A bug that must break a test that this change adds or edits in a slow file.** Run that test, even if other files notice
+    the bug.
+- **If the change removes or edits a test in a slow file, or the code in `tests/reuse.ts` that both share, run its old version
+  on the new `src`.** CI does not. Run it once with no bug, to see whether it still passes, and then only with a bug that no
+  other file of the new version notices.
+- **One failing test is enough** to show that the slow files notice a bug, so you can pick one with `-t`. To show that it misses a
+  bug, run all the tests in both. Never lower `PROPERTY_RUNS`, or the number of cases of another random test: they then miss
+  more, and can fail with no bug.
 
 ## What else to account for
 

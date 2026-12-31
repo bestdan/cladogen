@@ -4,7 +4,7 @@ Three things hold the read path up: a property that searches for cache mistakes,
 library on real API documents, and a check that the tests as a whole still notice mistakes. This page covers the
 property first.
 
-[`tests/reuse.test.ts`](../tests/reuse.test.ts) is the contract for anything that changes how
+[`tests/reuse.ts`](../tests/reuse.ts) is the contract for anything that changes how
 `session` caches, refreshes or learns. It runs random sequences of publications and reads against
 one session. Some of the reads are of replies that the host already has. After each read it checks what was
 requested, returned or refused against a fresh proposal from the same evidence. It never inspects the cache, so a new cache design must pass it
@@ -13,10 +13,12 @@ unchanged.
 It runs in `just check` with a fixed seed and 800 generated worlds, so CI gives the same result every
 time. It searches. It does not prove.
 
-Every world runs twice, because `session` keys its cache differently for the two kinds of proposer.
-With the **default** proposer, one binding serves every input value. A **wrapped** proposer gets a
-binding for each value, which also lets the test interrupt a proposal or return a bad one. A test
-that only wraps `propose` never exercises the default path.
+Every world runs twice, because `session` keys its cache differently for the two kinds of proposer. Each kind has its own test
+file, so that both can run at the same time.
+With the **default** proposer, in [`tests/reuse-default.test.ts`](../tests/reuse-default.test.ts), one binding serves every
+input value. A **wrapped** proposer, in [`tests/reuse-wrapped.test.ts`](../tests/reuse-wrapped.test.ts), gets a binding for each
+value, which also lets the test interrupt a proposal or return a bad one. A test that only wraps `propose` never exercises the
+default path.
 
 The
 [research record](research/2026-12-22-read-path-verification/README.md) states each invariant,
@@ -30,8 +32,8 @@ that both qualify. That is gone, because such a read is now
 passes is printed in one piece when it ends. A step that fails prints one line then, and the others still finish. The output of every
 step that failed comes last, and the last line names them.
 
-The steps must stay independent. Only `test` may write `dist`, and a test that writes files needs a temporary directory of
-its own. To add a step, add its command to `check` in `package.json`.
+The steps must stay independent. Only `test` may write `dist`. The test files run at the same time too, in three processes, so a
+test that writes files needs a temporary directory of its own. To add a step, add its command to `check` in `package.json`.
 
 ## Search further
 
@@ -140,7 +142,7 @@ A pass counts only if every answer is yes:
 - **Does plain replay agree** at a small depth?
 - **Did every exported action run?** A run can exit 0 after skipping one. The runner reports it.
 
-Report the bounds with the result. Turn any violation into an example in `tests/reuse.test.ts` first,
+Report the bounds with the result. Turn any violation into an example in `tests/reuse.ts` first,
 because it may be a mistake in the harness or the tool.
 
 ### Is the tool ready for more?
@@ -222,8 +224,9 @@ Each planted bug in [`scripts/planted-bugs.mjs`](../scripts/planted-bugs.mjs) is
 listed under the document whose rule it breaks.
 
 The tests run on each planted bug until one fails, quickest file first, and the log names that test. Others may notice the bug
-too. `tests/reuse.test.ts` takes most of the suite's time, so it runs only on a bug that every other file misses. A copy with
-no bug always runs every test in Jest.
+too. The two files that search with `tests/reuse.ts` take most of the suite's time, so they run only on a bug that every other
+file misses. `isSlow` in [`scripts/lost-checks-versions.mjs`](../scripts/lost-checks-versions.mjs) names these slow files. A
+copy with no bug always runs every test in Jest.
 
 The bugs do not run in Jest. They use the quicker runner of [`lost-checks`](#lost-checks), which has only part of it. So the same
 tests must also pass there with no bug, or the check fails and says which file does not. A run that crashes or never ends is tried again
@@ -294,9 +297,9 @@ old test can stay, because it still passes. If you take it out, only the owner c
 Neither of these fails the check. The log lists them, because the check says nothing about them:
 
 - **New tests that no mutant breaks.** Such a test may check nothing. One that only moved or changed its name is not new.
-  It does not try new tests in `tests/reuse.test.ts`.
-- **Old tests that could not be compared.** They fail or cannot load on the new `src`, or they are in `tests/reuse.test.ts`, which is
-  too slow to compare. The owner reads every change to that file.
+  It does not try new tests in the slow files.
+- **Old tests that could not be compared.** They fail or cannot load on the new `src`, or they are in a slow file, which
+  takes too long to compare. The owner reads every change to those files and to `tests/reuse.ts`.
 
 Each run that finishes saves both lists as `lost-checks.json`, in an artifact called `lost-checks`:
 
@@ -443,7 +446,7 @@ Give one if an old test that shows a loss no longer passes on the new `src`, suc
 **Name a test as it runs in `names`, and in an entry of `newTests` with a `bug`.** For a table, that is `halves 4` and not `halves %s`.
 
 Only tests that fail count. A bug that makes a test crash, never end or fail to load shows nothing, so give another one. The old tests in
-`tests/reuse.test.ts` are slow, so they are not asked about a bug that is given for a new test.
+the slow files are not asked about a bug that is given for a new test.
 
 A quotation is words from a Markdown file as it is on the base branch, where the pull request starts. Line breaks do not matter.
 

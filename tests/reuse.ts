@@ -18,7 +18,6 @@ import {
   type SeriesOutput,
   type SeriesRequirement,
   session,
-  type UpdateSource,
   validate,
 } from '../src';
 import { ordinaryKey, originalKey, revisedKey } from './keys';
@@ -309,7 +308,7 @@ const isSeries = (output: Output): output is SeriesOutput => output.name === 'ho
 const singles = ({ outputs }: SeriesRequirement) =>
   outputs.filter((o): o is Exclude<Output, SeriesOutput> => !isSeries(o));
 
-function ask({ outputs, alias }: World['shapes'][0], station: string): SeriesRequirement {
+export function ask({ outputs, alias }: World['shapes'][0], station: string): SeriesRequirement {
   return {
     ...requirement,
     inputs: { ...requirement.inputs, station: { ...requirement.inputs.station, value: station } },
@@ -336,7 +335,7 @@ function ask({ outputs, alias }: World['shapes'][0], station: string): SeriesReq
 }
 
 type Outcome<T> = { value: T } | { code: string };
-function attempt<T>(run: () => T): Outcome<T> {
+export function attempt<T>(run: () => T): Outcome<T> {
   try {
     return { value: run() };
   } catch (error) {
@@ -361,7 +360,7 @@ type Node = {
 } | null;
 type Path = [string, ...string[]];
 let serial = 0;
-function reply(doc: Publication, trouble: Trouble | HeldTrouble) {
+export function reply(doc: Publication, trouble: Trouble | HeldTrouble) {
   const fields = new Map<unknown, Path>();
   const { schemas } = (doc as { components?: { schemas: Record<string, Node> } }).components ?? {};
   const follow = (node: Node): Node => node?.$ref ? schemas![node.$ref.split('/').pop()!] : node;
@@ -1160,7 +1159,7 @@ async function run(
 }
 
 // Two states that random search reaches too rarely to rely on.
-const plain: Contract = {
+export const plain: Contract = {
   moved: false,
   title: 'Precipitation amount',
   ids: 'kept',
@@ -1175,117 +1174,6 @@ const plain: Contract = {
   shared: 'none',
   release: 1,
 };
-
-it('warms a session without teaching it and preserves bindings on an unchanged update', async () => {
-  const doc = evolve('A', plain);
-  const body = reply(doc, 'none');
-  const observed = ask({ outputs: ['Observed'], alias: false }, 'S17');
-  const forecast = ask({ outputs: ['Forecast'], alias: false }, 'S17');
-  const histories: Prior[] = [];
-  const client = session((c, publication, prior) => {
-    histories.push(prior);
-    return propose(c, publication, prior);
-  });
-  const source = {
-    discover: () => doc,
-    dispatch: () => body,
-  };
-  expect(await client.update('A', source)).toEqual({ changed: true, kept: 0, dropped: 0 });
-  expect(client.counts.dispatches).toBe(0);
-  expect(client.read('A', source, observed)).toEqual(
-    session().read('A', source, observed),
-  );
-  expect(histories).toEqual([new Map()]);
-  expect(client.counts.discoveries).toBe(1);
-  expect(attempt(() => client.read('A', source, forecast))).toEqual({
-    code: 'incompatible_definition',
-  });
-
-  const conditional: UpdateSource = {
-    discover(knownVersion) {
-      expect(knownVersion).toBe(doc.info.version);
-      return 'unchanged';
-    },
-  };
-  const sameVersion = evolve('A', { ...plain, extra: 'forecast', moved: true });
-  sameVersion.info.version = doc.info.version;
-  const before = { ...client.counts };
-  for (const source of [conditional, { discover: () => sameVersion }]) {
-    expect(await client.update('A', source)).toEqual({ changed: false, kept: 1, dropped: 0 });
-  }
-  expect(client.counts.revalidations).toBe(before.revalidations);
-  expect(client.counts.dispatches).toBe(before.dispatches);
-  expect(client.counts.discoveries).toBe(before.discoveries + 1);
-  expect(client.read('A', {
-    ...source,
-    dispatch: request => {
-      expect(request.path).toBe('/stations/S17/rain');
-      return body;
-    },
-  }, observed)).toHaveProperty('Observed');
-  expect(client.counts.hits).toBe(before.hits + 1);
-  const refusedAt = client.counts.discoveries;
-  expect(attempt(() => client.read('A', source, forecast))).toEqual({
-    code: 'incompatible_definition',
-  });
-  expect(client.counts.discoveries).toBe(refusedAt + 1);
-  const fresh = session();
-  await expect(fresh.update('A', { discover: () => 'unchanged' })).rejects.toMatchObject({
-    code: 'provider_failed',
-    stage: 'discover',
-    cause: { code: 'invalid_publication', stage: 'discover' },
-  });
-  const { discoveries } = fresh.counts;
-  expect(fresh.read('A', source, observed)).toHaveProperty('Observed');
-  expect(fresh.counts.discoveries).toBe(discoveries + 1);
-});
-
-it('rechecks each binding when an update changes the contract and agrees with discovery during a read', async () => {
-  const first = evolve('A', { ...plain, extra: 'forecast' });
-  const next = evolve('A', { ...plain, release: 2 });
-  const observed = ask({ outputs: ['Observed'], alias: false }, 'S17');
-  const forecast = ask({ outputs: ['Forecast'], alias: false }, 'S17');
-  const both = { ...observed, outputs: [...observed.outputs, ...forecast.outputs] };
-  const absent = { ...observed, operation: 'Daily weather' };
-  let doc = first;
-  let response = reply(first, 'none');
-  const requests: Request[] = [];
-  const source = {
-    discover: () => doc,
-    dispatch(request: Request) {
-      requests.push(request);
-      return response;
-    },
-  };
-  const client = session();
-  const comparison = session();
-  for (const reader of [client, comparison]) {
-    reader.read('A', source, both);
-    expect(attempt(() => reader.read('A', source, absent))).toEqual({ code: 'no_match' });
-  }
-  doc = next;
-  response = reply(next, 'none');
-  const before = { ...client.counts };
-  expect(await client.update('A', source)).toEqual({ changed: true, kept: 1, dropped: 1 });
-  expect(client.counts.revalidations).toBe(before.revalidations + 2);
-  expect(client.counts.dispatches).toBe(before.dispatches);
-
-  // The comparison learns of the new version from a reply and refreshes.
-  const counts = { ...client.counts };
-  for (const wanted of [observed, forecast, absent]) {
-    requests.length = 0;
-    const result = attempt(() => client.read('A', source, wanted));
-    const sent = requests.splice(0);
-    expect(result).toEqual(attempt(() => comparison.read('A', source, wanted)));
-    expect(sent).toEqual(requests.map(request => ({
-      ...request,
-      expectedContractVersion: next.info.version,
-    })));
-  }
-  expect(client.counts.hits).toBe(counts.hits + 1);
-  expect(client.counts.proposals).toBeGreaterThan(counts.proposals);
-  expect(client.counts.discoveries).toBe(counts.discoveries);
-});
 
 function world(first: Contract, second: Contract, kinds: Kind[], steps: Step[]): [World] {
   return [{
@@ -1324,20 +1212,23 @@ const examples = [
 const seed = process.env.PROPERTY_SEED;
 const runs = process.env.PROPERTY_RUNS;
 const path = process.env.PROPERTY_PATH;
-it.each(Object.keys(proposers) as Proposer[])(
-  'reads what a fresh proposal from the same evidence would, whatever the cache holds (%s proposer)',
-  async proposer => {
-    const reached: Record<string, number> = {};
-    await fc.assert(
-      fc.asyncProperty(worlds, world =>
-        run(world, proposer, state => {
-          reached[state] = (reached[state] ?? 0) + 1;
-        })),
-      { seed: Number(seed ?? 1), numRuns: Number(runs ?? 800), path, examples },
-    );
-    if (runs) console.log(proposer, reached);
-    // A state the search stops reaching is one the property no longer checks.
-    if (!path) expect(proposers[proposer].filter(state => !(reached[state] >= 5))).toEqual([]);
-  },
-  3_600_000,
-);
+// Each proposer has a test file of its own, so that Jest can run both searches at the same time.
+export function searchWith(proposer: Proposer) {
+  it(
+    `reads what a fresh proposal from the same evidence would, whatever the cache holds (${proposer} proposer)`,
+    async () => {
+      const reached: Record<string, number> = {};
+      await fc.assert(
+        fc.asyncProperty(worlds, world =>
+          run(world, proposer, state => {
+            reached[state] = (reached[state] ?? 0) + 1;
+          })),
+        { seed: Number(seed ?? 1), numRuns: Number(runs ?? 800), path, examples },
+      );
+      if (runs) console.log(proposer, reached);
+      // A state the search stops reaching is one the property no longer checks.
+      if (!path) expect(proposers[proposer].filter(state => !(reached[state] >= 5))).toEqual([]);
+    },
+    3_600_000,
+  );
+}

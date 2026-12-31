@@ -6,9 +6,10 @@ import { dirname, join, posix } from 'node:path';
 const isTest = path => /^tests\/(.+\/)?([^/]+\.(test|spec)|__tests__\/.+)\.tsx?$/.test(path);
 export const isTypeScript = path => /(?<!\.d)\.tsx?$/.test(path);
 export const isSource = path => path.startsWith('src/');
-// The owner reads every change to this file, and it takes longer than all the others together. So lost-checks.mjs
-// never compares its old version, and asks its new version last.
-export const slowFile = 'tests/reuse.test.ts';
+// The owner reads every change to these files, and they take longer than all the others together. So lost-checks.mjs
+// never compares their old versions, and asks their new versions last. Matching the start of the name covers each
+// proposer's file, and the one file that held both.
+export const isSlow = file => /^tests\/reuse\b[^/]*\.test\.ts$/.test(file);
 
 export function git(...args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
