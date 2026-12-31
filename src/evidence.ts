@@ -310,7 +310,11 @@ function declaredScopes(
 // Null if nothing declares a scope. Undefined if no request can match what is declared, because
 // the declarations disagree or `x-scope` is not text.
 function context(c: MixedCapability, operation: Operation, field: Declaration) {
-  const [scope, ...others] = declaredScopes(c, operation, field);
+  return statedScope(declaredScopes(c, operation, field));
+}
+
+export function statedScope(scopes: Set<unknown>) {
+  const [scope, ...others] = scopes;
   if (scope === undefined) return null;
   return typeof scope === 'string' && !others.length ? scope : undefined;
 }

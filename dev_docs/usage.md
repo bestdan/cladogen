@@ -368,6 +368,65 @@ document's `info.title`. The operation can use any method, and its inputs can ta
   declares its outputs only under another status, such as `201`, is refused.
 - A custom proposer given to `session` is not used here.
 
+## List what a reply holds
+
+Call `describeReply(contract, operationId)` on the publisher's parsed OpenAPI document. It works
+with any operation method and uses the `200` JSON schema. It needs no session, sends nothing and learns
+nothing. It throws the `ReadError` that `checkOutputs` would if there is no such operation, two have the
+ID, the publisher removed it or it has no JSON reply. It also throws if a reference on the way to the
+schema cannot be followed. If the schema itself is such a reference, the result is one `unknown` entry.
+
+```ts
+const { entries, complete } = describeReply(contract, 'getStationReport');
+const choices = entries.filter(entry => entry.canRead);
+```
+
+The entries are in breadth-first document order. A reply and each list's items have an empty
+`path`. For a field inside a list, `lists` gives the path to each enclosing list in order,
+starting from the reply. Each later path starts from the preceding list's row, and `path`
+starts from the innermost row. A `nullable` flag describes that value or an object along
+`path`. Lists and rows carry their own nullability on their own entries. The type decides, so
+OpenAPI 3.0's own `nullable` keyword [counts for nothing](publisher-contract.md#always-required), as in a read.
+
+A field can carry a `label`, `description`, `scope`, `unit`, `format`, and the `values`
+of listed text. Each is the nearest one stated, and is absent if there is none. The exceptions are the
+unit, which is also absent if several are stated, and the scope. A number, an integer or text that lists its values has
+`scope: null` if it states no scope, and no `scope` if its scopes disagree. An entry does not say whether the field can be missing from a
+reply. `values` holds the text that `enum` and `const` leave, even if [a read refuses](publisher-contract.md#always-required) how they are written. If
+they leave none, `values` is absent and `complete` is false. Objects and lists have entries too. Their labels can name groups in an app, but cannot be used to ask for a value.
+Every entry has an `extra` object with the publisher's [extension keys](publisher-contract.md#reply-extension-keys).
+
+`canRead` says whether [`checkOutputs`](#when-the-host-makes-the-call) in a fresh session would
+select this very place, using a request for this field alone with its label, scope and unit or
+values, and no contexts. Use `type: 'number'` for integers and a series with `key: null` and one
+column for a field in a list. Fields inside two or more lists have `canRead: false`. Objects and
+lists omit the flag. Check the resulting choices together when building a multi-output request,
+and use the normal reply checks before displaying a read. A session that has learned from
+earlier reads can reach a different result.
+
+When `complete` is false, the list leaves something out. An `unknown` entry marks a place that is not opened:
+
+- a definition inside itself, or a reference that cannot be followed
+- a map, or an object whose `properties` is missing or empty, unless `additionalProperties` is false
+- a schema with only a combination, such as `allOf`, `oneOf`, `if` or an `anyOf` of more than one schema besides null
+- more than one type besides null
+- the items of a list that uses `prefixItems`, because its first items can have another shape
+- anything else that says too little, such as an empty schema
+
+A schema that states its own type or fields beside a combination or a map is listed by what it states. The rest is left
+out, so `complete` is false. The same goes for the items of a schema that has fields and `items` or `prefixItems` but no `type`. `complete` covers what the contract declares. A reply can still hold a field that the contract does not mention,
+unless `additionalProperties` is false.
+
+The walk visits at most 10,000 places. Cladogen still compares the whole reply for ties and broken
+references when it checks whether a field can be read. The call is synchronous, and that comparison is made once for each
+different request, so the time grows with the square of the number of fields that have their own label. On a desktop,
+[1,000 such fields took 0.45 s and 3,000 took 3.5 s](research/2026-12-30-reply-inventory-size.md#many-different-labels). Keep the result for each
+contract version if a reply has that many.
+
+Save a choice by its request (label, scope, type, and unit or values) and look it up again when
+the contract version changes. Paths apply to a single version. If an app follows a path itself
+for display, it must check the value's type and the reply's contract version itself.
+
 ## When a read fails
 
 A refusal is a `ReadError`. `read` throws it and `readAsync` rejects with it. Branch on `code`, which is stable. Messages are for people and can

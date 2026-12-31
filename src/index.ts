@@ -8,6 +8,7 @@ export type {
   SeriesLocation,
 } from './contract';
 export type { Row } from './decode';
+export { describeReply, type ReplyDescription, type ReplyEntry } from './describe-reply';
 export { validate } from './engine';
 export { type FailureCode, type FailureStage, type FailureTarget, ReadError } from './errors';
 export type {
