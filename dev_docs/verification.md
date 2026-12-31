@@ -327,8 +327,9 @@ with [a bug that CI can run](decisions/2026-12-30-block-over-a-lost-check-only-w
 [Co-review runs the agent and CI judges the review](decisions/2026-12-30-run-the-agent-in-co-review.md). Co-review follows the
 rules in [`.github/test-review.md`](../.github/test-review.md) and posts the review as a comment.
 
-**The job is optional for now.** A red one does not stop a merge, and the owner still reads every test change. Its
-[timing trial](research/2026-12-30-test-review-trial.md#result) did not meet the rule for making it required.
+**`test-review` is a required check on `main`,** so a red one stops a merge. The owner still approves the merge of each test change. The
+[decision to require it](decisions/2026-12-30-require-test-review.md) says how its next five pull requests are judged, and what
+would bring back the question of switching it off.
 
 It passes if the change needs no review, or if the review for this commit and base branch holds up. It reads only the newest
 such review from an account that can push here. It is red while a check or the review is missing. The log then says "WAITING FOR",
@@ -415,11 +416,12 @@ Each entry in `promises` has:
 
 Each entry in `droppedDetails` has:
 
-| Field              | Holds                                                                                             |
-| ------------------ | ------------------------------------------------------------------------------------------------- |
-| `id`               | A short name for the other entries to use, which no promise has                                   |
-| `document`, `text` | The words that give the detail, as they are on the base branch. Never from `dev_docs/promises.md` |
-| `lostMutants`      | As for a broken promise                                                                           |
+| Field              | Holds                                                                                               |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| `id`               | A short name for the other entries to use, which no promise has                                     |
+| `document`, `text` | The words that give the detail, as they are on the base branch. Never from `dev_docs/promises.md`   |
+| `limitedBy`        | Only if the document still says `text`: the words that the change adds there to limit or correct it |
+| `lostMutants`      | As for a broken promise                                                                             |
 
 Each entry in `bugs` has:
 
@@ -451,7 +453,8 @@ Give one if an old test that shows a loss no longer passes on the new `src`, suc
 Only tests that fail count. A bug that makes a test crash, never end or fail to load shows nothing, so give another one. The old tests in
 the slow files are not asked about a bug that is given for a new test.
 
-A quotation is words from a Markdown file as it is on the base branch, where the pull request starts. Line breaks do not matter.
+A quotation is words from a Markdown file as it is on the base branch, where the pull request starts. Only `limitedBy` quotes the
+file as it is in the pull request, and its words must not be in the base branch's version. Line breaks do not matter.
 
 #### When a test review fails
 
@@ -474,7 +477,7 @@ Otherwise the log lists the conditions, and each failure says who clears it.
 | The review answers for every promise                                | The reviewing agent | Answer for each one that the log names                       |
 | `dev_docs/promises.md` has the right form                           | The author          | Correct the file                                             |
 | Every broken promise has its own entry changed or removed           | The author          | Put the behaviour back, or change the entry                  |
-| Every quotation is in its document on the base branch               | The reviewing agent | Quote the document exactly                                   |
+| Every quotation is in the right version of its document             | The reviewing agent | Quote the document exactly                                   |
 | No document contradicts an expected answer                          | The author          | Correct the test, or the code that gives that answer         |
 | Every lost mutant belongs to a broken promise or a dropped detail   | The author          | Put the check back                                           |
 | Every bug and fitted test applies, and every bug gives a result     | The reviewing agent | Correct the patch, or give another bug                       |
@@ -482,7 +485,7 @@ Otherwise the log lists the conditions, and each failure says who clears it.
 | Every bug given for a new test breaks it                            | The reviewing agent | Give another bug, or leave `bug` out if none breaks the test |
 | Every new test that no mutant breaks has a bug that does            | The author          | Change the test so that it checks something, or take it out  |
 | No bug shows a lost check                                           | The author          | Put the check back                                           |
-| The pull request changes the document of every detail that it drops | The author          | Put the checks back, or take the detail out of the document  |
+| The pull request changes the document of every detail that it drops | The author          | Put the checks back, or correct the document                 |
 
 It ends with exit code 2 if the reviewing agent has something to correct. It ends with 1 if the review is sound and the pull request does not
 pass, or if it could not finish.

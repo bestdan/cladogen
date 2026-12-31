@@ -112,6 +112,7 @@ function formProblems(review) {
   }
   for (const [detail, at] of details) {
     text(detail, at, 'id', 'document', 'text');
+    if (detail.limitedBy !== undefined) text(detail, at, 'limitedBy');
     if (detail.document === promisesFile) {
       problems.push(`${at}: answer for an entry of ${promisesFile} in \`promises\``);
     }
@@ -189,14 +190,26 @@ function quotationProblems(review, documents) {
     ...review.newTests.flatMap(test => test.quotes.map(quote => [nameOf(test), quote])),
     ...review.droppedDetails.map(detail => [`the detail ${detail.id}`, detail]),
   ];
-  return quotes.flatMap(([where, { document, text }]) => {
-    const content = documents.old(document);
-    if (content === undefined) {
-      return [`${where}: ${document} is not a document on the base branch`];
-    }
-    return holds(content, text) ? [] : [`${where}: ${document} does not say "${text}"`];
-  });
+  return [
+    ...quotes.flatMap(([where, { document, text }]) => {
+      const content = documents.old(document);
+      if (content === undefined) {
+        return [`${where}: ${document} is not a document on the base branch`];
+      }
+      return holds(content, text) ? [] : [`${where}: ${document} does not say "${text}"`];
+    }),
+    ...review.droppedDetails.filter(d => d.limitedBy !== undefined && !isLimited(d, documents))
+      .map(({ id, document, limitedBy }) =>
+        `the detail ${id}: this pull request does not add "${limitedBy}" to ${document}`
+      ),
+  ];
 }
+
+// Whether the pull request adds the words that limit a detail. Words that were there before limited it before too, so
+// they say nothing of what this drops.
+const isLimited = ({ document, limitedBy }, documents) =>
+  limitedBy !== undefined && holds(documents.now(document) ?? '', limitedBy)
+  && !holds(documents.old(document) ?? '', limitedBy);
 
 // The entries of dev_docs/promises.md on the base branch as it is now, where this pull request started, and in it now.
 function promisesIn({ old, now }) {
@@ -297,7 +310,7 @@ async function judge({ versions, changed, commit, promises }) {
   // A bug can change the files that these read.
   const misquoted = review && quotationProblems(review, documents);
   const stillPromised = review && review.droppedDetails
-    .filter(({ document, text }) => holds(documents.now(document) ?? '', text))
+    .filter(d => holds(documents.now(d.document) ?? '', d.text) && !isLimited(d, documents))
     .map(p => `${p.document} still says "${p.text}". Put the checks back, or change it`);
 
   // This is last, so nothing that a bug does to a file can change what the rest found.
@@ -365,7 +378,7 @@ async function judge({ versions, changed, commit, promises }) {
       problems: review && unchangedPromises,
     },
     {
-      name: 'Every quotation is in its document on the base branch',
+      name: 'Every quotation is in the right version of its document',
       who: 'reviewer',
       problems: misquoted,
     },
@@ -451,8 +464,11 @@ function report({ conditions, review, lost, notes }) {
 
   if (review?.droppedDetails.length) {
     console.log('\nThis drops these details, which are not promises. This does not fail:');
-    for (const { document, text } of review.droppedDetails) {
+    for (const { document, text, limitedBy } of review.droppedDetails) {
       console.log(`  - ${show(document)}: "${show(text)}"`);
+      if (limitedBy !== undefined) {
+        console.log(`    The review says that this limits it: "${show(limitedBy)}"`);
+      }
     }
   }
 

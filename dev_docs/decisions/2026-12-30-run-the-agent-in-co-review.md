@@ -6,6 +6,10 @@ convention: ../verification.md
 
 # Run the agent in co-review, and check its result in this repository's CI
 
+> [!NOTE]
+> 2026-12-30: a [second round](../research/2026-12-30-test-review-second-round.md) missed the first trial's limit too, because of blocks
+> that came late and not because of where the agent runs. [Another rule](2026-12-30-require-test-review.md) has replaced that limit.
+
 ## Context
 
 Co-review already runs where agents are signed in. Running the agent in GitHub Actions would need a paid model key in a public
