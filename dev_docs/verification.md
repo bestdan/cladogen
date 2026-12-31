@@ -364,7 +364,10 @@ Only the owner does this, in one pull request that does both of these:
 It takes effect once that is on the base branch. A pull request cannot do this for itself, because co-review, the job and the
 lander all read these files from there. A job that is already red turns green when it next starts, such as after a push.
 
-To turn the review on again, put both back together.
+To turn the review on again, take two steps, because a pass from while the review was off still counts:
+
+1. **Restore `.github/test-review.md`,** and leave `auto: []`.
+2. **Update every open pull request from `main`,** so that `test-review` runs again on it. Only then restore the paths in `auto`.
 
 #### Judge a review yourself
 

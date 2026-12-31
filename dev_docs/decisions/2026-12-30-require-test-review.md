@@ -7,8 +7,8 @@ convention: ../verification.md
 # Require test review, and judge it by its blocks
 
 > [!NOTE]
-> 2026-12-31: Deleting `.github/test-review.md` is no longer enough to switch the check off. The same pull request must
-> [stop test and README changes from landing by themselves](../verification.md#turn-the-review-off).
+> 2026-12-31: Deleting `.github/test-review.md` still switches the check off, but agents may now land test and README changes. So the
+> same pull request must also [stop those from landing by themselves](../verification.md#turn-the-review-off). Nothing enforces that.
 
 ## Context
 
