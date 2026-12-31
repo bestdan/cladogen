@@ -109,7 +109,26 @@ function valuesReader() {
   };
 }
 
-function describePlace(place: Place, follow: Follow, valuesOf: ReturnType<typeof valuesReader>) {
+// Copies the objects and lists in an `x-` key's value, for the same reason. Cladogen reads such keys too.
+function valueCopier() {
+  const copies = new Map<object, unknown>();
+  const copy = (value: unknown): unknown => {
+    if (typeof value !== 'object' || value === null) return value;
+    const made = copies.get(value) ?? (Array.isArray(value)
+      ? value.map(copy)
+      : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copy(item)])));
+    copies.set(value, made);
+    return made;
+  };
+  return copy;
+}
+
+function describePlace(
+  place: Place,
+  follow: Follow,
+  valuesOf: ReturnType<typeof valuesReader>,
+  copy: ReturnType<typeof valueCopier>,
+) {
   const { lists, path } = place;
   const written = record(place.written);
   const parts: Json[] = [];
@@ -172,7 +191,7 @@ function describePlace(place: Place, follow: Follow, valuesOf: ReturnType<typeof
   if (scope !== undefined && (scope !== null || asksForScope)) entry.scope = scope;
   for (const part of parts) {
     for (const key of Object.keys(part)) {
-      if (key.startsWith('x-') && !Object.hasOwn(extra, key)) extra[key] = part[key];
+      if (key.startsWith('x-') && !Object.hasOwn(extra, key)) extra[key] = copy(part[key]);
     }
   }
   const parent = { parts, parent: place.parent };
@@ -219,15 +238,32 @@ function requestFor(
   }
 }
 
+// Numbers each different list of values. A list can be long, and many requests can ask for the same one.
+function valuesNumberer() {
+  const lists = new Map<string[], number>();
+  const contents = new Map<string, number>();
+  return (values: string[]) => {
+    const known = lists.get(values);
+    if (known !== undefined) return known;
+    const content = JSON.stringify(values);
+    const number = contents.get(content) ?? contents.size;
+    contents.set(content, number);
+    lists.set(values, number);
+    return number;
+  };
+}
+
 function readablePlaces(called: ReturnType<typeof calledOperation>) {
   const operationId = called.operation.operationId;
   const prior: Prior = new Map();
+  const numberOf = valuesNumberer();
   const answers = new Map<string, { list?: string[]; path: string[] } | undefined>();
   return (entry: ReplyEntry) => {
     const wanted = requestFor(entry);
     if (!wanted) return false;
     const [list] = entry.lists;
-    const key = JSON.stringify([list !== undefined, wanted]);
+    const values = entry.values && numberOf(entry.values);
+    const key = JSON.stringify([list !== undefined, { ...wanted, values }]);
     if (!answers.has(key)) {
       try {
         const outputs = list ? [{ name: 'series', key: null, columns: [wanted] }] : [wanted];
@@ -261,6 +297,7 @@ export function describeReply(contract: OpenApiDocument, operationId: string): R
   const { root, follow } = schemaOfReply(called.operation);
   const canRead = readablePlaces(called);
   const valuesOf = valuesReader();
+  const copy = valueCopier();
   const entries: ReplyEntry[] = [];
   let complete = true;
   let level: Iterable<Place>[] = [[{ written: root, lists: [], path: [] }]];
@@ -269,7 +306,7 @@ export function describeReply(contract: OpenApiDocument, operationId: string): R
     for (const places of level) {
       for (const place of places) {
         if (entries.length === maxPlaces) return { entries, complete: false };
-        const { entry, partial, children } = describePlace(place, follow, valuesOf);
+        const { entry, partial, children } = describePlace(place, follow, valuesOf, copy);
         complete &&= !partial && entry.type !== 'unknown';
         if (entry.type === 'object' || entry.type === 'list') next.push(children());
         else entry.canRead = canRead(entry);

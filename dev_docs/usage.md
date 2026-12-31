@@ -414,7 +414,7 @@ When `complete` is false, the list leaves something out. An `unknown` entry mark
 - anything else that says too little, such as an empty schema
 
 A schema that states its own type or fields beside a combination or a map is listed by what it states. The rest is left
-out, so `complete` is false. `complete` covers what the contract declares. A reply can still hold a field that the contract does not mention,
+out, so `complete` is false. The same goes for the items of a schema that has fields and `items` or `prefixItems` but no `type`. `complete` covers what the contract declares. A reply can still hold a field that the contract does not mention,
 unless `additionalProperties` is false.
 
 The walk visits at most 10,000 places. Cladogen still compares the whole reply for ties and broken

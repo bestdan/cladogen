@@ -36,7 +36,7 @@ For a number on a screen, the worst result is a plausible wrong one.
 | Same contract and history, same choice of field | Yes                     | Not guaranteed       | Yes                                       |
 | If the evidence is unclear                      | Breaks, or reads on     | May guess            | Refuses, and says why                     |
 | What the publisher must do                      | Keep old versions alive | Describe its tools   | [State what each value means](#the-price) |
-| Finds and offers new things                     | No                      | Yes                  | [Not yet](#what-is-not-solved)            |
+| Finds and offers new things                     | No                      | Yes                  | [In replies](#what-is-not-solved)         |
 
 ## The idea
 
@@ -178,8 +178,9 @@ No real publisher has adopted this, and no measurement shows that it saves work 
 
 ## What is not solved
 
-- **It can't list what an API offers.** This is the half of MCP that is still missing. An app must know in advance what to ask for. The
-  aim is for an installed app to offer "Wind gust, km/h" when a service adds it, and let a person choose.
+- **It lists only part of what an API offers.** `describeReply` [lists what a reply holds](usage.md#list-what-a-reply-holds), so an installed app
+  can offer "Wind gust, km/h" when a service adds it, and let a person choose. It does not list an operation's inputs, so an app must
+  still know in advance which operations to call and what to send.
 - **The app owns transport and time limits.** [`readAsync`](usage.md#when-the-request-is-asynchronous) waits for the
   app's provider to download contracts and send requests.
 - **Nothing is saved.** What a session learned is lost on restart, so an app that restarts after a label changed is refused.

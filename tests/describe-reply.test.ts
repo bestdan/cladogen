@@ -164,6 +164,8 @@ it('opens a type-less object and lists only locally declared fields next to comb
   });
   const { complete, entries } = describeReply(doc, operationId);
   expect(complete).toBe(false);
+  // With no type, the contract also allows null.
+  expect(entries.slice(0, 2)).toMatchObject([{ nullable: true }, { nullable: true }]);
   expect(entries.map(({ path, type }) => [path, type])).toEqual([
     [[], 'object'],
     [['rain'], 'integer'],
@@ -253,6 +255,18 @@ it('shares one copy of the values of a definition', () => {
   now.values?.push('c');
   expect(state.enum).toEqual(['a', null, 'b']);
   expect(describeReply(doc, operationId).entries[1].values).toEqual(['a', 'b']);
+});
+
+it('copies the value of an extension key', () => {
+  const identity = { id: 'rain', version: '1', notes: [{ by: 'station' }] };
+  const doc = contract(object({ rain: { ...number, 'x-identity': identity } }));
+  const before = JSON.stringify(doc);
+  const extra = describeReply(doc, operationId).entries[1].extra;
+  expect(extra).toMatchObject({ 'x-identity': identity });
+  const copied = extra['x-identity'] as typeof identity;
+  copied.id = 'other';
+  copied.notes[0].by = 'app';
+  expect(JSON.stringify(doc)).toBe(before);
 });
 
 it('keeps nullability on paths through objects and resets it at list rows', () => {
