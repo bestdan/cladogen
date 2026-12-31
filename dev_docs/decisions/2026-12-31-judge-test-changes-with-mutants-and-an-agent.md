@@ -32,7 +32,7 @@ owner need not read the change. `tests/*.test.ts` is back in `auto` in the [merg
 files that the policy reserves by name.
 
 `test-integrity` now lists a missing or renamed test and does not fail over it. The reviewing agent must answer for each one, and
-`lost-checks` fails if a check went with it. Everything else that `test-integrity` fails on stays.
+`lost-checks` fails if the old tests catch a mutant that no test catches now. Everything else that `test-integrity` fails on stays.
 
 ## Consequences
 
@@ -55,8 +55,8 @@ This does not switch agent landing on. Only the owner does that.
 
 ## Confirmation
 
-The ruleset of `main` requires all three checks. Nothing tests that `test-integrity` lists a missing test without failing. It was seen to do
-so on a throwaway pull request before this was adopted.
+The ruleset of `main` requires all three checks. [A test](../../scripts/test-integrity.test.mjs) checks that `test-integrity`
+lists a renamed test without failing, and still fails if code no longer runs.
 
 ## Alternatives
 

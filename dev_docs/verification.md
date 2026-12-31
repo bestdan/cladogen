@@ -429,6 +429,8 @@ Each entry in `oldTests` has:
 | `promise`      | For `promise dropped`: the `id` of a broken promise or in `droppedDetails`                              |
 | `reason`       | For `not needed`: why                                                                                   |
 
+A renamed test needs an entry here, because its old name is gone. It is `replaced` by the test with the new name.
+
 Each entry in `promises` has:
 
 | Field         | Holds                                                                                                          |
