@@ -107,9 +107,10 @@ to do, do the most useful part.
 
 ### Measure the saving first
 
-**Draft the whole edit, run `dprint fmt` on the file, and count the lines before you prove anything.** Proofs are the costly part, and
-formatting often takes back half of what you expected to save. If the draft saves less than [step 3](#3-look-for-something-worth-changing)
-asks for, undo the setup and finish. Then make the removals again one at a time, each with its proof.
+**Draft the whole edit, run `dprint fmt` on the file, and count the lines before you prove anything.** If it is meant to save time, run the
+file too, and compare the `Time`. Proofs are the costly part, and formatting often takes back half of what you expected to save. If the
+draft saves less than [step 3](#3-look-for-something-worth-changing) asks for, undo the setup and finish. Then make the removals again one
+at a time, each with its proof.
 
 ### Merge tests into a table
 
@@ -145,9 +146,9 @@ copy="$(mktemp -d)" && git ls-files -z | tar -c --null -T - | tar -x -C "$copy" 
 **To run both tests at once,** save the file as it was on `origin/main` in the copy under a new name, such as `tests/before.test.ts`. This
 also does the first check below in the same run, once the change is final.
 
-Edit `src` there, and run `node --run test -- tests/<name>.test -t '<test name>'` in the copy. `-t` takes a regular expression, so check
-that it ran the test that you mean. When `toThrow` gets the wrong error, Jest shows the line in `src` that threw, so look for the assertion
-in the stack trace.
+Edit `src` there, and run `node --run test -- tests/before.test tests/<covering file>.test -t '<old name>|<covering name>'` in the copy. The
+covering file is the one that you picked, unless the test is in another. `-t` takes a regular expression, so check that it ran both tests.
+When `toThrow` gets the wrong error, Jest shows the line in `src` that threw, so look for the assertion in the stack trace.
 
 ### Check the result
 
@@ -161,7 +162,8 @@ If a check fails because of your change, fix it once. If it fails again, undo th
 ## 6. Open the pull request
 
 Commit only the file, by name, and push the branch. Open a **draft**. Its title starts with `test(tidy):`, because step 1 finds it by that,
-and ends with `[N/A]`. Never change that start. The text gives:
+and ends with `[N/A]`. Give the commit the same subject, because GitHub uses that on `main` when there is only one commit, and step 2 reads
+it there. Never change that start. The text gives:
 
 - What got cheaper, in a sentence or two.
 - The number of tests, the lines and the time, before and after.
@@ -177,10 +179,10 @@ The repository is public. Give no name of a private repository or machine, and n
 
 1. Run `/workflow-skills:co-review --non-interactive <pull request>`. It also posts the review that `test-review` waits for.
 2. Wait until every required check has finished on the last commit: `verify`, `test-integrity`, `lost-checks`, `test-review` and
-   `co-review`.
-3. **If anything fails, fix it once,** in one commit, and do steps 1 and 2 again. What to do is in ["When `lost-checks` fails"](../verification.md#when-lost-checks-fails) and ["When a test review fails"](../verification.md#when-a-test-review-fails). For a
-   lost check, put the old test back. Do not argue that it was not needed. A job that broke for a reason outside this change can be run
-   again, and that counts as the fix.
+   `co-review`. One that has not finished after two hours counts as failed.
+3. **If anything fails, fix it once,** in one commit, and do steps 1 and 2 again. A commit that co-review makes by itself is not your one
+   fix. What to do is in ["When `lost-checks` fails"](../verification.md#when-lost-checks-fails) and ["When a test review fails"](../verification.md#when-a-test-review-fails). For a lost check, put the old test back. Do not argue that it was not needed. A job
+   that broke for a reason outside this change can be run again, and that counts as the fix.
 4. **If anything fails again,** close the pull request with a comment that says why, delete its branch, and finish.
 5. Mark it ready. If you were told to go on although agent landing is off, finish here.
 6. Run the lander, `scripts/land-pr.sh <number>` in the `workflow-skills` plugin. It lands the pull request, or prints why it holds. Treat a
@@ -190,8 +192,8 @@ If you cannot run the review or the lander at all, close the pull request and sa
 
 ## 8. Report
 
-**To finish,** remove the worktree, its local branch and every copy that you made, unless the pull request is still open. Then end with a
-short report, and stop:
+**To finish,** remove every copy that you made. Remove the worktree and its local branch too, unless the pull request is still open. Then
+end with a short report, and stop:
 
 - The file, and how it was picked.
 - What changed: the number of tests, the lines and the time, before and after, and the link. **Or that nothing was worth changing,** with
