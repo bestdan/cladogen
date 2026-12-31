@@ -297,7 +297,9 @@ async function checkPlantedBugs(suite) {
   const [slow, others] = [true, false].map(want =>
     [...testFiles.keys()].filter(f => isSlow(f) === want)
   );
-  if (!slow.length) throw Error('no test ran from a slow file, named in isSlow');
+  for (const file of ['tests/reuse-default.test.ts', 'tests/reuse-wrapped.test.ts']) {
+    if (!slow.includes(file)) throw Error(`no test ran from ${file}`);
+  }
   const broken = [];
 
   // Some tests read files from the repository. The copy has no .git, because it holds the files in `unread` too.
