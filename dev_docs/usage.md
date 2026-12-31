@@ -40,13 +40,13 @@ import { type AsyncProvider, session } from 'cladogen';
 const source: AsyncProvider = {
   async discover() {
     const response = await fetch(base + '/openapi.json', { signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) throw new Error('contract: ' + response.status);
+    if (response.status !== 200) throw new Error('contract: ' + response.status);
     return response.json();
   },
   async dispatch({ path, query }) {
     const url = base + path + '?' + new URLSearchParams(query);
     const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) throw new Error('reply: ' + response.status);
+    if (response.status !== 200) throw new Error('reply: ' + response.status);
     const contractVersion = response.headers.get('contract-version') ?? undefined;
     return { contractVersion, body: await response.json() };
   },
@@ -59,11 +59,18 @@ const { amount } = await client.readAsync('A', source, requirement);
 The example takes the version from a header. The provider can get it [elsewhere in the reply](publisher-contract.md).
 Every refusal from `readAsync` is a rejected promise.
 
-**You must limit the time of `discover`,** as above. Cladogen has no timer. If a download never ends, every read that needs the contract
-waits until the app cancels it. Limit the time of `dispatch` too, although a hung one holds up only its own read.
+Cladogen doesn't merge identical reads or limit how many requests run at once. Each read that sends one makes its own
+`dispatch` call, so do either of those in `dispatch` if you need it.
 
-Reads that need the same provider's contract share one download, including a failure. The next read that needs it can try
-again. A read with a usable contract can proceed during a download. Pass the same provider for each read under one name.
+**You must limit the time of `discover`,** as above. Cladogen has no timer. If a download never ends, every read that needs the contract
+waits unless the app cancels the read. The [Expo example](../example/index.tsx) gives discovery its own ten-second
+timer. Limit the time of `dispatch` too. A hung dispatch holds up only its own read.
+
+Asynchronous reads that need the same provider's contract [share one download](decisions/2026-12-30-share-asynchronous-contract-downloads.md),
+including its failure. The next read that needs it can try
+again. A read that can use the held contract proceeds during a download. A synchronous `read` that needs discovery calls
+its own provider immediately. If it installs a contract while an asynchronous download is pending, that download leaves
+the synchronous installation in place. For one provider name, make sure each source talks to the same publisher.
 
 Pass `{ signal }` as the fourth argument to stop waiting when the app no longer needs a read.
 
@@ -74,20 +81,23 @@ const reading = client.readAsync('A', source, requirement, { signal: screen.sign
 screen.abort();
 ```
 
-The read rejects with the signal's own reason, even if the provider keeps running. React Native 0.88.2's `AbortSignal` has a
-`reason`. A signal without a `reason` rejects the read with `undefined`. Check `signal.aborted` before handling a failure, as in the
-[Expo example](../example/index.tsx). Cladogen ignores a reply that arrives after cancellation.
-If other reads still need a shared download, it continues for them. If all its waiters cancel, the next read that needs
-the contract starts another download, and Cladogen ignores the dropped download's result. The provider still controls the lifetime of
-its network requests. The exported `CancelSignal` type describes the part of an `AbortSignal` that Cladogen uses.
+The read rejects with the signal's own reason, even if the provider keeps running. A signal without a `reason` rejects the read
+with `undefined`. Check `signal.aborted` before handling a failure, as in the Expo example. Cladogen ignores a reply that arrives
+after cancellation. If other reads or an update still need a shared download, it continues for them. When the last waiter cancels,
+the next read that needs the contract starts another download, and Cladogen ignores the dropped download's result. The provider
+controls the lifetime of its network requests. The exported `CancelSignal` type describes the part of an `AbortSignal` that Cladogen uses.
 
 **Don't give a read's signal to `discover`.** Other reads can be waiting for the same download, and they would fail with it. Give
 `discover` only its own time limit.
 
-When a reply arrives, the session checks its version and selects again using its current contract and learned IDs. It reads
+When a reply arrives, the session checks its version and [selects again](decisions/2026-12-30-check-a-reply-on-delivery.md)
+using its current contract and learned IDs. It reads
 the reply if that selection leads to the exact request it sent. A newer contract can lead to the same request and a different
-field. A reply from a replaced version is refused as `stale_reply` without another download. Once a reply indicates an unknown
-version or supplies none, new sends wait for discovery. Replies already in flight can still use the held contract until it is replaced.
+field. If a reply names the version used to send its request and the session has since replaced that version, Cladogen refuses
+it as `stale_reply` without another download. A reply with no version, or with a version that matches neither the request nor the
+held contract, makes new sends wait for discovery. Replies already in flight can still use the held contract until it is replaced.
+A download shared only by reads can reinstall the held version even after a reply indicates a change. The read whose reply names
+a different version then gets `stale_reply` before decoding the body.
 
 Each read uses a snapshot of its requirement. The host can edit the object while the read waits. The read checks the live
 `allowedProviders` before sending and when the reply arrives. Permission withdrawn before the send gives `permission_denied`,
@@ -114,9 +124,9 @@ need the contract. Reads with a usable contract can proceed while it runs. A fai
 Reads waiting on the download still receive its failure at their own stage.
 
 An update succeeds only if the session has a usable contract when it finishes. A later reply can still show that the contract is out
-of date. If a reply names another version while the source is answering, an answer that gives the held version may be older than the
-reply. The update then fails, and the next read downloads the contract, unless a synchronous read has installed a usable one in the
-meantime.
+of date. If a reply makes the contract unusable during a shared download with an update, returning `'unchanged'` or a document that
+names the held version leaves it unusable. If it is still unusable when the update finishes, the update fails and the next read that
+needs the contract discovers again.
 
 Each read still checks its reply against the contract. Everything the session holds is in memory, so a new session starts empty.
 
@@ -360,7 +370,7 @@ document's `info.title`. The operation can use any method, and its inputs can ta
 
 ## When a read fails
 
-A refusal throws a `ReadError`. Branch on `code`, which is stable. Messages are for people and can
+A refusal is a `ReadError`. `read` throws it and `readAsync` rejects with it. Branch on `code`, which is stable. Messages are for people and can
 change. `stage` says where the read stopped, `target` names the affected operation, input role,
 output or column, `dispatched` says whether Cladogen attempted a request, and `action` describes the remedy. For
 [a call the host made](#when-the-host-makes-the-call), `dispatched` is always false. It does not mean that nothing was called.
@@ -380,8 +390,8 @@ output or column, `dispatched` says whether Cladogen attempted a request, and `a
 | `invalid_reply`           | Show no value and investigate the provider's response                                                                                                                                                |
 | `provider_failed`         | Apply the host's own retry policy. `cause` holds the provider's error                                                                                                                                |
 
-- A failure at stage `refresh` means a reply named another contract version and rediscovery then failed. The next read
-  discovers again.
+- A failure at stage `refresh` means that a reply carried an unexpected version or omitted it, and rediscovery failed. The next read
+  that needs the contract discovers again.
 - Public fields contain only fixed text and names the caller chose. They omit input values, replies
   and publication prose. `cause` is the provider's own error and can contain any of them, so redact
   it before logging.

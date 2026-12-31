@@ -6,6 +6,10 @@ convention: ../verification.md
 
 # Adopt tla-ts by a rubric, starting with a manual pilot
 
+> [!NOTE] 2026-12-30: The [overlap experiment](../research/experiments/overlapping-reads/README.md) compared
+> Quint again and used tla-ts with deliveries as actions. The [overlap decision](2026-12-30-search-overlapping-reads.md)
+> applies the same rubric.
+
 ## Context
 
 [tla-ts](https://github.com/aidenybai/tla-ts) model checks TypeScript without a second model to maintain,

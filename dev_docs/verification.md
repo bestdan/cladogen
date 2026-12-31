@@ -46,10 +46,11 @@ PROPERTY_SEED=$(date +%s) PROPERTY_RUNS=10000 pnpm test reuse
 ```
 
 For changes to overlapping reads, also search [the overlap property](../tests/overlap.test.ts). It runs random
-orders of reads, downloads, replies, lessons and withdrawn permissions. After each step it compares every request, download and
+orders of reads, updates, downloads, replies, lessons and withdrawn permissions. After each step it compares every request, download and
 result with a separate model of the rule, which makes a fresh proposal for each selection. CI runs 2,400 orders, about half of them
 without cancel signals and two thirds without an update. The test fails if they reach any listed state fewer than ten times,
-such as an overtaken reply, a shared download or a read that follows a changed contract.
+such as an overtaken reply, a shared download, a failed update that leaves a contract usable or a read that follows a changed contract.
+The same file has examples for cancellation and for mixing synchronous and asynchronous reads of one provider.
 
 ```sh
 OVERLAP_SEED=$(date +%s) OVERLAP_RUNS=10000 pnpm test overlap
@@ -57,7 +58,9 @@ OVERLAP_SEED=$(date +%s) OVERLAP_RUNS=10000 pnpm test overlap
 
 To replay, pass the failure's seed and path as `OVERLAP_SEED` and `OVERLAP_PATH`. For the manual model check, start from
 [the overlap experiment](research/experiments/overlapping-reads/README.md). Its runner uses the historical prototype.
-Use the delivery harness against the changed runtime when checking new code.
+For changes to the overlap rule, adapt the harness to the changed runtime and model each delivery as an action.
+The experiment's [results](research/experiments/overlapping-reads/README.md#result) and
+[limits](research/experiments/overlapping-reads/README.md#limits) give the bounds of the prototype evidence.
 
 ## Check real documents
 
@@ -124,13 +127,13 @@ Use it when **all four** are true:
 3. **The rule can be stated from outside,** as requests, values and refusals.
 4. **A miss would be silent.** The caller would get a wrong value or a request it did not authorize, not an error.
 
-| Change                                                       | Use                                                                 |
-| ------------------------------------------------------------ | ------------------------------------------------------------------- |
-| A new session operation, or a change to refresh or learning  | Property test, then tla-ts                                          |
-| A new cache key or eviction rule                             | Property test. Add tla-ts if a sequence of calls could break it     |
-| Matching, labels, units or scopes in `validate` or `propose` | Examples and the property test. Their inputs are too varied to list |
-| Asynchronous reads or shared downloads                       | Overlap property, then tla-ts with deliveries as actions            |
-| Speed, wording or types                                      | Neither                                                             |
+| Change                                                       | Use                                                                  |
+| ------------------------------------------------------------ | -------------------------------------------------------------------- |
+| A new session operation, or a change to refresh or learning  | Property test, then tla-ts                                           |
+| A new cache key or eviction rule                             | Property test. Add tla-ts if a sequence of calls could break it      |
+| Matching, labels, units or scopes in `validate` or `propose` | Examples and the property test. Their inputs are too varied to list  |
+| Asynchronous reads or shared downloads                       | Overlap property, then manual tla-ts for changes to the overlap rule |
+| Speed, wording or types                                      | Neither                                                              |
 
 ### Is a run worth trusting?
 
@@ -142,7 +145,7 @@ A pass counts only if every answer is yes:
 - **Does plain replay agree** at a small depth?
 - **Did every exported action run?** A run can exit 0 after skipping one. The runner reports it.
 
-Report the bounds with the result. Turn any violation into an example in `tests/reuse.ts` first,
+Report the bounds with the result. Turn any violation into an example in the relevant test (`tests/reuse.ts` or `tests/overlap.test.ts`) first,
 because it may be a mistake in the harness or the tool.
 
 ### Is the tool ready for more?
