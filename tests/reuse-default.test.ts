@@ -1,9 +1,13 @@
 import { expect, it } from '@jest/globals';
 import { evolve } from '../dev_docs/research/experiments/weather/evolving';
 import { type Prior, propose, type Request, session, type UpdateSource } from '../src';
-import { ask, attempt, plain, reply, searchWith } from './reuse';
+import { ask, attempt, plain, reply, search } from './reuse';
 
-searchWith('default');
+it(
+  'reads what a fresh proposal from the same evidence would, whatever the cache holds (default proposer)',
+  () => search('default'),
+  3_600_000,
+);
 
 it('warms a session without teaching it and preserves bindings on an unchanged update', async () => {
   const doc = evolve('A', plain);

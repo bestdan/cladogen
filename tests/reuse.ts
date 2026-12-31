@@ -1,4 +1,4 @@
-import { expect, it } from '@jest/globals';
+import { expect } from '@jest/globals';
 import * as fc from 'fast-check';
 import { isDeepStrictEqual } from 'node:util';
 import { requirement } from '../dev_docs/research/experiments/weather/client/requirement';
@@ -1212,23 +1212,18 @@ const examples = [
 const seed = process.env.PROPERTY_SEED;
 const runs = process.env.PROPERTY_RUNS;
 const path = process.env.PROPERTY_PATH;
-// Each proposer has a test file of its own, so that Jest can run both searches at the same time.
-export function searchWith(proposer: Proposer) {
-  it(
-    `reads what a fresh proposal from the same evidence would, whatever the cache holds (${proposer} proposer)`,
-    async () => {
-      const reached: Record<string, number> = {};
-      await fc.assert(
-        fc.asyncProperty(worlds, world =>
-          run(world, proposer, state => {
-            reached[state] = (reached[state] ?? 0) + 1;
-          })),
-        { seed: Number(seed ?? 1), numRuns: Number(runs ?? 800), path, examples },
-      );
-      if (runs) console.log(proposer, reached);
-      // A state the search stops reaching is one the property no longer checks.
-      if (!path) expect(proposers[proposer].filter(state => !(reached[state] >= 5))).toEqual([]);
-    },
-    3_600_000,
+// Each proposer has a test file of its own, so that Jest can run both searches at the same time. Those files hold the
+// call to `it`, because test-review.mjs finds only tests that are written in a test file.
+export async function search(proposer: Proposer) {
+  const reached: Record<string, number> = {};
+  await fc.assert(
+    fc.asyncProperty(worlds, world =>
+      run(world, proposer, state => {
+        reached[state] = (reached[state] ?? 0) + 1;
+      })),
+    { seed: Number(seed ?? 1), numRuns: Number(runs ?? 800), path, examples },
   );
+  if (runs) console.log(proposer, reached);
+  // A state the search stops reaching is one the property no longer checks.
+  if (!path) expect(proposers[proposer].filter(state => !(reached[state] >= 5))).toEqual([]);
 }
