@@ -70,7 +70,8 @@ A week without a run counts as a turn, because nothing records it. Whoever sched
 **Only read in this step.** Install nothing, and make no worktree yet. Read the file as it is on `origin/main`, the code in `src` that it
 tests, and any other test file that covers the same code. Look for:
 
-- **Tests that take the same path** and differ only in their input or in what they assert. They can become one table, or one test.
+- **Tests that take the same path** and differ only in their input or in what they assert. They can become one table, or one test, if it needs no `if` to
+  tell a value from a refusal.
 - **Slow setup** that is built again for each test although no test changes it. It can be built once.
 - **A test that another one covers,** in any test file, a reserved one included.
 
@@ -88,7 +89,7 @@ together.** Less than that is not worth a review and a full set of checks. Never
 
 ## 4. Set up
 
-Make a worktree from `origin/main` on a new branch, with your harness's own tool if it has one. Never edit the checkout that you started in.
+Make a worktree from `origin/main` on a new branch, with your harness's own tool if it has one, and remove it with the same tool. Never edit the checkout that you started in.
 In the worktree, run `pnpm install --frozen-lockfile`.
 
 Run the file with `just test tests/<name>.test`, because a shorter pattern can match other files too. Write down the number of tests, the `Time`
@@ -102,6 +103,12 @@ needs one of those, leave the test alone.
 
 Keep the whole change under 300 changed lines, counting both added and removed ones. That is the limit in the merge policy. If there is
 more to do, do the most useful part.
+
+### Measure the saving first
+
+**Draft the whole edit, run `dprint fmt` on the file, and count the lines before you prove anything.** Proofs are the costly part, and formatting often
+takes back half of what you expected to save. If the draft saves less than [step 3](#3-look-for-something-worth-changing) asks for, undo the
+setup and finish. Then make the removals again one at a time, each with its proof.
 
 ### Merge tests into a table
 
@@ -147,7 +154,7 @@ trace.
 1. **Plant every bug again, one at a time, in a copy of the final version.** The test that you named for it must still fail.
 2. Run `just fmt`, and then `just check`.
 3. Run the file again, and write down the same three numbers as before.
-4. Read the whole diff. If it no longer saves what [step 3](#3-look-for-something-worth-changing) asks for, undo the setup and finish.
+4. Read the whole diff. If it no longer saves what step 3 asks for, undo the setup and finish.
 
 If a check fails because of your change, fix it once. If it fails again, undo the setup and finish.
 
