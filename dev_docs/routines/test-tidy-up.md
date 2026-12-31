@@ -82,8 +82,9 @@ These are not reasons to change a test:
 - **You would have written it another way.**
 
 Write down each candidate, with the lines or the time that you expect to save. Estimate the time from the code: most tests here take a few
-milliseconds, so only work that is plainly slow can save a second. **Finish here unless they save at least 20 lines or one second
-together.** Less than that is not worth a review and a full set of checks.
+milliseconds, so only work that is plainly slow can save a second. Take off the lines that a new table adds, because an extra column can
+spread each row over several lines. **Finish here unless they save at least 20 lines or one second
+together.** Less than that is not worth a review and a full set of checks. Never add a small change only to reach it.
 
 ## 4. Set up
 
@@ -120,7 +121,8 @@ below.
 Remove one test at a time, and prove each removal before you start on the next. Two tests can each look spare only because of the other.
 
 1. **List everything that the test checks.** Go through each assertion, and through each thing that its input has and other inputs do not. An
-   error's code, `stage`, `target` and `cause` are four things. So are a value and its unit two, and the number of requests is one more.
+   error's code, `stage`, `target` and `cause` are four things. A value and its unit are two, and the number of requests is one more.
+   Include what a shared helper checks, such as the `name` and `action` in `refusal`.
 2. **For each thing, name the test that still checks it.** It must be in the version that you have now, with every earlier removal made.
 3. **For each thing, plant a bug that breaks it,** in a copy as below. Make it a mistake that a later change could really make, and as narrow
    as you can: a bug that breaks everything shows nothing about this one check. Run both tests. **Both must fail, and each on the assertion
@@ -132,6 +134,9 @@ Plant bugs only in a copy, so that `src` in the worktree never changes. This mak
 ```sh
 copy="$(mktemp -d)" && git ls-files -z | tar -c --null -T - | tar -x -C "$copy" && ln -s "$PWD/node_modules" "$copy/node_modules"
 ```
+
+**To run both tests at once,** save the file as it was on `origin/main` in the copy under a new name, such as `tests/before.test.ts`. This also does
+the first check below in the same run, once the change is final.
 
 Edit `src` there, and run `node --run test -- tests/<name>.test -t '<test name>'` in the copy. `-t` takes a regular expression, so check that it ran
 the test that you mean. When `toThrow` gets the wrong error, Jest shows the line in `src` that threw, so look for the assertion in the stack
