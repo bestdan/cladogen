@@ -265,7 +265,7 @@ async function judge({ versions, changed, commit, promises }) {
     ) {
       integrityFailures = failures;
     } else {
-      integrityProblems.push('its result does not list its other failures');
+      integrityProblems.push('its result does not list its failures');
     }
   }
 
@@ -353,7 +353,7 @@ async function judge({ versions, changed, commit, promises }) {
       problems: integrityProblems,
     },
     {
-      name: 'test-integrity reports no other failures',
+      name: 'test-integrity reports no failures',
       who: 'author',
       problems: integrityFailures,
     },

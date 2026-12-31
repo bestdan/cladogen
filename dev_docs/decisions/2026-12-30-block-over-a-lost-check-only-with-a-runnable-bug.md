@@ -9,7 +9,7 @@ convention: ../verification.md
 ## Context
 
 Mutants cover many small changes to `src`. The reviewer also looks for losses the mutants miss, including checks on tools and
-data. In [a December 2026 trial](https://github.com/bestdan/cladogen/blob/4e3140aaccb263e3ee04539ef59683ec5173054c/dev_docs/designs/2026-12-26-check-tests-with-mutations/README.md#how-well-the-agent-worked),
+data. In [a December 2026 trial](2026-12-31-judge-test-changes-with-mutants-and-an-agent.md#context),
 fresh agents judged shuffled, unlabeled edits. Of 30 edits where the planted bugs and mutants had found no loss, they proved
 a loss in 11. A reviewer's opinion alone leaves the two agents arguing and the owner to settle it.
 

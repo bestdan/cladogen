@@ -196,11 +196,24 @@ As without an edit, a pass still counts after the base branch gets new commits.
 
 ## Changing tests
 
-CI runs `test-integrity` on every pull request. It looks for signs that a change leaves the tests
-protecting less than they did. **It misses some, so for now the owner reads every test change, even one that passes.** Of 30
-edits that weakened a test on purpose in December 2026, it [missed 14](decisions/2026-12-23-judge-test-changes-by-planted-bugs.md).
+**Three required checks judge a change to the tests, so that the owner need not read it:**
 
-You need not run it before a push. `just test-integrity` runs it locally, for example to find out why CI failed, or while
+| Check                         | What it does                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| `test-integrity`              | Plants bugs from a list, and looks for tests that fail, are off or check nothing |
+| [`lost-checks`](#lost-checks) | Compares the old tests with the new ones on many small bugs                      |
+| [`test-review`](#test-review) | Judges the review of an agent that did not write the change                      |
+
+Each misses something that another finds. [The decision](decisions/2026-12-31-judge-test-changes-with-mutants-and-an-agent.md) says what
+all three still miss.
+
+The [merge policy](../.github/merge-policy.yml) lets an agent land a change to the test files that it does not reserve. The switch for
+that is the repository variable `AGENT_LAND`, which only the owner sets. Unless it is on, the owner approves every merge.
+
+### Test integrity
+
+CI runs `test-integrity` on every pull request. It looks for signs that a change leaves the tests
+protecting less than they did. You need not run it before a push. `just test-integrity` runs it locally, for example to find out why CI failed, or while
 you add a planted bug. It takes about four minutes on 12 cores and in CI, which stops the job at the
 `timeout-minutes` in [`check.yml`](../.github/workflows/check.yml).
 
@@ -214,14 +227,15 @@ change `unread` so that it no longer matches the file, or stop the test from rea
 | It fails when                                                                | What to do                                                 |
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | No test notices a planted bug                                                | Restore the check that noticed it                          |
-| A test that passed on the base is missing, renamed or not passing            | Restore it, or ask the owner to merge without it           |
 | Code in `src` that the base's tests ran no longer runs                       | Restore the case that ran it                               |
 | A promise names no planted bug, or one that does not exist                   | Name one that breaks it, or correct the name               |
 | A test fails, is skipped or focused, or asserts nothing                      | Fix the test                                               |
 | `src` changed and tests run under 90% of its changed statements and branches | Test the behaviour, or delete the code if nothing needs it |
 
-When `src` changes, missing tests are listed without failing the check, and the code that the base's tests
-ran is not compared, because the owner reviews that pull request.
+It also lists each test that passed on the base and is missing or renamed. **That does not fail this check.** The
+[test review](#test-review) must say what replaces each one, or why nothing needs to.
+
+When `src` changes, the code that the base's tests ran is not compared, because the owner reviews that pull request.
 
 Each planted bug in [`scripts/planted-bugs.mjs`](../scripts/planted-bugs.mjs) is a plausible mistake,
 listed under the document whose rule it breaks.
@@ -255,7 +269,7 @@ Each run on a pull request saves `test-integrity.json`, in an artifact called `t
 | `baseBranch` | The branch that the pull request merges into                                                    |
 | `finished`   | Whether it did every check that this change needs, which can be none                            |
 | `missing`    | The `file` and `name` of each test that passed on the base and is missing or does not pass here |
-| `failures`   | The names of the rules it failed apart from the one that reports missing tests                  |
+| `failures`   | The names of the rules it failed                                                                |
 
 It records `finished: false` if it stops early, a test fails on the pull request, or a planted bug could not be checked.
 
@@ -327,7 +341,7 @@ with [a bug that CI can run](decisions/2026-12-30-block-over-a-lost-check-only-w
 [Co-review runs the agent and CI judges the review](decisions/2026-12-30-run-the-agent-in-co-review.md). Co-review follows the
 rules in [`.github/test-review.md`](../.github/test-review.md) and posts the review as a comment.
 
-**`test-review` is a required check on `main`,** so a red one stops a merge. The owner still approves the merge of each test change. The
+**`test-review` is a required check on `main`,** so a red one stops a merge. The
 [decision to require it](decisions/2026-12-30-require-test-review.md) says how its next five pull requests are judged, and what
 would bring back the question of switching it off.
 
@@ -335,12 +349,25 @@ It passes if the change needs no review, or if the review for this commit and ba
 such review from an account that can push here. It is red while a check or the review is missing. The log then says "WAITING FOR",
 and [`test-review-again.yml`](../.github/workflows/test-review-again.yml) starts the job again when that arrives.
 
-**To turn the review off, delete `.github/test-review.md` from the base branch.** That turns off both halves: co-review asks for no
-review, and the job passes and says that the review is off. A pull request cannot do this for itself, because both read
-the file from the base branch. A job that is already red turns green when it next starts, such as after a push.
-
 The job takes its scripts and rules from the base branch too. The workflow file itself comes from the pull request, as for
 every check here. So the owner must read a change to `.github`, which the [merge policy](../.github/merge-policy.yml) always holds.
+
+#### Turn the review off
+
+Only the owner does this, in one pull request that does both of these:
+
+1. **Set `auto: []` in the [merge policy](../.github/merge-policy.yml).** Otherwise an agent could land a change to the tests or the README
+   that nobody reviewed. The README counts too, because this review is what notices that a change to it drops a promise.
+2. **Delete `.github/test-review.md`.** That turns off both halves: co-review asks for no review, and the job passes and says that the
+   review is off.
+
+It takes effect once that is on the base branch. A pull request cannot do this for itself, because co-review, the job and the
+lander all read these files from there. A job that is already red turns green when it next starts, such as after a push.
+
+To turn the review on again, take two steps, because a pass from while the review was off still counts:
+
+1. **Restore `.github/test-review.md`,** and leave `auto: []`.
+2. **Update every open pull request from `main`,** so that `test-review` runs again on it. Only then restore the paths in `auto`.
 
 #### Judge a review yourself
 
@@ -404,6 +431,8 @@ Each entry in `oldTests` has:
 | `by`           | For `replaced`: the `file` and `name` of the test that replaces it                                      |
 | `promise`      | For `promise dropped`: the `id` of a broken promise or in `droppedDetails`                              |
 | `reason`       | For `not needed`: why                                                                                   |
+
+A renamed test needs an entry here, because its old name is gone. It is `replaced` by the test with the new name.
 
 Each entry in `promises` has:
 
@@ -472,7 +501,7 @@ Otherwise the log lists the conditions, and each failure says who clears it.
 | The review has the right form                                       | The reviewing agent | Correct the review                                           |
 | The review is for this commit and base branch                       | The reviewing agent | Review this commit                                           |
 | `lost-checks` or `test-integrity` has finished for this commit      | The author          | Wait for it, run it again, or fix what stopped it            |
-| `test-integrity` reports no other failures                          | The author          | Fix the failures named in its log                            |
+| `test-integrity` reports no failures                                | The author          | Fix the failures named in its log                            |
 | The review covers every test that it must                           | The reviewing agent | Add the tests that the log names                             |
 | The review answers for every promise                                | The reviewing agent | Answer for each one that the log names                       |
 | `dev_docs/promises.md` has the right form                           | The author          | Correct the file                                             |
@@ -491,6 +520,16 @@ It ends with exit code 2 if the reviewing agent has something to correct. It end
 pass, or if it could not finish.
 
 It cannot tell whether what the review says is right.
+
+#### If the author and the reviewing agent disagree
+
+This never goes to the owner as a test diff.
+
+- **Over a lost check,** CI decides by running the bug.
+- **Over an expected answer,** a fresh reviewer reads the next version. If it agrees with the first, the author takes the new test out.
+- **Over a new test that no bug seems to break,** the author changes it or takes it out.
+- **After three failed tries,** the author puts back the old tests that pass on the new `src`, with the shared code and data that they
+  used. Those that need new names are fitted to them. The author takes out the new tests in dispute.
 
 ### Promises that only the owner can drop
 

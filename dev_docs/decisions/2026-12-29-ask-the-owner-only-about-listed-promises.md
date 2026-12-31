@@ -21,7 +21,7 @@ one. A pull request that breaks one must change its entry. A script then prints 
 the merge is the answer. For any other detail, the author updates the document and nobody is asked.
 
 This replaces the search for the owner's agreement, and "When the owner is asked" in the
-[design](../designs/2026-12-26-check-tests-with-mutations/README.md).
+design `2026-12-26-check-tests-with-mutations`, deleted on graduation.
 
 ## Consequences
 
