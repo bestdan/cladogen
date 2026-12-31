@@ -223,7 +223,7 @@ it('keeps the transport error after one dispatch and leaves the retry to the hos
   expect(source.discover).toHaveBeenCalledTimes(1);
 });
 
-it('treats an absent reply as drift', () => {
+it('treats a reply that is absent as drift', () => {
   const { source, read } = fixture();
   source.dispatch.mockReturnValueOnce(undefined as never);
   expect(caught(read)).toMatchObject({ code: 'stale_reply', stage: 'dispatch', dispatched: true });
