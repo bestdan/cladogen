@@ -48,6 +48,8 @@ condition to its code and gives the rules to follow when changing the read path.
 Both read methods report these stages. `session.read` throws refusals and `session.readAsync` rejects with them.
 A failed shared download reports `discover` to reads that have yet to dispatch and `refresh` to reads that already sent
 a request. A transport failure keeps the provider's error in `cause`.
+`session.update` rejects with `provider_failed` at `discover` for any failure, including an invalid publication, which is then in
+`cause`. [Updating a contract](usage.md#update-a-contract-before-a-read).
 If the app cancels a waiting `readAsync`, the promise rejects with the signal's own reason. Handle that reason separately from
 `ReadError` codes and stages. [Cancelling an asynchronous read](usage.md#when-the-request-is-asynchronous).
 
@@ -139,9 +141,13 @@ that can't be followed.
 - **Propose again before refusing a reused binding as ineligible.** An ID learned from another read
   can displace the selection that a cached binding holds. Only a new proposal can say whether the
   read is acceptable, and `invalid_proposal` would blame a proposer that did nothing wrong.
-- **Evict a cached binding only for a `ReadError`.** If revalidating one after a refresh throws
-  anything else, keep the entry for the next refresh. That exception does not count as an eviction
-  and does not fail the refresh.
+- **When a read refreshes the contract, evict a cached binding only for a `ReadError`.** If
+  revalidating one throws anything else, keep the entry for the next refresh. That exception does not
+  count as an eviction and does not fail the refresh.
+- **When `session.update` installs a changed version, drop a cached binding for any exception,** so
+  that every binding it keeps then has passed the check. An exception that is not a `ReadError` still
+  does not count as an eviction or fail the update. The next read that needs the binding proposes it
+  again. An update that finds the version unchanged checks no bindings and leaves them as they are.
 - **Put only fixed text and names chosen by the caller in public fields.** A provider's error can
   contain a URL, an input or a response, so it is available only through `cause`, which is not
   enumerable. Loggers that follow `cause` still print it.

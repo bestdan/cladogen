@@ -45,6 +45,8 @@ dependencies.
   to read the reply to a call that it makes itself, such as a POST.
 - **A live app can use `readAsync`** with its own transport. Reads that need the same contract share one download.
   [See the asynchronous provider example](dev_docs/usage.md#when-the-request-is-asynchronous).
+- **Fetch a contract at startup or in the background** with `await client.update(name, source)`. Each read still checks the version
+  on its reply. A new session starts with an empty cache. [Update a contract before a read](dev_docs/usage.md#update-a-contract-before-a-read).
 - **It needs a publisher that cooperates.** The public APIs we checked don't label their fields well enough. It is aimed first at people
   who own both the server and the app.
 - **Not built:** listing what an API offers, remembering anything after a restart, a network client, and writes. See

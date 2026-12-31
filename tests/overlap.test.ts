@@ -13,6 +13,7 @@ import {
   type Request,
   type Requirement,
   session,
+  type UpdateSource,
   validate,
 } from '../src';
 
@@ -97,14 +98,16 @@ function observe(promise: Promise<Values>) {
 }
 
 function host() {
-  const contracts: ReturnType<typeof pending<Publication>>[] = [];
+  type Found = Publication | 'unchanged';
+  const contracts: (ReturnType<typeof pending<Found>> & { known?: string })[] = [];
   const replies: (ReturnType<typeof pending<HeldReply>> & { request: Request })[] = [];
   const client = session();
-  const source: AsyncProvider = {
-    discover() {
-      const download = pending<Publication>();
-      contracts.push(download);
-      return download.promise;
+  const source: AsyncProvider & UpdateSource = {
+    discover(known?: string) {
+      const download = pending<Found>();
+      contracts.push({ ...download, known });
+      // A host written in plain JavaScript could give `unchanged` to a read as well.
+      return download.promise as Promise<Publication>;
     },
     dispatch(request) {
       const reply = pending<HeldReply>();
@@ -126,6 +129,208 @@ function reply(contractVersion: Version, rain = 11, wet = 22): HeldReply {
 const value = (amount: number): Outcome => ({ value: { amount } });
 const failure = (code: string, fields = {}) => ({
   error: expect.objectContaining({ code, ...fields }),
+});
+
+it.each([true, false])(
+  'shares startup discovery between reads and updates (update first: %s)',
+  async updateFirst => {
+    const { start, contracts, replies, client, source } = host();
+    const first = updateFirst ? client.update(name, source) : undefined;
+    const cancelled = new AbortController();
+    const stopped = start(requirement(), cancelled.signal);
+    const update = first ?? client.update(name, source);
+    const joined = client.update(name, source);
+    cancelled.abort('screen closed');
+    await setImmediate();
+    expect(stopped()).toEqual({ error: 'screen closed' });
+    expect(contracts).toHaveLength(1);
+    expect(replies).toHaveLength(0);
+    expect(getEventListeners(cancelled.signal, 'abort')).toHaveLength(0);
+    const waiting = start();
+    expect(contracts).toHaveLength(1);
+    expect(replies).toHaveLength(0);
+    contracts[0].resolve(original);
+    const installed = { changed: true, kept: 0, dropped: 0 };
+    await expect(update).resolves.toEqual(installed);
+    await expect(joined).resolves.toEqual(installed);
+    await setImmediate();
+    expect(replies).toHaveLength(1);
+    replies[0].resolve(reply('original'));
+    await setImmediate();
+    expect(waiting()).toEqual(value(11));
+  },
+);
+
+it('keeps reading during a background update and checks a late reply against the new contract', async () => {
+  const { start, contracts, replies, client, source } = host();
+  const startup = client.update(name, source);
+  contracts[0].resolve(original);
+  await startup;
+
+  const update = client.update(name, source);
+  const before = start();
+  const late = start();
+  expect(contracts).toHaveLength(2);
+  expect(replies.map(({ request }) => request.expectedContractVersion)).toEqual([
+    'original',
+    'original',
+  ]);
+  replies[0].resolve(reply('original'));
+  await setImmediate();
+  expect(before()).toEqual(value(11));
+  contracts[1].resolve(moved);
+  await expect(update).resolves.toEqual({ changed: true, kept: 0, dropped: 1 });
+
+  replies[1].resolve(reply('original'));
+  const fresh = start();
+  expect(replies[2].request.expectedContractVersion).toBe('moved');
+  replies[2].resolve(reply('moved'));
+  await setImmediate();
+  expect(late()).toEqual(failure('stale_reply'));
+  expect(fresh()).toEqual(value(22));
+  expect(contracts).toHaveLength(2);
+});
+
+it('shares a failed update with reads that need discovery and keeps a usable contract', async () => {
+  const { start, contracts, replies, client, source } = host();
+  const cold = client.update(name, source);
+  const waiting = start();
+  const cause = new Error('offline');
+  contracts[0].reject(cause);
+  await expect(cold).rejects.toMatchObject({ code: 'provider_failed', stage: 'discover', cause });
+  await setImmediate();
+  expect(waiting()).toEqual(failure('provider_failed', { stage: 'discover', cause }));
+  expect(replies).toHaveLength(0);
+
+  const startup = client.update(name, source);
+  contracts[1].resolve(original);
+  await startup;
+  const background = client.update(name, source);
+  contracts[2].reject(cause);
+  await expect(background).rejects.toMatchObject({ code: 'provider_failed', cause });
+  const working = start();
+  expect(contracts).toHaveLength(3);
+  replies[0].resolve(reply('original'));
+  await setImmediate();
+  expect(working()).toEqual(value(11));
+
+  const refresh = client.update(name, source);
+  const drifted = start();
+  replies[1].resolve(reply('moved'));
+  await setImmediate();
+  const next = start();
+  expect(contracts).toHaveLength(4);
+  expect(replies).toHaveLength(2);
+  contracts[3].reject(cause);
+  await expect(refresh).rejects.toMatchObject({ code: 'provider_failed', cause });
+  await setImmediate();
+  expect(drifted()).toEqual(
+    failure('provider_failed', { stage: 'refresh', dispatched: true, cause }),
+  );
+  expect(next()).toEqual(
+    failure('provider_failed', { stage: 'discover', dispatched: false, cause }),
+  );
+  start();
+  expect(contracts).toHaveLength(5);
+});
+
+it('keeps a contract that no reply has contradicted when an update joins a download that fails', async () => {
+  const { start, contracts, replies, client, source } = host();
+  const startup = client.update(name, source);
+  contracts[0].resolve(original);
+  await startup;
+  const absent = { ...requirement(), operation: 'Daily rain' };
+  start(absent);
+  const refused = start(absent);
+  const update = client.update(name, source);
+  expect(contracts).toHaveLength(2);
+  const cause = new Error('offline');
+  contracts[1].reject(cause);
+  await expect(update).rejects.toMatchObject({ code: 'provider_failed', stage: 'discover', cause });
+  await setImmediate();
+  expect(refused()).toEqual(failure('provider_failed', { stage: 'discover', cause }));
+  start();
+  expect(replies).toHaveLength(1);
+  expect(contracts).toHaveLength(2);
+});
+
+it.each<Publication | 'unchanged'>([
+  'unchanged',
+  original,
+])(
+  'believes that a contract is unchanged only if no reply has contradicted it since the question (%#)',
+  async answer => {
+    const { start, contracts, replies, client, source } = host();
+    const startup = client.update(name, source);
+    contracts[0].resolve(original);
+    await startup;
+    const drifted = start();
+    const update = client.update(name, source);
+    replies[0].resolve(reply('moved'));
+    await setImmediate();
+    contracts[1].resolve(answer);
+    await expect(update).rejects.toMatchObject({ code: 'provider_failed', stage: 'discover' });
+    await setImmediate();
+    expect(drifted()).toEqual(failure('stale_reply'));
+
+    // This question comes after the reply, so its answer can bring the contract back into use.
+    const again = client.update(name, source);
+    expect(contracts[2].known).toBe('original');
+    contracts[2].resolve(answer);
+    await expect(again).resolves.toEqual({ changed: false, kept: 0, dropped: 0 });
+    start();
+    expect(replies[1].request.expectedContractVersion).toBe('original');
+    expect(contracts).toHaveLength(3);
+  },
+);
+
+it('forgets every refusal when another contract arrives', async () => {
+  const { start, contracts, replies } = host();
+  const without = structuredClone(original);
+  without.paths['/rain/{station}'].get!.summary = 'Hourly wind';
+  const [first, second] = [start(requirement('S1')), start(requirement('S2'))];
+  contracts[0].resolve(without);
+  await setImmediate();
+  expect(first()).toEqual(failure('no_match'));
+  expect(second()).toEqual(failure('no_match'));
+  start(requirement('S1'));
+  contracts[1].resolve(moved);
+  await setImmediate();
+  start(requirement('S2'));
+  expect(replies).toHaveLength(2);
+  expect(contracts).toHaveLength(2);
+});
+
+it('does not report success when a read leaves no usable contract during an update', async () => {
+  const { contracts, client, source } = host();
+  const update = client.update(name, source);
+  const discover = [() => original, () => {
+    throw new Error('offline');
+  }];
+  expect(() =>
+    client.read(name, {
+      discover: () => discover.shift()!(),
+      dispatch: () => reply('moved'),
+    }, requirement())
+  ).toThrow(expect.objectContaining({ code: 'provider_failed', stage: 'refresh' }));
+  contracts[0].resolve(moved);
+  await expect(update).rejects.toMatchObject({ code: 'provider_failed', stage: 'discover' });
+});
+
+it('does not report success when a read finds the contract out of date just after an update confirms it', async () => {
+  const client = session();
+  await client.update(name, { discover: () => original });
+  const update = client.update(name, { discover: () => 'unchanged' });
+  await null;
+  expect(() =>
+    client.read(name, {
+      discover: () => {
+        throw new Error('offline');
+      },
+      dispatch: () => reply('moved'),
+    }, requirement())
+  ).toThrow(expect.objectContaining({ code: 'provider_failed', stage: 'refresh' }));
+  await expect(update).rejects.toMatchObject({ code: 'provider_failed', stage: 'discover' });
 });
 
 it('shares the first download and reads replies that still fit in either delivery order', async () => {
@@ -796,6 +1001,7 @@ function model() {
   const reads: Read[] = [];
   const requests: Request[] = [];
   const refused = new Set<string>();
+  const updates: { outcome?: boolean | 'provider_failed' }[] = [];
   const reached = {
     overtaken: 0,
     shared: 0,
@@ -812,12 +1018,27 @@ function model() {
     droppedDownload: 0,
     lateDownload: 0,
     lateReply: 0,
+    updated: 0,
+    sharedUpdate: 0,
+    confirmed: 0,
+    unconfirmed: 0,
+    unusableUpdate: 0,
+    failedUpdate: 0,
   };
   // `arrivals` tells one contract from another that names the same version.
   let held: Publication | undefined;
   let usable = false;
   let arrivals = 0;
-  const downloads: { since: number; waiting: Read[]; delivered?: boolean }[] = [];
+  const downloads: {
+    since: number;
+    waiting: Read[];
+    updates: typeof updates;
+    // The version that an update asked its source about.
+    known?: string;
+    // Whether the contract stopped being usable after that.
+    doubted?: boolean;
+    delivered?: boolean;
+  }[] = [];
   let running: typeof downloads[number] | undefined;
 
   const select = (c: Requirement) => validate(c, held!, history, propose(c, held!, history));
@@ -826,6 +1047,10 @@ function model() {
     usable = true;
     arrivals++;
     refused.clear();
+  }
+  function distrust() {
+    usable = false;
+    if (running) running.doubted = true;
   }
   function end(read: Read, outcome: Read['outcome']) {
     read.phase = 'done';
@@ -836,14 +1061,18 @@ function model() {
     for (const [id, meaning] of checked.identities) history.set(id, meaning);
     return values;
   }
+  function download(byUpdate: boolean) {
+    if (!running) {
+      const known = byUpdate ? held?.info.version : undefined;
+      running = { since: arrivals, waiting: [], updates: [], known };
+      downloads.push(running);
+    }
+    return running;
+  }
   function join(read: Read, phase: 'discover' | 'refresh') {
     read.phase = phase;
     if (running) reached.shared++;
-    else {
-      running = { since: arrivals, waiting: [] };
-      downloads.push(running);
-    }
-    running.waiting.push(read);
+    download(false).waiting.push(read);
   }
   const usableFor = (c: Requirement) => usable && !refused.has(JSON.stringify(c));
   function send(read: Read) {
@@ -907,9 +1136,16 @@ function model() {
     adopt,
     usableFor,
     downloads,
+    updates,
+    update() {
+      if (running) reached.sharedUpdate++;
+      const update = {};
+      updates.push(update);
+      download(true).updates.push(update);
+    },
     refuse: (c: Requirement) => refused.add(JSON.stringify(c)),
     invalidate() {
-      usable = false;
+      distrust();
       reached.invalidated++;
     },
     start(live: Requirement) {
@@ -926,7 +1162,7 @@ function model() {
         else reached.cancelledRefresh++;
         const waiting = running!.waiting;
         waiting.splice(waiting.indexOf(read), 1);
-        if (waiting.length) reached.keptDownload++;
+        if (waiting.length || running!.updates.length) reached.keptDownload++;
         else {
           reached.droppedDownload++;
           running = undefined;
@@ -936,7 +1172,7 @@ function model() {
     },
     finishDownload(
       download: typeof downloads[number],
-      found: Publication | undefined,
+      found: Publication | 'unchanged' | undefined,
       error?: object,
     ) {
       download.delivered = true;
@@ -944,11 +1180,28 @@ function model() {
         reached.lateDownload++;
         return;
       }
-      const { since, waiting } = download;
+      const { since, waiting, updates } = download;
       running = undefined;
       const current = since === arrivals;
-      if (current && found) adopt(found);
-      if (current && !found) usable = false;
+      const doc = found === 'unchanged' ? undefined : found;
+      const changed = current && doc !== undefined && doc.info.version !== held?.info.version;
+      if (current && doc) {
+        if (!updates.length || changed) adopt(doc);
+        else if (!download.doubted) usable = true;
+      }
+      if (current && found === 'unchanged' && !download.doubted) usable = true;
+      // No reply has shown that the contract is out of date, so a failed update leaves it as it is.
+      if (current && !found && !updates.length) usable = false;
+      if (found === 'unchanged') {
+        if (usable) reached.confirmed++;
+        else reached.unconfirmed++;
+      }
+      for (const update of updates) {
+        update.outcome = found && usable ? changed : 'provider_failed';
+        if (changed) reached.updated++;
+        else if (doc && !usable) reached.unusableUpdate++;
+        else if (!found && usable) reached.failedUpdate++;
+      }
       for (const read of waiting) {
         if (!found) {
           reached.failed++;
@@ -970,7 +1223,7 @@ function model() {
       if (
         named === read.sent!.request.expectedContractVersion || named === held!.info.version
       ) return judge(read);
-      usable = false;
+      distrust();
       if (!read.live.allowedProviders.length) return judge(read);
       join(read, 'refresh');
     },
@@ -981,6 +1234,7 @@ const pick = fc.nat(99);
 const steps = fc.array(
   fc.oneof(
     { weight: 6, arbitrary: fc.record({ do: fc.constant('start' as const), pick }) },
+    { weight: 3, arbitrary: fc.constant({ do: 'update' as const }) },
     {
       weight: 4,
       arbitrary: fc.record({
@@ -990,6 +1244,7 @@ const steps = fc.array(
           ...Array(8).fill('named') as 'named'[],
           ...versions,
           ...['swapped', 'swapped', 'swapped', 'swapped', 'fails', 'nothing', 'stranger'] as const,
+          ...Array(6).fill('unchanged') as 'unchanged'[],
         ),
       }),
     },
@@ -1028,17 +1283,21 @@ const steps = fc.array(
 
 it('does what a fresh proposal allows in any order of reads, contracts and replies', async () => {
   const seed = Number(process.env.OVERLAP_SEED ?? 118);
-  const runs = Number(process.env.OVERLAP_RUNS ?? 1600);
+  const runs = Number(process.env.OVERLAP_RUNS ?? 2400);
   const path = process.env.OVERLAP_PATH;
   const total: Record<string, number> = {};
   const cause = new Error('transport failed');
   const cancelled = new Error('screen closed');
   await fc.assert(
     // A read without a signal takes another path, so in half of the orders no read has one.
-    fc.asyncProperty(fc.boolean(), steps, async (signals, order) => {
-      const { client, contracts, replies, start } = host();
+    // Most hosts never update, and an update can hide a mistake that only they would meet. So in two
+    // thirds of the orders there is none.
+    fc.asyncProperty(fc.boolean(), fc.nat(2), steps, async (signals, updating, all) => {
+      const order = updating ? all.filter(step => step.do !== 'update') : all;
+      const { client, contracts, replies, start, source } = host();
       const expected = model();
       const actual: (() => Outcome | undefined)[] = [];
+      const updates: { outcome?: boolean | 'provider_failed' }[] = [];
       const screens = new Map<Read, AbortController>();
       const lesson = { operationId: 'rain', outputs: requirement().outputs };
       for (const [at, step] of order.entries()) {
@@ -1053,6 +1312,14 @@ it('does what a fresh proposal allows in any order of reads, contracts and repli
           const read = expected.start(live);
           if (signals && step.pick % 4) screens.set(read, new AbortController());
           actual.push(start(live, screens.get(read)?.signal));
+        } else if (step.do === 'update') {
+          expected.update();
+          const result: typeof updates[number] = {};
+          updates.push(result);
+          void client.update(name, source).then(
+            report => result.outcome = report.changed,
+            error => result.outcome = error.code,
+          );
         } else if (step.do === 'download') {
           const deliveries = expected.downloads.filter(download => !download.delivered);
           if (!deliveries.length) continue;
@@ -1060,10 +1327,19 @@ it('does what a fresh proposal allows in any order of reads, contracts and repli
           const download = contracts[expected.downloads.indexOf(pending)];
           // Usually the version that a waiting reply names, as a publisher would give.
           const waiting = pending.waiting.find(read => read.incoming?.contractVersion);
-          const found = step.found === 'named'
+          const found = step.found === 'named' && pending.known && pending.doubted && step.pick % 2
+            // Without this, too few answers are older than a reply that contradicts them.
+            ? 'unchanged'
+            : step.found === 'named'
+                // Few sources would say so without being asked about a version.
+                || step.found === 'unchanged' && !pending.known && step.pick % 6
             ? (waiting?.incoming!.contractVersion ?? 'original') as Version
             : step.found;
-          if (found === 'fails') {
+          if (found === 'unchanged') {
+            const error = { code: 'invalid_publication' };
+            expected.finishDownload(pending, pending.known ? found : undefined, error);
+            download.resolve(found);
+          } else if (found === 'fails') {
             expected.finishDownload(pending, undefined, { code: 'provider_failed', cause });
             download.reject(cause);
           } else if (found === 'nothing' || found === 'stranger') {
@@ -1125,8 +1401,9 @@ it('does what a fresh proposal allows in any order of reads, contracts and repli
         }
         await setImmediate();
         expect(replies.map(({ request }) => request)).toEqual(expected.requests);
-        expect(contracts.length).toBe(expected.downloads.length);
+        expect(contracts.map(({ known }) => known)).toEqual(expected.downloads.map(d => d.known));
         expect(actual.map(result => result())).toEqual(expected.reads.map(r => r.outcome));
+        expect(updates).toEqual(expected.updates);
         // Only a read that still waits listens to its signal.
         const cancellable = [...screens];
         expect(cancellable.map(([, { signal }]) => getEventListeners(signal, 'abort').length))

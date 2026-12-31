@@ -28,4 +28,6 @@ export {
   type Provider,
   type Request,
   session,
+  type UpdateResult,
+  type UpdateSource,
 } from './session';

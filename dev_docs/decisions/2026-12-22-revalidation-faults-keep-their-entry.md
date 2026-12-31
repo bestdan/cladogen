@@ -18,6 +18,10 @@ the rest of the contract still works.
 A `ReadError` during revalidation evicts the entry. Any other exception keeps the entry for the next
 refresh, does not count as an eviction and does not fail the refresh.
 
+This covers a refresh that a read makes. `session.update`, added later, keeps only the bindings that
+pass the check ([issue #27](https://github.com/bestdan/cladogen/issues/27)). It drops one that meets
+any other exception, which still does not count as an eviction or fail the update.
+
 If the revision changed, a read that needs the entry proposes a new binding from the same contract.
 If it did not, the read reuses the entry and validates it before dispatch. A read that needs the
 faulty part therefore meets the fault itself.

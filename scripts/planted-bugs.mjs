@@ -12,7 +12,7 @@ const revalidate = 'const checked = validate(entry.caller, doc, state.prior, bin
 const learn = 'for (const [id, meaning] of checked.identities) prior.set(id, meaning);';
 const store = 'for (const [key, entry] of parts) entries.set(key, entry);';
 const decode = 'const values = checked.decode(reply.body);';
-const keepEntry = 'else state.entries.set(key, entry);';
+const keepEntry = 'else if (!updating) state.entries.set(key, entry);';
 const refuse = '      state.rejected.add(lookup);\n      throw error;\n    }\n    // Taken now';
 const refuseUnexpected = error => `      state.rejected.add(lookup);
    if (!(error instanceof ReadError)) throw ${error};
@@ -133,7 +133,7 @@ export const plantedBugs = [
         'const checked = { identities: entry.meanings };',
       ]],
       ['a failed refresh leaves the old publication usable', 'session.ts', [
-        'state.usable = false;\n    return adopt',
+        'distrust(state);\n    return adopt',
         'return adopt',
       ]],
       ['permission is checked only when the read starts', 'session.ts', [
@@ -183,18 +183,18 @@ export const plantedBugs = [
         'let shared: Download | undefined;',
       ]],
       ['a failed async download is never forgotten', 'session.ts', [
-        'if (state.doc === before) state.usable = false;\n        throw error;\n      } finally {',
-        'if (state.doc === before) state.usable = false;\n        throw error;\n      }\n      {',
+        'if (!shared.updating && state.doc === before) state.usable = false;\n        throw error;\n      } finally {',
+        'if (!shared.updating && state.doc === before) state.usable = false;\n        throw error;\n      }\n      {',
       ]],
       ['a cancelled read still teaches', 'session.ts', [
         'if (signal) stopIfCancelled(signal);\n    ' + learn,
         learn + '\n    if (signal) stopIfCancelled(signal);',
       ]],
       ['a dropped download still counts when it arrives', 'session.ts', [
-        'const doc = await incoming;\n          if (!wanted()) return;',
+        'const doc = await incoming;\n          if (!wanted()) return unchanged(state);',
         'const doc = await incoming;',
       ], [
-        'if (!wanted()) return;\n        checkDiscovery',
+        'if (!wanted()) return unchanged(state);\n        checkDiscovery',
         'checkDiscovery',
       ]],
     ],
@@ -387,7 +387,7 @@ export const plantedBugs = [
         'if (error instanceof ReadError) counts.evictions++;',
         'counts.evictions++;\nif (error instanceof ReadError) ;',
       ]],
-      ['a fault fails the refresh', 'session.ts', [keepEntry, 'else throw error;']],
+      ['a fault fails the refresh', 'session.ts', [keepEntry, 'else if (!updating) throw error;']],
     ],
   },
   {

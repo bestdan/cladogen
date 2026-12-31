@@ -55,6 +55,10 @@ export type AsyncProvider = {
   discover(): Publication | Promise<Publication>;
   dispatch(request: Request): HeldReply | Promise<HeldReply>;
 };
+export type UpdateSource = {
+  discover(knownVersion?: string): Publication | 'unchanged' | Promise<Publication | 'unchanged'>;
+};
+export type UpdateResult = { changed: boolean; kept: number; dropped: number };
 
 export type CancelSignal = {
   readonly aborted: boolean;
@@ -126,7 +130,13 @@ function hasBody({ body }: { body?: unknown }) {
 
 type Entry = { caller: SeriesRequirement; binding: SeriesBinding; meanings: Prior };
 type Selection = { parts: [string, Entry][]; checked: ValidatedSeries };
-type Download = { result: Promise<void>; waiting: number };
+// The result is absent if the session was left without a usable contract.
+type Download = {
+  result: Promise<UpdateResult | undefined>;
+  waiting: number;
+  updating: boolean;
+  doubted?: boolean;
+};
 type State = {
   doc?: Publication; // The contract in force, retained if discovery fails.
   download?: Download;
@@ -184,6 +194,12 @@ export function session(
     return doc;
   }
 
+  // An answer that a source gives after this may be about the time before it.
+  function distrust(state: State) {
+    state.usable = false;
+    if (state.download) state.download.doubted = true;
+  }
+
   function refresh(
     name: string,
     state: State,
@@ -193,65 +209,87 @@ export function session(
     const entries = state.entries;
     // A failed discovery must leave the old document unusable. Keep its
     // entries quarantined until a later discovery can revalidate them.
-    state.usable = false;
+    distrust(state);
     return adopt(state, discover(name, source, stage), entries);
   }
 
-  function startDownload(name: string, state: State, source: AsyncProvider) {
+  function unchanged({ usable, entries }: State): UpdateResult | undefined {
+    return usable ? { changed: false, kept: entries.size, dropped: 0 } : undefined;
+  }
+
+  function startDownload(name: string, state: State, source: UpdateSource, updating: boolean) {
     const before = state.doc;
+    const known = updating ? before?.info.version : undefined;
     // Register the download before calling the host, which can start another read.
     let start!: () => void;
-    const incoming = new Promise<Publication>((resolve, reject) => {
+    const incoming = new Promise<Publication | 'unchanged'>((resolve, reject) => {
       start = () => {
         try {
-          resolve(source.discover());
+          resolve(known === undefined ? source.discover() : source.discover(known));
         } catch (cause) {
           reject(cause);
         }
       };
     });
     const wanted = () => state.download === shared;
-    const result = (async () => {
+    // The source may have answered before a reply named another version.
+    const confirm = () => {
+      if (!shared.doubted) state.usable = true;
+    };
+    async function receive() {
       try {
         let found: Publication;
         try {
           const doc = await incoming;
-          if (!wanted()) return;
-          found = copyJson(doc ?? null);
+          if (!wanted()) return unchanged(state);
+          if (known !== undefined && doc === 'unchanged') {
+            if (state.doc === before) confirm();
+            return unchanged(state);
+          }
+          found = copyJson(doc ?? null) as Publication;
         } catch (cause) {
           throw new ReadError('provider_failed', 'discover', 'discovery failed', { cause });
         }
-        if (!wanted()) return;
+        if (!wanted()) return unchanged(state);
         checkDiscovery(name, found, 'discover');
         // A synchronous read may have installed another contract while this one waited.
-        if (state.doc === before) adopt(state, found, state.entries);
+        if (state.doc !== before) return unchanged(state);
+        if (shared.updating && found.info.version === before?.info.version) {
+          confirm();
+          return unchanged(state);
+        }
+        const previous = state.entries.size;
+        adopt(state, found, state.entries, shared.updating);
+        return { changed: true, kept: state.entries.size, dropped: previous - state.entries.size };
       } catch (error) {
-        if (!wanted()) return;
-        if (state.doc === before) state.usable = false;
+        if (!wanted()) return unchanged(state);
+        // No reply has shown that the contract is out of date, so a failed update leaves it as it is.
+        if (!shared.updating && state.doc === before) state.usable = false;
         throw error;
       } finally {
         if (wanted()) delete state.download;
       }
-    })();
-    const shared: Download = { result, waiting: 0 };
+    }
+    const shared: Download = { result: receive(), waiting: 0, updating };
     return { shared, start };
   }
 
   async function download(
     name: string,
     state: State,
-    source: AsyncProvider,
-    stage: DiscoveryStage,
+    source: UpdateSource,
+    stage: DiscoveryStage | 'update',
     signal?: CancelSignal,
   ) {
     stopIfCancelled(signal);
     let shared = state.download;
     let start;
     if (!shared) {
-      ({ shared, start } = startDownload(name, state, source));
+      ({ shared, start } = startDownload(name, state, source, stage === 'update'));
       state.download = shared;
     }
     const joined = shared;
+    if (stage === 'update') joined.updating = true;
     joined.waiting++;
     const result = until(() => joined.result, signal, () => {
       // Drop the last waiter during abort so even a read started by the same abort can move on.
@@ -259,7 +297,7 @@ export function session(
     });
     start?.();
     try {
-      await result;
+      return await result;
     } catch (error) {
       stopIfCancelled(signal);
       // The same download can serve a new read and a read that already dispatched.
@@ -277,8 +315,21 @@ export function session(
     }
   }
 
+  async function update(name: string, source: UpdateSource): Promise<UpdateResult> {
+    try {
+      const state = stateOf(name);
+      const result = await download(name, state, source, 'update');
+      // A synchronous read may have found the contract out of date just after the download ended.
+      if (!result || !state.usable) throw new Error('the update left no usable contract');
+      return { ...result };
+    } catch (cause) {
+      if (cause instanceof ReadError && cause.code === 'provider_failed') throw cause;
+      throw new ReadError('provider_failed', 'discover', 'discovery failed', { cause });
+    }
+  }
+
   // Puts a contract that has arrived in force, and keeps the entries that still hold under it.
-  function adopt(state: State, found: Publication, entries: State['entries']) {
+  function adopt(state: State, found: Publication, entries: State['entries'], updating = false) {
     state.doc = found;
     state.usable = true;
     const doc = forOneRead(found);
@@ -296,7 +347,8 @@ export function session(
         // not block unrelated reads. If the contract version changed, the entry's old one
         // forces a new proposal. If not, validation before dispatch still applies.
         // Either way a read that needs the faulty part meets the fault itself.
-        else state.entries.set(key, entry);
+        // An update drops the entry, because it reports as kept only those that passed.
+        else if (!updating) state.entries.set(key, entry);
       }
     }
     return doc;
@@ -567,7 +619,7 @@ export function session(
         const named = reply?.contractVersion;
         // A reply from the contract that was used to send it says nothing new.
         if (named !== version && named !== state.doc!.info.version) {
-          state.usable = false;
+          distrust(state);
           if (!permitted()) throw stale();
           done?.(); // The download listens while this read waits for it.
           await download(name, state, source, 'refresh', signal);
@@ -651,5 +703,5 @@ export function session(
     for (const [key, meaning] of identities) prior.set(key, meaning);
     return values;
   }
-  return { read, readAsync, checkOutputs, readReply, counts };
+  return { read, readAsync, update, checkOutputs, readReply, counts };
 }
