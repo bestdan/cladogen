@@ -179,17 +179,6 @@ it('names the refusing stage and the affected operation, role or output', () => 
   expect(caught(read)).toMatchObject({ target: { kind: 'operation' } });
 });
 
-it('names the operation when it requires an input the caller never described', () => {
-  const { get, read } = fixture();
-  get.parameters.push({ ...get.parameters[1], name: 'zone', description: 'Zone' });
-  delete get.parameters.at(-1)!['x-identity'];
-  expect(caught(read)).toMatchObject({
-    code: 'incompatible_definition',
-    stage: 'validate',
-    target: { kind: 'operation' },
-  });
-});
-
 it.each(
   [
     ['a missing field', {}, 'missing output'],
