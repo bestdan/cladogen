@@ -392,7 +392,8 @@ A field can carry a `label`, `description`, `scope`, `unit`, `format`, and the `
 of listed text. Each is the nearest one stated, and is absent if there is none. The exceptions are the
 unit, which is also absent if several are stated, and the scope. A number, an integer or text that lists its values has
 `scope: null` if it states no scope, and no `scope` if its scopes disagree. An entry does not say whether the field can be missing from a
-reply. Objects and lists have entries too. Their labels can name groups in an app, but cannot be used to ask for a value.
+reply. `values` holds the text that `enum` and `const` leave, even if [a read refuses](publisher-contract.md#always-required) how they are written. If
+they leave none, `values` is absent and `complete` is false. Objects and lists have entries too. Their labels can name groups in an app, but cannot be used to ask for a value.
 Every entry has an `extra` object with the publisher's [extension keys](publisher-contract.md#reply-extension-keys).
 
 `canRead` says whether [`checkOutputs`](#when-the-host-makes-the-call) in a fresh session would
@@ -419,7 +420,7 @@ unless `additionalProperties` is false.
 The walk visits at most 10,000 places. Cladogen still compares the whole reply for ties and broken
 references when it checks whether a field can be read. The call is synchronous, and that comparison is made once for each
 different request, so the time grows with the square of the number of fields that have their own label. On a desktop,
-[1,000 such fields took 0.4 s and 3,000 took 3.5 s](research/2026-12-30-reply-inventory-size.md#many-different-labels). Keep the result for each
+[1,000 such fields took 0.45 s and 3,000 took 3.5 s](research/2026-12-30-reply-inventory-size.md#many-different-labels). Keep the result for each
 contract version if a reply has that many.
 
 Save a choice by its request (label, scope, type, and unit or values) and look it up again when

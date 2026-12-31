@@ -325,13 +325,9 @@ function saysText(node: Json) {
 // Text with a unit is an amount written as text, and returning it would drop the unit. A schema beside
 // the list could contradict it.
 function listedValues(schema: Json, units: Set<unknown>) {
+  const { type, enum: listed, const: only } = schema;
   const refined = [...refinementMaps, ...refinements, 'not'].some(key => schema[key] !== undefined);
-  if (schema.type !== 'string' || units.size || refined) return undefined;
-  return declaredValues(schema);
-}
-
-export function declaredValues(schema: Json) {
-  const { enum: listed, const: only } = schema;
+  if (type !== 'string' || units.size || refined) return undefined;
   if (listed === undefined) return typeof only === 'string' ? [only] : undefined;
   return only === undefined && isTexts(listed) ? listed : undefined;
 }

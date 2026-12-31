@@ -1,7 +1,6 @@
 import type { OpenApiDocument } from './contract';
 import {
   declaredUnits,
-  declaredValues,
   documentInfo,
   forOneRead,
   isSamePath,
@@ -74,10 +73,11 @@ function hasAncestor(parent: Ancestor | undefined, parts: Json[]) {
 function nullableAlternative(anyOf: unknown, follow: Follow, rebased: boolean) {
   if (!Array.isArray(anyOf) || anyOf.length < 2) return undefined;
   const chains = anyOf.map(record).map(schema => schema && follow(schema, rebased));
-  const [value, ...others] = chains.filter(chain => chain?.last.type !== 'null');
+  const isNull = (chain?: Chain) => chain !== undefined && entryType(chain.last) === 'null';
+  const [value, ...others] = chains.filter(chain => !isNull(chain));
   if (!value || others.length) return undefined;
-  const nulls = chains.filter((chain): chain is Chain => chain?.last.type === 'null');
-  if (nulls.some(chain => chain.limited || chain.broken)) return undefined;
+  const nulls = chains.filter(isNull);
+  if (nulls.some(chain => chain?.limited || chain?.broken)) return undefined;
   return value;
 }
 
@@ -91,16 +91,20 @@ function leavesOut(schema: Json) {
 // Around a nullable alternative, only the wording and the `x-` keys are used.
 const unused = ['items', 'prefixItems', 'enum', 'const'];
 
-// The values that text can hold. Many places can share a definition, so they share one copy of its
-// list. It is a copy because an app could otherwise change the contract through an entry.
+// The values that text can hold, whether or not a read accepts the way they are declared. It is an empty
+// list if what is declared leaves no text. Many places can share a definition, so they share one copy
+// of its list. It is a copy because an app could otherwise change the contract through an entry.
 function valuesReader() {
   const copies = new Map<Json, string[]>();
   return (schema: Json) => {
-    const { enum: listed } = schema;
-    const copy = copies.get(schema) ?? declaredValues(
-      Array.isArray(listed) ? { ...schema, enum: listed.filter(value => value !== null) } : schema,
-    );
-    if (copy) copies.set(schema, copy);
+    const { enum: listed, const: only } = schema;
+    if (listed === undefined && only === undefined) return undefined;
+    const declared = listed === undefined ? [only] : Array.isArray(listed) ? listed : [];
+    const copy = copies.get(schema)
+      ?? declared.filter(value =>
+        typeof value === 'string' && (only === undefined || value === only)
+      );
+    copies.set(schema, copy);
     return copy;
   };
 }
@@ -149,7 +153,10 @@ function describePlace(place: Place, follow: Follow, valuesOf: ReturnType<typeof
       || (schema.type === undefined && properties !== undefined);
     const values = entry.type === 'string' ? valuesOf(schema) : undefined;
     if (values?.length) entry.values = values;
-    partial ||= leavesOut(schema);
+    // With no type, a schema that has fields can also be a list.
+    const canBeList = entry.type === 'object' && schema.type === undefined
+      && (schema.items !== undefined || schema.prefixItems !== undefined);
+    partial ||= leavesOut(schema) || canBeList || values?.length === 0;
   }
   const { label } = wording(parts, 'title');
   const { label: description } = wording(parts, 'description');

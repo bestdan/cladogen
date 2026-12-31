@@ -199,6 +199,51 @@ it.each([
   for (const { entries } of [whole, partial]) expect(entries.map(e => e.path)).toEqual(paths);
 });
 
+it.each(['items', 'prefixItems'])('is incomplete if fields without a type hide %s', key => {
+  const left = key === 'items' ? object({ wet: number }) : [object({ wet: number })];
+  const fields = { properties: { rain: number }, [key]: left };
+  const described = describeReply(contract(fields), operationId);
+  expect(described.entries.map(entry => entry.path)).toEqual([[], ['rain']]);
+  expect(described.complete).toBe(false);
+  // An object has no items, so nothing is left out.
+  expect(describeReply(contract({ ...fields, type: 'object' }), operationId).complete).toBe(true);
+});
+
+it.each([
+  ['a list and a constant', { enum: ['ready', 'busy'], const: 'ready' }, ['ready'], true],
+  ['a list that is not all text', { enum: ['ready', 1] }, ['ready'], true],
+  ['no value that is text', { enum: [1] }, undefined, false],
+  ['a constant outside its list', { enum: ['busy'], const: 'ready' }, undefined, false],
+])('gives the values that text can hold for %s', (_, declared, values, complete) => {
+  const state = { type: 'string', title: 'State', ...declared };
+  const described = describeReply(contract(object({ state })), operationId);
+  expect(described.complete).toBe(complete);
+  expect(described.entries[1]).toEqual({
+    lists: [],
+    path: ['state'],
+    type: 'string',
+    label: 'State',
+    ...(values && { values, scope: null }),
+    canRead: false,
+    extra: {},
+  });
+});
+
+it('opens a nullable alternative whose null is written as a list of types', () => {
+  const state = {
+    title: 'State',
+    anyOf: [{ type: ['null'] }, { type: 'string', enum: ['ready'] }],
+  };
+  const described = describeReply(contract(object({ state })), operationId);
+  expect(described.complete).toBe(true);
+  expect(described.entries[1]).toMatchObject({
+    type: 'string',
+    nullable: true,
+    values: ['ready'],
+    canRead: false,
+  });
+});
+
 it('shares one copy of the values of a definition', () => {
   const state = { type: ['string', 'null'], enum: ['a', null, 'b'] };
   const doc = contract(object({ now: ref('state'), later: ref('state') }), { state });
@@ -414,6 +459,12 @@ it('agrees with cold checks and reads in both directions on generated contracts'
       const nested: Record<string, unknown> = {};
       const definitions: Record<string, unknown> = {};
       const samples: Record<string, unknown> = {};
+      const body = {
+        direct: {} as Record<string, unknown>,
+        report: {} as Record<string, unknown>,
+        rows: {} as Record<string, unknown>,
+        nested: {} as Record<string, unknown>,
+      };
       fields.forEach(({ label, scope, unit, kind, place, form }, i) => {
         const key = 'v' + i;
         const declarations = { title: label, 'x-scope': scope, 'x-unit': unit };
@@ -430,6 +481,7 @@ it('agrees with cold checks and reads in both directions on generated contracts'
         }
         ({ direct, report, rows, nested })[place][key] = schema;
         samples[key] = value;
+        body[place][key] = value;
       });
       const doc = contract(
         object({
@@ -440,7 +492,6 @@ it('agrees with cold checks and reads in both directions on generated contracts'
         definitions,
       );
       if (old) doc.openapi = '3.0.3';
-      const body = { ...samples, report: samples, rows: [{ ...samples, nested: [samples] }] };
       for (const entry of describeReply(doc, operationId).entries) {
         if (entry.canRead === undefined) continue;
         const wanted = request(entry);
@@ -457,7 +508,11 @@ it('agrees with cold checks and reads in both directions on generated contracts'
           if (accepted) {
             const result = client.readReply(name, doc, wanted, {
               contractVersion: info.version,
-              body,
+              body: {
+                ...body.direct,
+                report: body.report,
+                rows: [{ ...body.rows, nested: [body.nested] }],
+              },
             });
             const expected = samples[entry.path.at(-1)!];
             found = JSON.stringify(result) === JSON.stringify(

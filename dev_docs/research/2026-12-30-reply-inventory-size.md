@@ -80,7 +80,7 @@ was terminated. Each run reached the states required by its property.
 | 20261234 |           2000 |                |
 
 The last changes to the walk in review gave the same counts for the public documents, and passed 10,000 worlds with each
-proposer, for seed 20270101.
+proposer, for seeds 20270101 and 20270102.
 
 The inventory tests failed in throwaway copies when selection was bypassed, the cutoff moved by
 one place, extension keys were dropped, or a recursive definition was opened an extra level.
