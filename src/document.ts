@@ -47,7 +47,7 @@ function identities(parts: Json[]) {
   return { nearest, conflicting };
 }
 // The nearest wording for one place, and any that it replaces.
-function wording(parts: Json[], key: 'title' | 'description') {
+export function wording(parts: Json[], key: 'title' | 'description') {
   const [label, ...replaced] = new Set(
     parts.map(part => text(part[key])).filter(words => words !== undefined),
   );
@@ -278,7 +278,7 @@ const mapContents = ['additionalProperties', 'unevaluatedProperties'];
 const listContents = ['items', 'prefixItems', 'unevaluatedItems', 'contains'];
 const refinementMaps = ['dependentSchemas'];
 const combinations = ['allOf', 'anyOf', 'oneOf'];
-const refinements = [...combinations, 'if', 'then', 'else'];
+export const refinements = [...combinations, 'if', 'then', 'else'];
 
 // The one alternative to a pure null, in either order. Follow both as the reply walk does.
 function alternativeToNull(anyOf: unknown, follow: (node: Json) => Chain) {
@@ -330,6 +330,10 @@ function listedValues(schema: Json, units: Set<unknown>) {
   if (type !== 'string' || units.size || refined) return undefined;
   if (listed === undefined) return typeof only === 'string' ? [only] : undefined;
   return only === undefined && isTexts(listed) ? listed : undefined;
+}
+
+export function writtenScopes(parts: Json[]) {
+  return parts.map(part => part['x-scope']).filter(scope => scope !== undefined);
 }
 
 type Kind = 'list' | 'null' | 'other';
@@ -414,7 +418,7 @@ function holdsRows(list: Chain, follow: Follow) {
 }
 
 const unitPrefix = 'Unit: ';
-function declaredUnits(schema: Json) {
+export function declaredUnits(schema: Json) {
   const unit = schema['x-unit'];
   const description = text(schema.description);
   return [
@@ -505,7 +509,7 @@ function combinedFacts(
   const labels = new Set(
     all.map(part => container ? undefined : text(part.title)).filter(label => label !== undefined),
   );
-  const scopes = all.map(part => part['x-scope']).filter(scope => scope !== undefined);
+  const scopes = writtenScopes(all);
   const units = new Set([...own.units, ...inside.flatMap(declaredUnits)]);
   const ids = new Set(all.map(part => identity(part)?.id).filter(id => id !== undefined));
   const numeric = own.type !== undefined || inside.some(part => declaredNumber(part.type));
@@ -572,7 +576,7 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
   const isList = allows(schema, 'list', outer) && !allows(schema, 'other', outer);
   const group = listsFields || nullableObject || (isList && holdsRows(chain, follow));
   const say = (schemas: Json[]) => {
-    const scopes = schemas.map(part => part['x-scope']).filter(scope => scope !== undefined);
+    const scopes = writtenScopes(schemas);
     return { ...wording(group ? [] : schemas, 'title'), scopes, units: unitsOf(schemas) };
   };
   const { nearest, conflicting } = identities(parts);
@@ -784,16 +788,45 @@ export function isSamePath(path: string[], other: string[]) {
   return path.length === other.length && path.every((name, i) => name === other[i]);
 }
 
-function openReply(doc: OpenApiDocument, responses: unknown) {
-  const follow = follower(doc);
+function responseSchema(follow: Follow, responses: unknown) {
   let node = record(responses);
   for (const key of ['200', 'content', 'application/json', 'schema']) {
     const chain = node && follow(node);
     if (chain?.broken || chain?.limited) return 'reference';
-    node = record(chain?.last[key]);
+    const value = chain?.last[key];
+    if (key === 'schema' && typeof value === 'boolean') return value;
+    node = record(value);
   }
-  if (!node) return undefined;
-  const root = node;
+  return node;
+}
+
+function requireReply<T>(
+  reply: T | 'reference' | undefined,
+  stage: FailureStage,
+  target: FailureTarget,
+): T {
+  if (reply === 'reference') {
+    throw new ReadError('invalid_publication', stage, 'unresolved response reference', { target });
+  }
+  if (reply === undefined) {
+    throw new ReadError('incompatible_definition', stage, 'unsupported representation', { target });
+  }
+  return reply;
+}
+
+export function schemaOfReply(operation: Operation) {
+  const follow = follower(operation.doc);
+  const root = requireReply(responseSchema(follow, operation.responses), 'validate', {
+    kind: 'operation',
+  });
+  return { root, follow };
+}
+
+function openReply(doc: OpenApiDocument, responses: unknown) {
+  const follow = follower(doc);
+  const root = responseSchema(follow, responses);
+  if (root === 'reference') return root;
+  if (typeof root !== 'object') return undefined;
   const allows = kindReader(follow);
   const [plain, below] = [new Map<Json, Shape>(), new Map<Json, Shape>()];
   const shapeOf = (schema: Json, rebased: boolean) => {
@@ -827,13 +860,5 @@ export function replyOf(
   const known = opened.get(doc);
   const reply = known?.has(responses) ? known.get(responses) : openReply(doc, responses);
   known?.set(responses, reply);
-  if (reply === 'reference') {
-    throw new ReadError('invalid_publication', stage, 'unresolved response reference', { target });
-  }
-  if (!reply) {
-    throw new ReadError('incompatible_definition', stage, 'unsupported representation', {
-      target,
-    });
-  }
-  return reply;
+  return requireReply(reply, stage, target);
 }

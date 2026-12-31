@@ -49,8 +49,8 @@ On 2026-12-30:
 - **Harmless changes can stop a read.** A field, a parameter or a path can move
   [into a shared definition](publisher-contract.md#a-shared-definition), but listing a parameter on the path instead of the operation
   [refuses the read](publisher-contract.md#everything-else-in-the-document).
-- **[Nothing lists what a contract offers](../src/index.ts).** An app states the label, scope and unit of every
-  output in advance.
+- **Operation inputs still need a listing.** An app can [list what a reply holds](usage.md#list-what-a-reply-holds)
+  and offer outputs from the contract. It supplies inputs itself.
 - **A refusal can withhold too much.** If one output of a read is missing,
   [the others are refused with it](usage.md#when-something-was-removed).
 - **Only [numbers with a unit, text that lists its values](publisher-contract.md#always-required), and
@@ -90,8 +90,8 @@ that an installed app survives arbitrary upgrades.
 1. **Caller.** Describe the operation, authorized providers, input roles, accepted labels,
    output names, scopes and representations independently of wire paths. A separate installed
    mapping can provide a starting point. A manually supplied mapping faces the same checks.
-   This is for a read the caller knows in advance. One picked from a list would take the operation,
-   labels, scope and unit from the contract. The caller would still supply its authorized providers
+   This is for a read the caller knows in advance. A reply field picked from the list can take its label, scope,
+   and unit or values from the contract. The caller would still supply its authorized providers
    and input values.
 2. **Publisher.** Meet the [publisher contract](publisher-contract.md): a new contract version for every contract change,
    unambiguous labels and units, a scope for any fixed condition, and strict rules for any ID it chooses to publish. A
