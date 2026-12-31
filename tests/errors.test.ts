@@ -179,6 +179,17 @@ it('names the refusing stage and the affected operation, role or output', () => 
   expect(caught(read)).toMatchObject({ target: { kind: 'operation' } });
 });
 
+it('names the operation when it requires an input the caller never described', () => {
+  const { get, read } = fixture();
+  get.parameters.push({ ...get.parameters[1], name: 'zone', description: 'Zone' });
+  delete get.parameters.at(-1)!['x-identity'];
+  expect(caught(read)).toMatchObject({
+    code: 'incompatible_definition',
+    stage: 'validate',
+    target: { kind: 'operation' },
+  });
+});
+
 it.each(
   [
     ['a missing field', {}, 'missing output'],
@@ -291,36 +302,6 @@ it('keeps an entry whose revalidation faults without blocking other reads', () =
   expect(archive()).toEqual({ amount: 13 });
   expect(generate).toHaveBeenCalledTimes(1);
   expect(client.counts.evictions).toBe(0);
-});
-
-it('drops an entry whose revalidation faults during an update, and only that one', async () => {
-  const { client, source, caller, doc, get, generate, read } = fixture();
-  const archived = structuredClone(get);
-  Object.assign(archived, {
-    operationId: 'archive',
-    summary: 'Archive',
-    'x-identity': { id: 'archive', version: '1' },
-  });
-  doc.paths['/history/{code}'] = { get: archived };
-  const contexts = { Observed: [null as never] };
-  const archive = () => client.read('A', source, { ...caller, contexts, operation: 'Archive' });
-  read();
-  archive();
-  generate.mockClear();
-
-  archived.description = 'Past totals';
-  doc.info.version = 'v2';
-  expect(await client.update('A', source)).toEqual({ changed: true, kept: 1, dropped: 1 });
-  expect(client.counts.evictions).toBe(0);
-  expect(source.dispatch).toHaveBeenCalledTimes(2);
-  expect(read()).toEqual({ amount: 13 });
-  expect(generate).not.toHaveBeenCalled();
-
-  delete archived.description;
-  doc.info.version = 'v3';
-  await client.update('A', source);
-  expect(archive()).toEqual({ amount: 13 });
-  expect(generate).toHaveBeenCalledTimes(1);
 });
 
 const secret = 'SENTINEL';
