@@ -103,18 +103,18 @@ Checked on `main` at `0bba810`.
 
 ### What an entry says
 
-| Part                   | Meaning                                                                                                                                   |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `lists`                | The path of each list around it, from the outside in. The first starts at the reply, and each later one at the row before it              |
-| `path`                 | The way from the innermost row, or from the reply if there is no list. It is empty for the reply itself and for the items of a list       |
-| `type`                 | `number`, `integer`, `string`, `boolean`, `null`, `list`, `object`, or `unknown` for [what the walk doesn't open](#where-the-walk-stops)  |
-| `nullable`             | True if the contract allows null there, or for an object on the `path`. Otherwise absent                                                  |
-| `label`, `description` | The nearest wording. Absent if there is none                                                                                              |
-| `scope`                | The one that it states. A number, or text that lists its values, says `null` if it states none, whatever `canRead` says. Otherwise absent |
-| `unit`                 | The one that it states. Absent if it states none or several                                                                               |
-| `format`, `values`     | The declared `format`, and the values that text can hold. Absent if there are none                                                        |
-| `canRead`              | [Whether a request can select it](#what-canread-promises). A list or an object has none, because only what is in it can be read           |
-| `extra`                | [Every key that starts with `x-`](#publisher-keys), as published                                                                          |
+| Part                   | Meaning                                                                                                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lists`                | The path of each list around it, from the outside in. The first starts at the reply, and each later one at the row before it                                                    |
+| `path`                 | The way from the innermost row, or from the reply if there is no list. It is empty for the reply itself and for the items of a list                                             |
+| `type`                 | `number`, `integer`, `string`, `boolean`, `null`, `list`, `object`, or `unknown` for [what the walk doesn't open](#where-the-walk-stops)                                        |
+| `nullable`             | True if the contract allows null there, or for an object on the `path`. Otherwise absent. It says nothing about the lists around it or their rows, which have their own entries |
+| `label`, `description` | The nearest wording. Absent if there is none                                                                                                                                    |
+| `scope`                | The one that it states. A `number`, an `integer`, or text that lists its values, says `null` if it states none, whatever `canRead` says. Otherwise absent                       |
+| `unit`                 | The one that it states. Absent if it states none or several                                                                                                                     |
+| `format`, `values`     | The declared `format`, and the values that text can hold. Absent if there are none                                                                                              |
+| `canRead`              | [Whether a request can select it](#what-canread-promises). A list or an object has none, because only what is in it can be read                                                 |
+| `extra`                | [Every key that starts with `x-`](#publisher-keys), as published                                                                                                                |
 
 Entries come in the order that the walk reaches them, so the same contract always gives the same list. An object's
 `title` names a group of fields, and can't be used to ask for a value.
@@ -140,7 +140,7 @@ wins. For `anyOf` with null, the one other choice is looked at last.
 
 ### Paths
 
-A path is true for one contract version. An app that saves a choice should save the label, scope and unit, and look it up again when the version changes.
+A path is true for one contract version. An app that saves a choice should save what its request says: the label, scope, type, and unit or values. It should look the choice up again when the version changes.
 A saved path could find nothing after a move, or read the wrong field, which is the mistake that Cladogen exists to prevent.
 
 ### Where the walk stops
@@ -150,15 +150,19 @@ The walk goes level by level from the top of the reply, and follows each `$ref`.
 - a definition inside itself
 - a `$ref` that can't be followed
 - a map, whose names the contract doesn't give
-- only `allOf`, `oneOf`, `if`, or an `anyOf` that is more than one schema or null
+- only `allOf`, `oneOf`, `if`, or an `anyOf` with more than one schema besides null
 - more than one type besides null
-- an object that lists no `properties`, unless `additionalProperties` is false
+- an object whose `properties` is missing or empty, unless `additionalProperties` is false
+- the items of a list that uses `prefixItems`, because its first items can have another shape
 - anything else that these rules don't cover, such as an empty schema
 
 If a schema states its own type or fields beside `allOf`, `oneOf`, `if` or `anyOf`, the walk lists what is stated there and leaves out the rest. A schema that has `properties` but no `type` is still opened.
 
 It also stops after visiting 10,000 places. Shared definitions can branch into millions of them. `complete` is false if there is an `unknown` entry, if something was left out or if it stopped early, so an app never takes a
 short list for a whole one. A `$ref` that can't be followed makes `canRead` false for every field, because it could hide a tie.
+
+An object can have named `properties` and also `patternProperties`, or a schema in `additionalProperties`. The walk lists the named fields and makes `complete` false.
+If `additionalProperties` is only absent or true, `complete` isn't changed. It covers what the contract declares, so a reply can still hold a field that the contract doesn't mention.
 
 ### What is refused
 
@@ -210,7 +214,8 @@ The cost is that an app can save a path and break when the field moves.
 
 - For random contracts, each entry with `canRead: true` makes a request that `checkOutputs` accepts in a new session, and the value read is the one at the entry's `lists` and `path`.
 - For each field with `canRead: false`, that request is refused, selects another place or can't be made.
-- The walk finds a shared definition at every place that uses it, such as all four in the example above. It ends on a definition that holds itself, and on objects that branch
+- A second matching field, or a `$ref` that can't be followed, still makes `canRead` false for earlier entries when it comes after the 10,000th place, as it does for `checkOutputs`.
+- The walk finds a shared definition at every place that uses it, such as `a.day`, `b.day`, `c.day` and `d.day` in a reply that uses one definition for all four. It ends on a definition that holds itself, and on objects that branch
   into millions of places.
 - Each case that gives an `unknown` entry has a test, and makes `complete` false.
 - The [pinned public documents](../research/experiments/public-apis/README.md) are listed, and the places visited, entries and time for the largest reply are recorded. They decide whether 10,000 is
@@ -219,6 +224,7 @@ The cost is that an app can save a path and break when the field moves.
 ## Not decided here
 
 - Inputs, including the fields of a request body.
+- Whether an entry says that a field can be missing from a reply. A part for it can be added later.
 - Why a field can't be read. `canRead` could later come with a failure code.
 - The content of maps and combined schemas.
 - Listing a contract's operations.
