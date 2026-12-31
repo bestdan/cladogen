@@ -35,8 +35,8 @@ condition to its code and gives the rules to follow when changing the read path.
 | The operation requires a request body                                                                                                                               | `validate`                                     | `incompatible_definition` | Require a compatible definition                        |
 | Malformed proposal, one that selects an ineligible element, or one for a series without exactly the wanted columns                                                  | `validate`                                     | `invalid_proposal`        | Reject the proposal                                    |
 | Binding or catalog facts for another contract version                                                                                                               | `validate`                                     | `stale_binding`           | Rebuild against the current contract version           |
-| Reply without the expected contract version, refresh succeeded, and the new contract [can't read it](#rules)                                                        | `dispatch`, body never decoded                 | `stale_reply`             | Withhold data. A separate read may proceed             |
-| Reply without the expected contract version, refresh failed                                                                                                         | `refresh`                                      | The refresh failure's own | Follow that code. The next read must discover again    |
+| Reply without the expected contract version, refresh completed, and the held contract [can't read it](#rules)                                                       | `dispatch`, body never decoded                 | `stale_reply`             | Withhold data. A separate read may proceed             |
+| Reply without the expected contract version, refresh failed                                                                                                         | `refresh`                                      | The refresh failure's own | Follow that code. A later read can discover again      |
 | Reply to the host's own call names another contract version, or none                                                                                                | `reply`, body never read                       | `stale_reply`             | Read the same reply with the contract it names, if any |
 | Text that the publisher lists and the caller does not                                                                                                               | `decode`                                       | `incompatible_definition` | Accept the value, or do without it                     |
 | Missing field, invalid scalar, undeclared null, a fraction for an `integer`, or text the publisher does not list                                                    | `decode`                                       | `invalid_reply`           | Withhold the result and investigate the response       |
@@ -46,17 +46,20 @@ condition to its code and gives the rules to follow when changing the read path.
 | Unexpected exception                                                                                                                                                | Unknown                                        | None. Same object thrown  | Debug it. Never treat it as a missing match            |
 
 Both read methods report these stages. `session.read` throws refusals and `session.readAsync` rejects with them.
-A failed shared download reports `discover` to reads that have yet to dispatch and `refresh` to reads that already sent
-a request. A transport failure keeps the provider's error in `cause`.
+For a failed shared download, a read waiting to send gets the discovery failure at `discover`. A read waiting to check its reply
+gets the same code at `refresh` with `dispatched: true`. A transport failure keeps the provider's error in `cause`. When an update
+shares that download, a contract that was still usable stays usable for other reads.
 `session.update` rejects with `provider_failed` at `discover` for any failure, including an invalid publication, which is then in
-`cause`. [Updating a contract](usage.md#update-a-contract-before-a-read).
+`cause`. It gives the same code and stage if a download completes but leaves the session without a usable contract. For example,
+a reply can contradict the held contract while the download is running, and the source can then confirm the held version.
+[Updating a contract](usage.md#update-a-contract-before-a-read).
 If the app cancels a waiting `readAsync`, the promise rejects with the signal's own reason. Handle that reason separately from
 `ReadError` codes and stages. [Cancelling an asynchronous read](usage.md#when-the-request-is-asynchronous).
 
 | Additional condition for `readAsync`                                                                               | Stage      | Code                |
 | ------------------------------------------------------------------------------------------------------------------ | ---------- | ------------------- |
 | Permission was withdrawn before dispatch, and the outputs could be selected. A failed selection keeps its own code | `validate` | `permission_denied` |
-| A synchronous read installed a contract and then made it unusable while this read waited for its first contract    | `validate` | `stale_reply`       |
+| A download completed without leaving a usable contract for a read that had yet to send                             | `validate` | `stale_reply`       |
 | Permission was withdrawn before the reply could be read                                                            | `dispatch` | `stale_reply`       |
 | The reply names the version used to send the request, and the session has since replaced it                        | `dispatch` | `stale_reply`       |
 | The current selection fails or leads to a different request                                                        | `dispatch` | `stale_reply`       |
@@ -124,24 +127,24 @@ that can't be followed.
 - **Never let a removal notice return a value or block a read by its shape.** A malformed notice matches nothing.
 - **Never make a host repeat its own call.** Keep every refusal of a reply it already has repeatable without one, and compare
   the contract version before anything else. A fault in the wrong contract says nothing about the reply.
-- **Read a reply that names another contract version only if the downloaded contract asks for it in the same way.** After one download, the
-  two must name the same version, the request must be exactly the same, every output must be selected again under the normal rules,
-  and the reply must have a body. Otherwise refuse with `stale_reply`, whatever the reason,
+- **Read a reply that names another contract version only if the current contract asks for it in the same way.** `read` downloads the
+  contract once. `readAsync` can use a matching contract installed while it was waiting. The reply and the current contract must name
+  the same version, the request must be exactly the same, every output must be selected again under the normal rules, and the reply
+  must have a body. Otherwise refuse with `stale_reply`, whatever the reason,
   [and teach nothing](decisions/2026-12-30-read-a-reply-after-the-contract-changed.md).
 - **Keep the refresh failure's own code.** If rediscovery failed, report that failure at stage `refresh`, never as
   `stale_reply`. From `read`, `stale_reply` at stage `dispatch` always means that rediscovery completed. `readAsync` also gives it with
   no rediscovery, for the reasons in the table above. At stage `reply`, nothing is rediscovered, because the host
   supplies the contract.
-- **Force rediscovery after any failure between discovery and dispatch**, unexpected faults
-  included. Such a read cannot learn that the contract changed, so a publication that causes one would
-  otherwise be reused indefinitely. The cost is one extra discovery for each repeated attempt. An
+- **Force rediscovery on a later attempt after a failed selection**, unexpected faults included. Such a read cannot learn that
+  the contract changed, so a publication that causes one would otherwise be reused indefinitely. The cost is one extra discovery for each repeated attempt. An
   attempt includes its input values, so a refused station costs other stations nothing. After
   [1,000 distinct refusals](decisions/2026-12-22-bound-remembered-refusals.md) since the last
   discovery, the next read rediscovers whatever it asks for.
 - **Propose again before refusing a reused binding as ineligible.** An ID learned from another read
   can displace the selection that a cached binding holds. Only a new proposal can say whether the
   read is acceptable, and `invalid_proposal` would blame a proposer that did nothing wrong.
-- **When a read refreshes the contract, evict a cached binding only for a `ReadError`.** If
+- **When a read installs a contract without a shared update, evict a cached binding only for a `ReadError`.** If
   revalidating one throws anything else, keep the entry for the next refresh. That exception does not
   count as an eviction and does not fail the refresh.
 - **When `session.update` installs a changed version, drop a cached binding for any exception,** so

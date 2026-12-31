@@ -1,8 +1,8 @@
 # Overlapping reads
 
-Compares three ways to check the rule for overlapping reads in the
-[design of an asynchronous read](../../../designs/2026-12-30-read-asynchronously.md): a random search, tla-ts and Quint. The runner plants the same
-mistakes for each one and reports which it caught.
+Compares a random search, tla-ts and Quint on the prototype for overlapping reads. The runner plants the same
+mistakes for each one and reports which it caught. The [verification guide](../../../verification.md#search-further)
+describes the checks for the current runtime.
 
 ```sh
 node dev_docs/research/experiments/overlapping-reads/run.mjs [search] [tla] [quint] [http]
@@ -16,7 +16,7 @@ in the repository. **The prototype exists only to try the design.** It repeats c
 | ---------------------------------- | ------------------------------------------------------------------------------------- |
 | [`world.ts`](world.ts)             | One provider with four contracts. It judges each read by what the host saw            |
 | [`search.ts`](search.ts)           | Random orders of reads, contract changes, deliveries and cancels, on the prototype    |
-| [`http.ts`](http.ts)               | The design's provider with `fetch`, against an HTTP server on this machine            |
+| [`http.ts`](http.ts)               | A provider with `fetch`, against an HTTP server on this machine                       |
 | [`overlap.tla.ts`](overlap.tla.ts) | The same world for tla-ts, which tries every order of a few actions, on the prototype |
 | [`overlap.qnt`](overlap.qnt)       | The rule again, written by hand in Quint. It has no code from the library             |
 
@@ -51,7 +51,7 @@ search reached reads that both gave a value and reads that followed a changed co
 | Time with no mistake   | About 10 s                                        | 60 s to 115 s                                        | 45 s to 65 s                                      |
 | Can miss               | A rare order. One mistake broke 4 worlds in 3,000 | What needs more reads, or that it translates wrongly | Any difference between the code and the model     |
 
-**It also works over HTTP.** `http.ts` runs the provider that the design shows, with `fetch`, against a server on the same machine. All
+**It also works over HTTP.** `http.ts` runs a provider with `fetch` against a server on the same machine. All
 seven checks passed: three reads shared one download, three followed a moved field, a changed route refused a read and the next one
 worked, a cancelled read left the download to its neighbour, and a request that ran out of time failed without harm to the next.
 
