@@ -20,7 +20,7 @@ The app sees what the contract declares. A path-based display leaves the type an
 
 ## Revisit when
 
-Apps need to know why a field cannot be read.
+Apps need to know why a field cannot be read, for which `canRead` could come with a failure code, or whether a field can be missing from a reply. The owner has not decided whether what `canRead` says becomes one of [the promises](../promises.md).
 
 ## Confirmation
 

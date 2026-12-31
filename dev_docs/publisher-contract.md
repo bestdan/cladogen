@@ -149,6 +149,7 @@ The app interprets its keys.
 
 The closest occurrence wins, beginning next to the `$ref` and continuing through the definition.
 For an `anyOf` with null and one other choice, the choice's keys come after the outer schema's keys.
+If the outer schema states its own type or fields, the choice is not looked at.
 
 ### A shared definition
 

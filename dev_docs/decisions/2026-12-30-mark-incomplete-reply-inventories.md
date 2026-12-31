@@ -20,7 +20,7 @@ Apps can show the fields that are available and recognize a partial list. Select
 
 ## Revisit when
 
-Measurements show the cutoff truncates replies apps need to enumerate or visits more places than they can afford.
+Measurements show the cutoff truncates replies apps need to enumerate or visits more places than they can afford. Also if an app needs the content of maps or combined schemas.
 
 ## Confirmation
 

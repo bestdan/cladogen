@@ -180,6 +180,36 @@ it('opens a type-less object and lists only locally declared fields next to comb
   }
 });
 
+it.each([
+  ['patternProperties', { '^other': number }],
+  ['additionalProperties', number],
+  ['unevaluatedProperties', number],
+  ['dependentSchemas', { rain: object({ wet: number }) }],
+  ['not', object({ wet: number })],
+  ['allOf', [object({ wet: number })]],
+  ['items', number],
+  ['enum', [null]],
+])('is incomplete if it leaves out %s around a nullable alternative', (key, left) => {
+  const nullable = { title: 'Report', anyOf: [nil, object({ rain: number })] };
+  const paths = [[], ['rain']];
+  const whole = describeReply(contract(nullable), operationId);
+  expect(whole.complete).toBe(true);
+  const partial = describeReply(contract({ ...nullable, [key]: left }), operationId);
+  expect(partial.complete).toBe(false);
+  for (const { entries } of [whole, partial]) expect(entries.map(e => e.path)).toEqual(paths);
+});
+
+it('shares one copy of the values of a definition', () => {
+  const state = { type: ['string', 'null'], enum: ['a', null, 'b'] };
+  const doc = contract(object({ now: ref('state'), later: ref('state') }), { state });
+  const [, now, later] = describeReply(doc, operationId).entries;
+  expect(now.values).toEqual(['a', 'b']);
+  expect(later.values).toBe(now.values);
+  now.values?.push('c');
+  expect(state.enum).toEqual(['a', null, 'b']);
+  expect(describeReply(doc, operationId).entries[1].values).toEqual(['a', 'b']);
+});
+
 it('keeps nullability on paths through objects and resets it at list rows', () => {
   const doc = contract(object({
     report: {
@@ -195,6 +225,10 @@ it('keeps nullability on paths through objects and resets it at list rows', () =
     legacy: { type: 'number', nullable: true, title: 'Legacy' },
     maybe: { anyOf: [nil, nil, { type: 'string', enum: ['a', 'b'] }] },
     samples: list(number),
+    rows: list({
+      ...object({ rain: number, report: object({ wet: nil }) }),
+      type: ['object', 'null'],
+    }),
   }));
   const entries = describeReply(doc, operationId).entries;
   const at = (lists: string[][], path: string[]) =>
@@ -203,7 +237,12 @@ it('keeps nullability on paths through objects and resets it at list rows', () =
     );
   expect(at([], ['report', 'rain'])).toMatchObject({ nullable: true, canRead: true });
   expect(at([], ['another', 'count'])).toMatchObject({ nullable: true, canRead: true });
-  expect(at([], ['legacy'])).toMatchObject({ nullable: true, canRead: false });
+  // OpenAPI 3.0's keyword declares nothing, and a reply that sends null is refused.
+  expect(at([], ['legacy'])?.nullable).toBeUndefined();
+  expect(at([['rows']], [])).toMatchObject({ type: 'object', nullable: true });
+  expect(at([['rows']], ['rain'])).toMatchObject({ type: 'integer' });
+  expect(at([['rows']], ['rain'])?.nullable).toBeUndefined();
+  expect(at([['rows']], ['report'])?.nullable).toBeUndefined();
   expect(at([], ['maybe'])).toMatchObject({
     nullable: true,
     values: ['a', 'b'],

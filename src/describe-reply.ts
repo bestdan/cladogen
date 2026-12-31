@@ -81,7 +81,31 @@ function nullableAlternative(anyOf: unknown, follow: Follow, rebased: boolean) {
   return value;
 }
 
-function describePlace(place: Place, follow: Follow) {
+const unlisted = [...refinements, 'dependentSchemas', 'not', 'contains', 'unevaluatedItems'];
+const maps = ['patternProperties', 'additionalProperties', 'unevaluatedProperties'];
+// Whether a schema says something about the value that gets no entry.
+function leavesOut(schema: Json) {
+  return unlisted.some(key => schema[key] !== undefined)
+    || maps.some(key => record(schema[key]) !== undefined);
+}
+// Around a nullable alternative, only the wording and the `x-` keys are used.
+const unused = ['items', 'prefixItems', 'enum', 'const'];
+
+// The values that text can hold. Many places can share a definition, so they share one copy of its
+// list. It is a copy because an app could otherwise change the contract through an entry.
+function valuesReader() {
+  const copies = new Map<Json, string[]>();
+  return (schema: Json) => {
+    const { enum: listed } = schema;
+    const copy = copies.get(schema) ?? declaredValues(
+      Array.isArray(listed) ? { ...schema, enum: listed.filter(value => value !== null) } : schema,
+    );
+    if (copy) copies.set(schema, copy);
+    return copy;
+  };
+}
+
+function describePlace(place: Place, follow: Follow, valuesOf: ReturnType<typeof valuesReader>) {
   const { lists, path } = place;
   const written = record(place.written);
   const parts: Json[] = [];
@@ -107,7 +131,8 @@ function describePlace(place: Place, follow: Follow) {
       ? nullableAlternative(schema.anyOf, follow, rebased ?? false)
       : undefined;
     if (!alternative) break;
-    partial ||= refinements.some(key => key !== 'anyOf' && schema?.[key] !== undefined);
+    const { anyOf: _handled, ...outer } = schema;
+    partial ||= leavesOut(outer) || unused.some(key => outer[key] !== undefined);
     nullable = true;
     // The nullable alternative describes the same place, after the outer wording.
     schema = alternative.parts[0];
@@ -119,20 +144,12 @@ function describePlace(place: Place, follow: Follow) {
       entry.type === 'object' && !Object.keys(properties ?? {}).length
       && schema.additionalProperties !== false
     ) entry.type = 'unknown';
+    // As for a read, the type decides, and `nullable` from OpenAPI 3.0 declares nothing.
     nullable ||= [schema.type].flat().includes('null')
-      || (schema.type !== undefined && parts.some(part => part.nullable === true))
       || (schema.type === undefined && properties !== undefined);
-    if (entry.type === 'string') {
-      const values = nullable && Array.isArray(schema.enum)
-        ? declaredValues({ ...schema, enum: schema.enum.filter(value => value !== null) })
-        : declaredValues(schema);
-      if (values?.length) entry.values = values.slice();
-    }
-    partial ||= [...refinements, 'dependentSchemas', 'not'].some(key => schema[key] !== undefined)
-      || record(schema.patternProperties) !== undefined
-      || record(schema.additionalProperties) !== undefined
-      || record(schema.unevaluatedProperties) !== undefined
-      || schema.contains !== undefined || schema.unevaluatedItems !== undefined;
+    const values = entry.type === 'string' ? valuesOf(schema) : undefined;
+    if (values?.length) entry.values = values;
+    partial ||= leavesOut(schema);
   }
   const { label } = wording(parts, 'title');
   const { label: description } = wording(parts, 'description');
@@ -163,6 +180,8 @@ function describePlace(place: Place, follow: Follow) {
       };
     }
     if (entry.type === 'object') {
+      // A row says on its own entry that it can be null.
+      const isRow = lists.length > 0 && !path.length;
       for (const [key, written] of Object.entries(record(schema?.properties) ?? {})) {
         yield {
           written,
@@ -170,7 +189,7 @@ function describePlace(place: Place, follow: Follow) {
           path: [...path, key],
           parent,
           rebased,
-          nullableObject: entry.nullable,
+          nullableObject: isRow ? undefined : entry.nullable,
         };
       }
     }
@@ -234,6 +253,7 @@ export function describeReply(contract: OpenApiDocument, operationId: string): R
   const called = calledOperation(operationId, forOneRead(contract));
   const { root, follow } = schemaOfReply(called.operation);
   const canRead = readablePlaces(called);
+  const valuesOf = valuesReader();
   const entries: ReplyEntry[] = [];
   let complete = true;
   let level: Iterable<Place>[] = [[{ written: root, lists: [], path: [] }]];
@@ -242,7 +262,7 @@ export function describeReply(contract: OpenApiDocument, operationId: string): R
     for (const places of level) {
       for (const place of places) {
         if (entries.length === maxPlaces) return { entries, complete: false };
-        const { entry, partial, children } = describePlace(place, follow);
+        const { entry, partial, children } = describePlace(place, follow, valuesOf);
         complete &&= !partial && entry.type !== 'unknown';
         if (entry.type === 'object' || entry.type === 'list') next.push(children());
         else entry.canRead = canRead(entry);

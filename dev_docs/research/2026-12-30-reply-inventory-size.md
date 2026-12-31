@@ -35,8 +35,25 @@ inside combinations, which the inventory usually leaves out. A synthetic branchi
 [the tests](../../tests/describe-reply.test.ts) reaches the cap.
 
 These are exposed documents and a single elapsed time per operation. They show the cap leaves headroom
-for this sample. They give no phone latency measurement or timing bound for heavily annotated
-documents, whose readable fields also require selection checks.
+for this sample. They give no phone latency measurement, and the documents have almost no labels and units that
+Cladogen reads, so few fields needed a selection check.
+
+### Many different labels
+
+Each different request compares the whole reply, so the time grows with the square of the number of labels.
+These are single runs on the same computer, with an object of numbers that each have a label of their own and a unit.
+
+| Fields |   Time |
+| -----: | -----: |
+|  1,000 | 0.45 s |
+|  3,000 |  3.5 s |
+|  9,999 |   36 s |
+
+A reply that branches to 10,000 places took 0.05 s, because its labels repeat and each request is checked once.
+
+**The limit stays at 10,000.** It is there to stop shared definitions from branching into millions of places, and it does. The slow
+case needs thousands of separately written fields in one reply, and the largest public reply has 999 places. A limit low enough to
+hold that case under a second would be under 2,000, and would cut short large replies that take milliseconds.
 
 ## Read-path verification
 
@@ -61,6 +78,9 @@ was terminated. Each run reached the states required by its property.
 | 20261232 |           1000 |           1000 |
 | 20261233 |           2000 |                |
 | 20261234 |           2000 |                |
+
+The last changes to the walk in review gave the same counts for the public documents, and passed 10,000 worlds with each
+proposer, for seed 20270101.
 
 The inventory tests failed in throwaway copies when selection was bypassed, the cutoff moved by
 one place, extension keys were dropped, or a recursive definition was opened an extra level.
