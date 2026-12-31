@@ -160,7 +160,7 @@ const covers = 'The review covers every test that it must';
 const answers = 'The review answers for every promise';
 const promisesForm = `${promisesFile} has the right form`;
 const entryChanged = 'Every broken promise has its own entry changed or removed';
-const quotes = 'Every quotation is in its document on the base branch';
+const quotes = 'Every quotation is in the right version of its document';
 const contradicts = 'No document contradicts an expected answer';
 const mutants = 'Every lost mutant belongs to a broken promise or a dropped detail';
 const applies = 'Every bug and fitted test applies, and every bug gives a result';
@@ -521,6 +521,32 @@ describe('test-review', { concurrency: 8 }, () => {
     assert.equal(status, 0, log);
   });
 
+  it('accepts a dropped detail that the document still gives if the change adds words that limit it', async () => {
+    const limit = 'Only a price of zero stays\nas it is.';
+    const limited = repository(old, {
+      ...now,
+      'README.md': `It halves a price. ${limit} It greets by name.\n`,
+    });
+    const judgeLimit = limitedBy =>
+      judge(g => {
+        for (const saved of [g.review, g.lostChecks, g.integrity]) saved.commit = limited.head;
+        Object.assign(g.review.droppedDetails[0], { text: 'It halves a price.', limitedBy });
+      }, { at: limited.dir });
+
+    const added = await judgeLimit('Only a price of zero stays as it is.');
+    assert.equal(added.status, 0, added.log);
+    assert.match(added.log, /says that this limits it: "Only a price of zero stays as it is\."/);
+
+    const without = await judgeLimit(undefined);
+    assert.deepEqual([without.failed, without.status], [[changes], 1], without.log);
+    // The first was there before, and the second is in neither version.
+    for (const words of ['It greets by name.', 'It never halves.']) {
+      const { status, log, failed } = await judgeLimit(words);
+      assert.deepEqual([failed, status], [[quotes, changes], 2], log);
+      assert.match(log, /the detail share: this pull request does not add "It /);
+    }
+  });
+
   it('accepts a replacement by its name, or by a name that a table gives it', async () => {
     for (const name of ['greets', 'pays 3']) {
       const { status, log } = await judge(g =>
@@ -571,6 +597,7 @@ describe('test-review', { concurrency: 8 }, () => {
         id: 'currency',
         document: promisesFile,
         text: 'Every price is in one currency.',
+        limitedBy: ' ',
         lostMutants: [],
       });
       g.review.droppedDetails[0].lostMutants = [{ ...mutant, line: '1' }];
@@ -586,6 +613,7 @@ describe('test-review', { concurrency: 8 }, () => {
     assert.match(wrong.log, /promises\[1\]: `reason` must be text/);
     assert.match(wrong.log, /droppedDetails\[1\]: answer for an entry of .* in `promises`/);
     assert.match(wrong.log, /droppedDetails\[1\]: another has its id/);
+    assert.match(wrong.log, /droppedDetails\[1\]: `limitedBy` must be text/);
     assert.match(wrong.log, /lostMutants\[0\]: copy `line`, `from` and `to`/);
     assert.match(wrong.log, /newTests\[0\]: `bug` must be the `id` of one of bugs/);
     assert.match(wrong.log, /fittedTests\[0\]: `names` must be a list/);

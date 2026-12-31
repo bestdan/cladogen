@@ -20,15 +20,16 @@ beside the code review, and [PR #123](https://github.com/bestdan/cladogen/pull/1
 **The round stopped after two of its five pull requests.** The rule allowed one miss, and both missed. So this is not a sample of five.
 
 The times come from GitHub's check runs, commit statuses and comments. The blocks do not. Here only the reviews that passed were posted,
-so GitHub shows the fixes and not the reviews that asked for them. **What each block said, and that it was right, comes from the agent
-threads that own the pull requests. Nobody independent checked that.** Their logs are not saved in this repository.
+so GitHub shows the fixes and not the reviews that asked for them. **What each block said comes from the agent threads that own the pull
+requests, and so does the word that it was right. Nobody independent checked that, except for the last block on PR #136,** which was
+checked against its commit for this record. The threads' logs are not saved in this repository.
 
 ## Findings
 
-| Pull request                                            | Ready later                      | Blocks | Reported right | Cleared without the owner |
+| Pull request                                            | Ready later                      | Blocks | Right          | Cleared without the owner |
 | ------------------------------------------------------- | -------------------------------- | ------ | -------------- | ------------------------- |
 | [PR #132](https://github.com/bestdan/cladogen/pull/132) | About 20 min. This missed        | 1      | 1              | 1                         |
-| [PR #136](https://github.com/bestdan/cladogen/pull/136) | At least 20 min. This missed too | 3      | 3              | 3                         |
+| [PR #136](https://github.com/bestdan/cladogen/pull/136) | At least 20 min. This missed too | 3      | 2, and 1 wrong | 3                         |
 
 ### When each was ready
 
@@ -68,9 +69,32 @@ author [restored it](https://github.com/bestdan/cladogen/commit/402edb95197e7bc4
   [put those back](https://github.com/bestdan/cladogen/commit/9e7c435) with fixes from the code review.
 - **Round 2:** a sentence in `dev_docs/read-failures.md` about when to drop a cached binding was out of date. The author
   [added the exception below it](https://github.com/bestdan/cladogen/commit/bd76a26).
-- **The final review, after round 3:** the same sentence still stated the old rule. The author
+- **The final review, after round 3:** the document still held the words of the old rule. The author
   [reworded the rule itself](https://github.com/bestdan/cladogen/commit/6d163de58f536506aeb29a830977b272b6c6437b). This block made the
-  pull request late.
+  pull request late, and [this record counts it as wrong](#the-block-that-was-wrong).
+
+### The block that was wrong
+
+In `f7ec3f1`, the commit that was blocked, the rule says to drop a cached binding only for a `ReadError`. Two sentences later the same
+paragraph says "`session.update` is the one exception to this rule". So the passage as a whole was correct.
+
+`scripts/test-review.mjs` could not see that. It looked for the old words, found them, and failed because the document "still says" them. The
+reviewer had no way to say that the new version limits them. It wrote that the check would fail until the rule itself was reworded.
+
+**The thread that owns PR #136 saw it differently.** It found the point valid and worth fixing. The same commit also added the exception to an
+older [decision record](../decisions/2026-12-22-revalidation-faults-keep-their-entry.md), which did lack it.
+
+The pull request that adds this record also lets the reviewer quote the words that limit the old ones. The saved review was judged again
+on `f7ec3f1`, with entries added for two old tests that it had left out:
+
+| Script | What the review quotes as the limit                 | Result                |
+| ------ | --------------------------------------------------- | --------------------- |
+| Old    | Nothing. The old script has no such field           | Blocks                |
+| New    | Nothing                                             | Blocks                |
+| New    | The exception that the pull request adds            | Passes                |
+| New    | A sentence of the document that was there before it | Asks for a new review |
+
+This shows that the script now accepts such a review. It does not show that a reviewer will use the field well.
 
 ### What it found late
 
@@ -78,7 +102,11 @@ Each pull request had one block that an earlier review of it should have caught.
 
 - **PR #132:** the weakness was there from the first commit. The thread reports that the round 1 review saw it and dismissed it without
   trying a bug aimed at it, and that the round 2 review did not try the two bugs that mattered.
-- **PR #136:** the sentence was there in round 3. That review called it a close call and let it pass.
+- **PR #136:** round 2 found the sentence that was out of date. The change that made it so was already in `4e060ac`, before round 1's
+  fixes, and round 1 did not block for it.
+
+The final block on PR #136 also came late. The round 3 review had called the same words a close call and let them pass. That was
+right, so this is not a late find, but two reviews of the same words disagreed.
 
 [PR #134](https://github.com/bestdan/cladogen/pull/134) changed the review's rules between PRs #132 and #136. **It did not show that the
 new rules are better.** Fresh reviewers found the loss in PR #132 with the new rules, and also in all three tries with the old ones.
@@ -92,8 +120,9 @@ at 02:03:36, which added 3 min 48 s.
 
 ### Result
 
-**The first round's rule was missed again.** Every block was reported right and cleared without the owner, but both pull requests were
-about 20 minutes late. In each, a block after co-review had passed led to a fix, new checks and another round of review.
+**The first round's rule was missed again.** Both pull requests were about 20 minutes late. In each, a block after co-review had passed led to
+a fix, new checks and another round of review. All four blocks were cleared without the owner. Three were reported right. The fourth was
+wrong, and it is the one that made PR #136 late.
 
 ## Feeds
 

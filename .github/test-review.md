@@ -93,7 +93,10 @@ One bug that passes step 3, and step 4 where it applies, is enough.
   `kept`. Give your `reason` in a sentence that needs no reading of code. Judge what the change does, whatever it does to
   the entry in that file. The command finds which entries changed, and writes the questions for the owner.
 - **Each other detail of a document that the change drops,** even when no test changes. Compare the README and the other documents
-  too. If it belongs to one of those promises, it is not a detail, and the promise is `broken`.
+  too. If it belongs to one of those promises, it is not a detail, and the promise is `broken`. A detail blocks while its document
+  still says it. If the new version keeps the words but adds others that make the passage true, such as an exception right after
+  them, quote what it adds in `limitedBy`. Read the passage as a user would. If it still promises the old behaviour, leave
+  `limitedBy` out, so that the author must correct it.
 
 ## Before you finish
 

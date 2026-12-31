@@ -13,8 +13,12 @@ than without it. The [first round](../research/2026-12-30-test-review-trial.md) 
 [second](../research/2026-12-30-test-review-second-round.md) stopped after two pull requests, because both missed it.
 
 That rule counted the time spent on fixing real problems as delay. A late block always means a fix, new checks and another review, which
-do not fit in 10 minutes. So a block that came late counted against the check even when it was right. On the last commits of the second
-round, where it blocked nothing, it added about 3 to 9 minutes.
+do not fit in 10 minutes. So a block that came late counted against the check even when it was right, as on PR #132. On the last commits of
+the second round, where it blocked nothing, it added about 3 to 9 minutes.
+
+**One of the four blocks in that round was wrong,** and it made PR #136 late. The script saw that a document still held the words of an old rule,
+and not that the next sentences limited it. [The record](../research/2026-12-30-test-review-second-round.md#the-block-that-was-wrong) gives both
+sides. The owner agreed to the new rule before this was known.
 
 ## Decision
 
@@ -29,11 +33,17 @@ old rule had failed twice.** The new rule covers the next five pull requests tha
 
 Other work carries on meanwhile. A new dated record will hold the results.
 
+**The cause of the wrong block is fixed with this decision.** If a document keeps the old words, the reviewer can now quote what the change
+adds to limit them, and the script checks that the change added those words to that document. Without that, an outdated sentence still
+blocks. Left on `main`, it could make a later review block a correct test for contradicting it.
+
 ## Consequences
 
 - Good, because a weakened test can no longer merge while the review of it is red. The review found one in PR #119 and one in PR #132
   after co-review had passed.
 - Bad, because a late block still cost about 20 minutes each time in the second round, and the new rule sets no limit on that.
+- Bad, because the script cannot tell whether the added words really limit the old ones. A reviewer who is wrong about that lets an outdated
+  sentence through. The log prints both.
 - Bad, because the threads that own the pull requests say whether a block was right. Nothing independent checks that.
 - Bad, because a pull request that needs a review cannot merge while the reviewing agent cannot run.
 
@@ -49,3 +59,4 @@ The ruleset of `main` requires the check, with GitHub Actions as its source. Not
 ## Alternatives
 
 - **Keep the check optional and time five more.** The same rule would again count each late block as a miss, even a right one.
+- **Stop blocking for a sentence that is out of date.** The outdated words would stay on `main`, where they can block a later pull request.
