@@ -24,6 +24,15 @@ what the search covers and why this method was chosen. It describes a tolerance 
 that both qualify. That is gone, because such a read is now
 [refused](decisions/2026-12-22-refuse-ties-between-known-measures.md).
 
+## Read the output of `just check`
+
+`just check` runs its steps at the same time, with [`scripts/at-once.mjs`](../scripts/at-once.mjs). The output of a step that
+passes is printed in one piece when it ends. A step that fails prints one line then, and the others still finish. The output of every
+step that failed comes last, and the last line names them.
+
+The steps must stay independent. Only `test` may write `dist`, and a test that writes files needs a temporary directory of
+its own. To add a step, add its command to `check` in `package.json`.
+
 ## Search further
 
 Search with a new seed and more worlds before merging a change to `src/session.ts`,
