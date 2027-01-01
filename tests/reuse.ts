@@ -483,7 +483,17 @@ function known(c: SeriesRequirement, measures: Record<string, Measure[]>, taught
     );
     return byId.length ? byId : fitting.filter(m => m.labels.some(label => labels.includes(label)));
   });
-  return { right, accepted };
+  // A label that another measure of the same kind has too proves nothing, so it teaches nothing.
+  const lessons = right.flatMap(([found], i): Taught => {
+    const { id, labels } = found ?? {};
+    const others = measures[outputs[i].name].filter(m => m !== found);
+    return id === undefined
+      ? []
+      : labels!.filter(title =>
+        accepted.includes(title) && !others.some(m => m.labels.includes(title))
+      ).map(title => ({ id, title }));
+  });
+  return { right, lessons };
 }
 
 // Whether a list in this contract is the series that the host asks for. `taught` is the meaning version
@@ -797,7 +807,7 @@ async function run(
       if (!('value' in outcome)) throw Error('refused a good held reply as ' + outcome.code);
       expect(outcome.value).toEqual(fresh.value.decode(body));
       expect(noticed(asked, live)).toBe(false);
-      const { right, accepted } = known(asked, truth(step.name, live, 'S17').measures, taught);
+      const { right, lessons } = known(asked, truth(step.name, live, 'S17').measures, taught);
       if (step.trouble === 'empty') {
         expect(outcome.value).toEqual(Object.fromEntries(asked.outputs.map(o => [o.name, null])));
         expect(right.map(found => found.length)).toEqual(asked.outputs.map(() => 1));
@@ -810,11 +820,7 @@ async function run(
         expect(returnedPaths(outcome.value.hours, fields)).toEqual(seriesPaths(live));
         learnSeries(provider, fresh.value.identities);
       }
-      for (const [{ id, labels }] of right) {
-        if (id) {
-          for (const title of labels) if (accepted.includes(title)) taught.push({ id, title });
-        }
-      }
+      taught.push(...lessons);
       // It teaches what the outputs mean, and nothing about the operation that ordinary reads use.
       provider.history = new Map([
         ...provider.history,
@@ -950,7 +956,7 @@ async function run(
     const single = singles(asked);
     const wantsSeries = single.length < asked.outputs.length;
     const { request, measures } = truth(step.name, live, station);
-    const { right, accepted } = known(asked, measures, taught);
+    const { right, lessons } = known(asked, measures, taught);
     const fresh = propound(asked, basis, history);
     const cold = propound(asked, basis, new Map());
     expect([fresh, cold]).not.toContainEqual({ code: 'unexpected' });
@@ -1120,11 +1126,7 @@ async function run(
       if (provider.seriesMoved === !live.moved) reach('read a series that moved');
       provider.seriesMoved = live.moved;
     }
-    for (const [{ id, labels }] of right) {
-      if (id) {
-        for (const title of labels) if (accepted.includes(title)) taught.push({ id, title });
-      }
-    }
+    taught.push(...lessons);
     provider.history = new Map([
       ...provider.history,
       ...[...checked.identities].filter(isSingle),
@@ -1200,7 +1202,7 @@ async function run(
   }
 }
 
-// Two states that random search reaches too rarely to rely on.
+// States that random search reaches too rarely to rely on.
 export const plain: Contract = {
   moved: false,
   title: 'Precipitation amount',
@@ -1217,10 +1219,16 @@ export const plain: Contract = {
   release: 1,
 };
 
-function world(first: Contract, second: Contract, kinds: Kind[], steps: Step[]): [World] {
+function world(
+  first: Contract,
+  second: Contract,
+  kinds: Kind[],
+  steps: Step[],
+  alias = false,
+): [World] {
   return [{
     contracts: { A: [first, second], B: [plain] },
-    shapes: [{ outputs: ['Observed'], alias: false }, { outputs: kinds, alias: false }],
+    shapes: [{ outputs: ['Observed'], alias: false }, { outputs: kinds, alias }],
     erratic: false,
     steps,
   }];
@@ -1248,6 +1256,21 @@ const examples = [
       reading(1),
       reading(1, 'S18'),
     ],
+  ),
+  // A known ID settles a tie between two earlier labels. That teaches neither label, so a caller that no
+  // longer accepts the first wording is refused.
+  world(
+    { ...plain, title: 'Gauge catch' },
+    { ...plain, title: 'Reworded', extra: 'twin', history: 'both' },
+    ['Observed'],
+    [
+      reading(1),
+      { act: 'publish', name: 'A', contract: 1 },
+      reading(1),
+      reading(1),
+      reading(0),
+    ],
+    true,
   ),
 ];
 

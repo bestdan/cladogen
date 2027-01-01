@@ -285,7 +285,9 @@ A current and an earlier label can tie, as can two earlier labels. A known ID ca
 
 1. List a label only while the field still means what it meant under that label. When the meaning changes, give it a new
    label, clear the list, and use a removal notice where one is supported. Advance the meaning version if you publish an ID.
-   A forgotten list can return a wrong measure in a fresh session. Parameters have no removal notice.
+   A forgotten list can return a wrong measure in a fresh session. Don't give the old labels to anything else of the same
+   kind, unit and scope while apps that ask for them may still be in use. With a removal notice, such a read is refused.
+   Without one, the app reads the new field as the old measure. A parameter has no removal notice, so only this promise protects it.
 2. Never give a listed label to something else of the same kind, unit and scope. For an input, this applies to every
    parameter of the operation, including an optional parameter or one of another type. Older versions of Cladogen
    can read the other field if they ignore the list.

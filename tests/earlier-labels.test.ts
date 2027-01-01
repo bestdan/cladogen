@@ -146,25 +146,25 @@ it.each([false, true])(
     const rival = both
       ? { summary: 'Rain by hour', [history]: [wanted.operation] }
       : { summary: wanted.operation };
-    // This operation need not even publish the requested output.
-    Object.assign(f.written.paths, { '/other': { get: { ...rival, operationId: 'other' } } });
+    // This operation comes first, and need not even publish the requested output.
+    const other = { get: { ...rival, operationId: 'other' } };
+    Object.assign(f.written, { paths: { '/other': other, ...f.written.paths } });
     expect(() => session().read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
   },
 );
 
 it.each([false, true])('refuses a rival parameter of another type (both earlier %s)', both => {
   const f = fixture({ depth: field(earlier) });
+  const rival = { ...f.station, name: 'other', required: false, schema: { type: 'number' } };
+  if (both) Object.assign(rival, { description: 'Reporting site', [history]: ['Station'] });
   Object.assign(f.station, { description: 'Gauge site', [history]: ['Station'] });
-  f.operation.parameters.push({
-    ...f.station,
-    ...(both
-      ? { description: 'Reporting site', [history]: ['Station'] }
-      : { description: 'Station' }),
-    name: 'other',
-    required: false,
-    schema: { type: 'number' },
-  });
+  f.operation.parameters.push(rival);
   expect(() => session().read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
+  // It competes even if another input fills it.
+  Object.assign(rival, { description: 'Level', [history]: ['Station'] });
+  const level = { label: 'Level', type: 'number', value: '2' };
+  const request = { ...wanted, inputs: { ...wanted.inputs, level } };
+  expect(() => session().read('A', f.source, request)).toThrow(refusal('ambiguous_match'));
 });
 
 it('an operation list without a summary can only compete', () => {
@@ -236,6 +236,11 @@ it('applies the same nearest-label rules to a shared parameter', () => {
     refusal('incompatible_definition'),
   );
   expect(publish({ [history]: ['Snowfall'] }, '3.0.3')()).toEqual({ amount: 14 });
+  // The list beside this reference does not count, so the other parameter is the only match.
+  const plain = { ...f.station, name: 'other' };
+  Object.assign(station, { description: 'Gauge', required: false, [history]: undefined });
+  Object.assign(f.operation, { parameters: [{ ...ref, [history]: ['Station'] }, plain] });
+  expect(session().read('A', f.source, wanted)).toEqual({ amount: 14 });
 });
 
 it.each(['allOf', 'anyOf', 'oneOf'])('a list inside %s compares with the whole field', keyword => {
@@ -323,6 +328,16 @@ it('learns the ID from history, settles a later tie, and keeps one main label', 
   expect(() => client.read('A', changed.source, wanted)).toThrow(
     refusal('incompatible_definition'),
   );
+});
+
+it('a field known by its current label still competes for an earlier one', () => {
+  const depth = { ...listed(), 'x-identity': { id: 'a14', version: '1' } };
+  const f = fixture({ depth, other: field(earlier) });
+  const client = session();
+  const renamed = { ...wanted, outputs: [{ ...amount, label: current }] };
+  expect(client.read('A', f.source, renamed)).toEqual({ amount: 14 });
+  // Without this refusal, the read would return the other field.
+  expect(() => client.read('A', f.source, wanted)).toThrow(refusal('invalid_publication'));
 });
 
 it('compares a branch that states a different scope from its enclosing schema', () => {

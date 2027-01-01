@@ -153,7 +153,7 @@ function candidates<T extends Element>(
       ) evidence.add(name);
     };
     if (named) learn(current);
-    earlier?.forEach(learn);
+    new Set(earlier).forEach(name => learn(name));
     return [{
       item,
       unreadable: item.skipped !== undefined || (overridden && !trusted && !supported),
