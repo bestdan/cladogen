@@ -168,13 +168,15 @@ about the past that a person or a tool can check against an old contract.
 - **Serving old contract versions,** which is the other half of what Stripe does.
 - **The alias catalog's future,** if this makes it unnecessary.
 
-## Questions for the owner
+## Agreed by the owner
 
-1. **Is the new risk acceptable?** An old app would keep working through a rename, and in return a forgotten list could return a wrong
-   measure. I recommend accepting it, because the publisher already makes the same kind of promise about units and IDs.
-2. **May the `follow-changes` promise change?** It now says that the evidence is a label that the caller accepts or an ID that the session
-   has learned. It would say "a label that the caller accepts, whether the field has it now or the publisher lists it as an earlier one".
-   [No other promise](../../promises.md) changes.
+On 2027-01-01 the owner agreed to two things that this design needs:
+
+1. **The risk of a forgotten list is acceptable.** An old app keeps working through a rename, and in return a forgotten list can return
+   a wrong measure. The publisher already makes the same kind of promise about units and IDs.
+2. **The `follow-changes` promise may change.** It now says that the evidence is a label that the caller accepts or an ID that the session
+   has learned. It will say "a label that the caller accepts, whether the field has it now or the publisher lists it as an earlier one".
+   [No other promise](../../promises.md) changes. The pull request that builds this changes the entry.
 
 ## Graduation
 
