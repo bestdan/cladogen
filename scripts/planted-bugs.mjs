@@ -58,7 +58,7 @@ export const plantedBugs = [
         'inner',
       ]],
       ['a list in a branch of the chosen field is left out of a tie', 'evidence.ts', [
-        'accepts(wanted, histories.get(choice.item.value) ?? [])',
+        'acceptedEarlier.has(choice.item.value)',
         'choice.matchesEarlier',
       ]],
       ['the history of an object behind a 3.0 reference competes', 'document.ts', [
@@ -66,12 +66,16 @@ export const plantedBugs = [
         "labelHistory([last], [last], 'title')",
       ]],
       ['a session learns a shared label that a definition lists', 'evidence.ts', [
-        'histories.has(item.value)',
+        'acceptedEarlier.has(item.value)',
         'item.earlier !== undefined',
       ]],
       ['a scope beside a nested reference hides a tie', 'evidence.ts', [
         'combinedInScope(field, combined) || combined.scopes.includes(wanted.scope)',
         'combinedInScope(field, combined)',
+      ]],
+      ['a value of several types beside an object is left out of a tie', 'evidence.ts', [
+        '(field.unfit || byEarlier && combined.alsoObject)',
+        'field.unfit',
       ]],
       ['a list beside an object is left out of a tie', 'document.ts', [
         'const inner = values.flatMap(',

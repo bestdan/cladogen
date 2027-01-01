@@ -423,12 +423,11 @@ export function outputs(
   const mayHaveScope = (field: Field, combined: NonNullable<Field['combined']>) =>
     combinedInScope(field, combined) || combined.scopes.includes(wanted.scope);
   const lists = rows ? 1 : 0;
-  // Every earlier label of a value, wherever its schemas list it.
-  const histories = new Map<object, string[]>();
+  // Values with an earlier label that the caller accepts, wherever their schemas list it.
+  const acceptedEarlier = new Set<object>();
   for (const { value, earlier, otherEarlier, branchEarlier, combined } of searched) {
-    const listed = [earlier, otherEarlier, branchEarlier, combined?.earlier]
-      .flatMap(labels => [...labels ?? []]);
-    if (listed.length) histories.set(value, [...histories.get(value) ?? [], ...listed]);
+    const listed = [earlier, otherEarlier, branchEarlier, combined?.earlier];
+    if (listed.some(labels => accepts(wanted, [...labels ?? []]))) acceptedEarlier.add(value);
   }
   // As for a field written in full, one that cannot be read competes whatever its unit or type. It
   // does not make a removed output live.
@@ -442,11 +441,11 @@ export function outputs(
       if (!combined) return false;
       const { labels, earlier, mixed } = combined;
       const label = accepts(wanted, [...labels]);
-      return (label && combinedInScope(field, combined)
-        || (accepts(wanted, [...earlier ?? []])
-          || historical && (label || accepts(wanted, [...mixed ?? []])))
-          && mayHaveScope(field, combined))
-        && ((tie && field.unfit)
+      const byEarlier = mayHaveScope(field, combined)
+        && (accepts(wanted, [...earlier ?? []])
+          || historical && (label || accepts(wanted, [...mixed ?? []])));
+      return (byEarlier || label && combinedInScope(field, combined))
+        && ((tie && (field.unfit || byEarlier && combined.alsoObject))
           || (acceptedValues(wanted)
             ? combined.textual
             : combined.numeric && combined.units.has(wanted.unit)));
@@ -501,7 +500,8 @@ export function outputs(
           || !!combined && mayHaveScope(other, combined)
             && (named(combined.earlier)
               // A contract without a list still learns beside a title that spans a combination.
-              || (named(combined.labels) || named(combined.mixed)) && histories.has(item.value)));
+              || (named(combined.labels) || named(combined.mixed))
+                && acceptedEarlier.has(item.value)));
     },
   );
   const scoped = named.filter(({ item }) => context(c, operation, item) === wanted.scope);
@@ -523,7 +523,7 @@ export function outputs(
   const withCombinedRival = (found: typeof eligible): typeof eligible => {
     const [choice, ...others] = found;
     if (others.length || choice.basis === 'id' || choice.repeated) return found;
-    const rival = combinedMatches(true, accepts(wanted, histories.get(choice.item.value) ?? []))
+    const rival = combinedMatches(true, acceptedEarlier.has(choice.item.value))
       .find(field => field.value !== choice.item.value);
     return rival ? [...found, { ...choice, item: rival, unreadable: true }] : found;
   };

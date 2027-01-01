@@ -583,6 +583,38 @@ it('asks for no scope, and compares what OpenAPI 3.0 or an object leaves without
   expect(read('3.1.0', mixed)).toThrow(refusal('ambiguous_match'));
 });
 
+it.each([['number', 'string'], ['integer', 'boolean'], 'string', undefined])(
+  'a value of type %j competes by an earlier label beside an object',
+  type => {
+    for (const label of [{ title: 'Total', [history]: [earlier] }, { title: earlier }]) {
+      const other = { 'x-scope': 'Observed', anyOf: [{ ...label, type }, report] };
+      const f = fixture({ depth: listed(), other });
+      const client = session();
+      expect(() => client.read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
+      expect(client.counts.dispatches).toBe(0);
+    }
+    // The title of an object labels no value.
+    const objects = { 'x-scope': 'Observed', anyOf: [{ ...report, title: earlier }, report] };
+    const f = fixture({ depth: listed(), other: objects });
+    expect(session().read('A', f.source, wanted)).toEqual({ amount: 14 });
+  },
+);
+
+it('an unrelated earlier label does not change what a session learns', () => {
+  const identity = { 'x-identity': { id: 'a14', version: '1' } };
+  const first = fixture({ depth: { ...field(earlier), ...identity } });
+  const other = { 'x-scope': 'Observed', anyOf: [{ ...field(), 'x-scope': undefined }, report] };
+  const remembered =
+    validate(wanted, first.doc, new Map(), propose(wanted, first.doc, new Map())).identities;
+  const both = { ...wanted, outputs: [{ ...amount, aliases: [current] }] };
+  for (const list of [undefined, ['Rain depth']]) {
+    const second = fixture({ depth: { ...field(current, list), ...identity }, other });
+    const found = validate(both, second.doc, remembered, propose(both, second.doc, remembered));
+    expect(found.identities.get('["output","a14"]')?.labels)
+      .toEqual([earlier.toLowerCase(), current.toLowerCase()]);
+  }
+});
+
 it('ignores the history of an object behind an OpenAPI 3.0 reference with words beside it', () => {
   const Report = { ...report, title: 'Report', 'x-scope': 'Observed', [history]: [earlier] };
   const other = { $ref: '#/components/schemas/Report', title: 'Totals' };

@@ -283,6 +283,8 @@ export type Field = Element & {
     earlier?: Set<string>;
     // Titles of a value that can also be an object. They only compete with an earlier label.
     mixed?: Set<string>;
+    // Whether it can be an object or a plain value, so it cannot be read.
+    alsoObject: boolean;
     scopes: unknown[];
     units: Set<unknown>;
     ids: Set<string>;
@@ -553,6 +555,20 @@ function combinedFacts(
   const container = group || inside.some(isObject);
   // Words beside a reference to an object belong to the object.
   const values = nested.filter(({ nested }) => !nested.parts.some(isObject));
+  const isPlain = (type: unknown) => type !== 'null' && scalars.includes(type);
+  const typesOf = (schemas: Json[]) =>
+    schemas.flatMap(({ type }) => [type].flat()).filter(type => type !== undefined);
+  const alsoObject = container && (typesOf(group ? [] : parts).some(isPlain)
+    || values.some(({ nested }) => {
+      const types = typesOf(nested.parts);
+      // Without a type, it says that it is a value by what it declares about one.
+      return types.length
+        ? types.some(isPlain)
+        : nested.parts.some(part =>
+          text(part.title) !== undefined || earlierLabels(part) !== undefined
+          || declaredUnits(part).length > 0 || saysText(part)
+        );
+    }));
   const titles = new Set(
     [...group ? [] : parts, ...values.flatMap(({ nested }) => nested.parts)]
       .map(part => text(part.title)).filter(label => label !== undefined),
@@ -587,6 +603,7 @@ function combinedFacts(
       labels,
       earlier: history.length ? new Set(history) : undefined,
       mixed: container ? titles : undefined,
+      alsoObject,
       scopes,
       units,
       ids,
