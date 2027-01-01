@@ -480,6 +480,75 @@ it.each(kinds)('%s competes with an earlier label in a split description', (_nam
   }
 });
 
+it.each(['then', 'else', 'dependentSchemas', 'allOf'])(
+  'a title that a nearer one replaces in %s competes, and is not learned',
+  keyword => {
+    const words = { $ref: '#/components/schemas/Rain', title: 'Total' };
+    const part = keyword === 'allOf' ? [words] : keyword === 'then' || keyword === 'else'
+      ? words
+      : { site: words };
+    const other = { 'x-scope': 'Observed', [keyword]: part };
+    const identity = { 'x-identity': { id: 'a14', version: '1' } };
+    const first = fixture({ depth: { ...field(), ...identity } });
+    const second = fixture({ depth: { ...listed(), ...identity }, other });
+    const Rain = { ...number, title: earlier };
+    Object.assign(second.written, { components: { schemas: { Rain } } });
+    expect(() => session().read('A', second.source, wanted)).toThrow(refusal('ambiguous_match'));
+    const both = { ...wanted, outputs: [{ ...amount, aliases: [current] }] };
+    const remembered =
+      validate(both, first.doc, new Map(), propose(both, first.doc, new Map())).identities;
+    const found = validate(both, second.doc, remembered, propose(both, second.doc, remembered));
+    expect(found.identities.get('["output","a14"]')?.labels).toEqual([current.toLowerCase()]);
+  },
+);
+
+it.each(['allOf', 'anyOf', 'oneOf'])(
+  'a field that two schemas of its object describe competes in %s',
+  keyword => {
+    const object = (depth: Written) => ({ type: 'object', properties: { depth } });
+    const scope = { 'x-scope': 'Observed' };
+    for (const says of [{ title: 'Total', [history]: [earlier] }, { title: earlier }]) {
+      const named = { ...number, ...says };
+      const others = [
+        { ...object(named), [keyword]: [object(scope)] },
+        { ...object(scope), [keyword]: [object(named)] },
+        { [keyword]: [object(named), object(scope)] },
+        {
+          type: 'object',
+          additionalProperties: named,
+          [keyword]: [{ additionalProperties: scope }],
+        },
+      ];
+      for (const other of others) {
+        const client = session();
+        const f = fixture({ total: says[history] ? field(earlier) : listed(), other });
+        expect(() => client.read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
+        expect(client.counts.dispatches).toBe(0);
+      }
+    }
+  },
+);
+
+it('a field does not compete with what else is said about itself', () => {
+  const f = fixture({ depth: listed() });
+  const schema: Written = f.operation.responses[200].content['application/json'].schema;
+  schema.allOf = [{ type: 'object', properties: { depth: { 'x-scope': 'Observed' } } }];
+  expect(session().read('A', f.source, wanted)).toEqual({ amount: 14 });
+});
+
+it('a definition used at many places competes at each of them', () => {
+  const Rain = { ...number, title: earlier };
+  const at = (scope: string) => ({
+    type: 'object',
+    properties: {
+      other: { 'x-scope': scope, if: {}, then: { $ref: '#/components/schemas/Rain' } },
+    },
+  });
+  const f = fixture({ depth: listed(), a: at('Forecast'), b: at('Forecast'), c: at('Observed') });
+  Object.assign(f.written, { components: { schemas: { Rain } } });
+  expect(() => session().read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
+});
+
 it('a field written in full in another type or unit, or one that must be a list, does not compete', () => {
   const full = { ...field('Total', [earlier]) };
   const list = { type: 'array', items: number };

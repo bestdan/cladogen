@@ -266,7 +266,12 @@ export function openOperation(
 export type Field = Element & {
   // Visits to schemas that describe the same value share this object.
   value: object;
-  branchEarlier?: string[];
+  // Where it is in the reply. Two schemas of an object can each describe the same field of it.
+  at: string;
+  // Whether it describes only a part of a value.
+  part?: boolean;
+  // What its schemas say together, if more than one describes it. Used only to refuse a read.
+  split?: { titles: string[]; earlier: string[]; scopes: unknown[] };
   // Empty only at the root of a reply, which is never selected.
   path: Binding['outputs'][0]['path'];
   // The name of whatever directly holds the field.
@@ -280,9 +285,6 @@ export type Field = Element & {
   // Facts stated across a combination can only be used to refuse a read.
   combined?: {
     labels: Set<string>;
-    earlier?: Set<string>;
-    // Every title but those of an object that lists its fields. `labels` has none if there is such an object.
-    titles: Set<string>;
     scopes: unknown[];
     units: Set<unknown>;
     ids: Set<string>;
@@ -527,7 +529,8 @@ function overlooks({ parts, counted }: Chain) {
 type Facts = Omit<
   Field,
   | 'value'
-  | 'branchEarlier'
+  | 'at'
+  | 'part'
   | 'path'
   | 'holder'
   | 'skipped'
@@ -549,21 +552,11 @@ function combinedFacts(
   const inside = nested.flatMap(({ nested }) => nested.parts);
   const all = [...parts, ...inside];
   // An object that lists its fields is only their container, so no title of it labels a value.
-  const isObject = (part: Json) => hasFields(part) || objectOrNull(part, undefined);
-  const container = group || inside.some(isObject);
-  // Words beside a reference to an object belong to the object.
-  const values = nested.filter(({ nested }) => !nested.parts.some(isObject));
-  const titles = new Set(
-    [...values.flatMap(({ nested }) => nested.parts), ...(!group && parts || [])]
-      .map(part => text(part.title)).filter(label => label !== undefined),
+  const container = group
+    || inside.some(part => hasFields(part) || objectOrNull(part, undefined));
+  const labels = new Set(
+    all.map(part => container ? undefined : text(part.title)).filter(label => label !== undefined),
   );
-  const labels = container ? new Set<string>() : titles;
-  // An object beside a value does not hide the history of the value.
-  const inner = values.flatMap(({ nested }) =>
-    nested.counted.flatMap(part => earlierLabels(part) ?? [])
-  );
-  // A branch can state the scope of a list that is outside it.
-  const history = [...own.earlier ?? [], ...own.otherEarlier ?? [], ...inner];
   const scopes = writtenScopes(all);
   const units = new Set([...own.units, ...inside.flatMap(declaredUnits)]);
   const ids = new Set(all.map(part => identity(part)?.id).filter(id => id !== undefined));
@@ -574,8 +567,7 @@ function combinedFacts(
   );
   const open = !container && (others.length > 0 || !scalars.includes(type) || units.size > 1
     || identities(all).conflicting.length > 0 || unreadable(units));
-  return inner.length > 0
-      || titles.size > Number(own.label !== undefined) + (own.replaced?.length ?? 0)
+  return labels.size > Number(own.label !== undefined) + (own.replaced?.length ?? 0)
       || scopes.some(scope => !own.scopes.includes(scope)) || units.size > own.units.size
       || inside.some(part => {
         const found = identity(part);
@@ -583,18 +575,34 @@ function combinedFacts(
           && (found.id !== own.identity?.id || found.version !== own.identity.version);
       })
       || numeric !== (own.type !== undefined) || textual !== own.textual
-    ? {
-      labels,
-      earlier: history.length ? new Set(history) : undefined,
-      titles,
-      scopes,
-      units,
-      ids,
-      numeric,
-      textual,
-      open,
-    }
+    ? { labels, scopes, units, ids, numeric, textual, open }
     : undefined;
+}
+
+// Every label, and every scope, that the schemas of one value state, wherever they say it. Beside an
+// earlier label, this alone decides whether a value competes, whatever types and units they allow.
+function splitWords(chain: Chain, follow: Follow): Field['split'] {
+  const schemas = new Set([chain]);
+  for (const { counted, rebased } of schemas) {
+    for (const part of counted) {
+      const others = [
+        ...refinements.flatMap(key => part[key]),
+        ...refinementMaps.flatMap(key => Object.values(record(part[key]) ?? {})),
+      ];
+      for (const schema of others.map(record)) if (schema) schemas.add(follow(schema, rebased));
+    }
+  }
+  if (schemas.size === 1) return undefined;
+  // The words of an object that lists its fields, and those beside a reference to it, label no value.
+  const values = [...schemas].filter(({ parts }) =>
+    !parts.some(part => hasFields(part) || objectOrNull(part, undefined))
+  );
+  return {
+    titles: values.flatMap(({ parts }) => parts.map(part => text(part.title)))
+      .filter(title => title !== undefined),
+    earlier: values.flatMap(({ counted }) => counted.flatMap(part => earlierLabels(part) ?? [])),
+    scopes: writtenScopes([...schemas].flatMap(({ parts }) => parts)),
+  };
 }
 
 // A way from one schema to another: to a field, to what a map holds, to what a list holds, or to more
@@ -653,6 +661,7 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
     ...number,
     textual: declaresText(parts, inner),
     values: listedValues(last, units),
+    split: splitWords(chain, follow),
   };
   const overlooked = overlooks(chain);
   // A label in an `anyOf`, or a unit only there, is left out, because a split field can have either.
@@ -735,6 +744,7 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
 type Visit = {
   schema: Json;
   value: object;
+  at: string;
   // Whether it describes only a part of a value.
   part?: boolean;
   path: string[];
@@ -769,7 +779,7 @@ function gather(root: Json, shapeOf: (schema: Json, rebased: boolean) => Shape, 
     return known;
   };
   const first: Visit = {
-    ...{ schema: root, value: {}, path: [], closed: undefined, rebased: false },
+    ...{ schema: root, value: {}, at: '', path: [], closed: undefined, rebased: false },
     ...{ lists: 0, isList: false, fields: [], next: [] },
   };
   const queue = [first];
@@ -786,14 +796,11 @@ function gather(root: Json, shapeOf: (schema: Json, rebased: boolean) => Shape, 
       && (!visit.nullableParents || shape.facts[0].type !== undefined);
     visit.fields = shape.facts.map((facts, i): Field => ({
       ...facts,
-      // A branch can describe the same value under its own scope. Compare its history
-      // with other values, without letting it select or count twice at this place.
-      ...(visit.part && (facts.earlier || facts.otherEarlier) && {
-        branchEarlier: [...facts.earlier ?? [], ...facts.otherEarlier ?? []],
-        earlier: undefined,
-        otherEarlier: undefined,
-      }),
+      // A list in a part never selects. It is only compared.
+      ...(visit.part && { earlier: undefined, otherEarlier: undefined, split: undefined }),
       value: visit.value,
+      at: visit.at,
+      part: visit.part,
       path: path as Field['path'],
       holder,
       nullableParents: visit.nullableParents,
@@ -840,6 +847,7 @@ function gather(root: Json, shapeOf: (schema: Json, rebased: boolean) => Shape, 
       const next: Visit = {
         schema: to,
         value: same ? visit.value : {},
+        at: same ? visit.at : `${visit.at}/${way}:${field ?? ''}`,
         part: same,
         path: way === 'field' ? [...path, field!] : path,
         holder: nextHolder,

@@ -283,11 +283,11 @@ A version of Cladogen that reads the list can follow the rename in a new session
 Only a list beside the nearest label can select. Any other list, such as one beside a replaced label or with no label,
 counts for ties. A list beside a `$ref` in OpenAPI 3.0 is ignored.
 
-When an earlier label is involved, a field that more than one schema describes competes if any of those schemas has the
-label and any states the scope, whatever their types and units. That covers `allOf`, `anyOf`, `oneOf`, `if`, `then`,
-`else` and `dependentSchemas`. Cladogen refuses such a read rather than work out what the schemas mean together. To keep
-another type or unit out of a tie, describe that field in one schema. A field that must be a list still doesn't compete for
-a single value.
+When an earlier label is involved, a field that more than one schema describes competes if any of those schemas has
+the label and any states the scope, whatever their types and units. That covers `allOf`, `anyOf`, `oneOf`, `if`,
+`then`, `else` and `dependentSchemas`, and two schemas of an object that each describe the same field of it. Cladogen
+refuses such a read rather than work out what the schemas mean together. To keep another type or unit out of a tie,
+describe that field in one schema. A field that must be a list still doesn't compete for a single value.
 
 A current and an earlier label can tie, as can two earlier labels. A known ID can settle the tie, but the session
 then doesn't learn the label that they share.

@@ -53,12 +53,8 @@ export const plantedBugs = [
         'const nearest = parts.find(part => text(part[key]) !== undefined);',
         "const nearest = (key === 'title' && parts.find(part => text(part.title) !== undefined && earlierLabels(part))) || parts.find(part => text(part[key]) !== undefined);",
       ]],
-      ['a list outside a combination is left out of a tie', 'document.ts', [
-        '[...own.earlier ?? [], ...own.otherEarlier ?? [], ...inner]',
-        'inner',
-      ]],
       ['a list in a branch of the chosen field is left out of a tie', 'evidence.ts', [
-        'const historical = hasHistory(chosen.value);',
+        'const historical = hasHistory(chosen.at);',
         'const historical = chosen.earlier !== undefined;',
       ]],
       ['the history of an object behind a 3.0 reference competes', 'document.ts', [
@@ -66,32 +62,36 @@ export const plantedBugs = [
         "labelHistory([last], [last], 'title')",
       ]],
       ['a session learns a shared label that a definition lists', 'evidence.ts', [
-        'says(said.titles) && hasHistory(item.value)',
+        'says(said.titles) && hasHistory(item.at)',
         'says(said.titles) && item.earlier !== undefined',
       ]],
       ['a session learns a listed label that a split description shares', 'evidence.ts', [
-        'says(said.history) || ',
+        'says(said.earlier) || ',
         '',
       ]],
       ['a scope that only a part states hides a tie', 'evidence.ts', [
-        'part.combined?.scopes.includes(wanted.scope)',
-        'false',
+        '|| scopes.includes(wanted.scope)',
+        '',
       ]],
-      ['a label in a condition is left out of a tie', 'evidence.ts', [
-        '(parts.length > 1 || parts[0].combined !== undefined)',
-        'parts[0].combined !== undefined',
+      ['a label in a condition is left out of a tie', 'document.ts', [
+        '...refinements.flatMap(key => part[key]),',
+        '...combinations.flatMap(key => part[key]),',
       ]],
       ['a title in a split description is left out of a tie with an earlier label', 'evidence.ts', [
         '...historical ? said.titles : []',
         '',
       ]],
+      ['a field that two schemas of its object describe is left out of a tie', 'evidence.ts', [
+        '(parts.length > 1 || parts[0].split !== undefined)',
+        'parts[0].split !== undefined',
+      ]],
       ['a map at the root of a reply is left out of a tie', 'evidence.ts', [
-        'value !== fields[0].value && parts[0].lists',
-        'parts[0].path.length > 0 && parts[0].lists',
+        'at !== fields[0].at && parts.some(',
+        'parts[0].path.length > 0 && parts.some(',
       ]],
       ['a list beside an object is left out of a tie', 'document.ts', [
-        'const inner = values.flatMap(',
-        'const inner = container ? [] : values.flatMap(',
+        'earlier: values.flatMap(',
+        'earlier: values.length < schemas.size ? [] : values.flatMap(',
       ]],
       ['a read with a stale reply is sent again', 'session.ts', [
         "throw new ReadError('stale_reply', 'dispatch', 'stale contract version');",
