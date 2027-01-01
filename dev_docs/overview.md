@@ -66,13 +66,13 @@ It has no URL, parameter name or JSON path. The publisher's OpenAPI document sup
 Cladogen joins the two into a _binding_: this operation, these parameters, this path in the reply. The app never contains the binding, so
 the publisher can change what is in it without breaking the app.
 
-| Evidence                   | What it does                                                                                                                                   |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Label,** such as `title` | Finds the field, by exact wording apart from case and spacing. The app can list wordings it accepts, and the publisher can list earlier labels |
-| **Unit, type and scope**   | Must all match, however the field was found. A scope is a fixed condition, such as `Observed`                                                  |
-| **ID,** in `x-identity`    | Optional. Once a session has read a field, its ID finds the field again under a new label                                                      |
-| **Meaning version**        | Goes with the ID. If the publisher changes it, the meaning changed, and the read is refused                                                    |
-| **Contract version**       | Every reply must name the version it was made from. Cladogen reads it only with that version of the contract                                   |
+| Evidence                   | What it does                                                                                                                                                               |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Label,** such as `title` | Finds the field, by exact wording apart from case and spacing. The app can list wordings it accepts, and the publisher can list earlier labels. There is no fuzzy matching |
+| **Unit, type and scope**   | Must all match, however the field was found. A scope is a fixed condition, such as `Observed`                                                                              |
+| **ID,** in `x-identity`    | Optional. Once a session has read a field, its ID finds the field again under a new label                                                                                  |
+| **Meaning version**        | Goes with the ID. If the publisher changes it, the meaning changed, and the read is refused                                                                                |
+| **Contract version**       | Every reply must name the version it was made from. Cladogen reads it only with that version of the contract                                                               |
 
 ## One change, from start to finish
 
