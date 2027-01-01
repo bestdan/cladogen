@@ -419,6 +419,10 @@ it.each(['allOf', 'anyOf', 'oneOf'])(
         expect(client.counts.dispatches).toBe(0);
       }
     }
+    // A list in a branch of the field that the caller names competes too.
+    const depth = { ...field(), allOf: [{ [history]: [earlier] }] };
+    const split = fixture({ depth, other: mixed(earlier) });
+    expect(() => session().read('A', split.source, both)).toThrow(refusal('ambiguous_match'));
     // The history of the object itself labels no value, even beside a reference to it.
     const [number] = mixed('Total')[keyword] as Written[];
     for (const object of [report, { $ref: '#/components/schemas/Report' }]) {
@@ -508,6 +512,35 @@ it.each([
   const found = validate(both, second.doc, remembered, propose(both, second.doc, remembered));
   expect(found.proof.outputs).toEqual({ amount: 'id' });
   expect(found.identities.get('["output","a14"]')?.labels).toEqual([current.toLowerCase()]);
+});
+
+it.each(['allOf', 'anyOf', 'oneOf'])(
+  'a known ID settles a tie without learning a label that the definition lists in %s',
+  keyword => {
+    const identified = { ...field(earlier), 'x-identity': { id: 'a14', version: '1' } };
+    const first = fixture({ depth: identified });
+    const other = {
+      'x-scope': 'Observed',
+      [keyword]: [{ ...field(), 'x-scope': undefined }, report],
+    };
+    const second = fixture({ depth: { $ref: '#/components/schemas/Rain', title: current }, other });
+    const Rain = { ...identified, title: 'Total', [history]: [current] };
+    Object.assign(second.written, { components: { schemas: { Rain } } });
+    const both = { ...wanted, outputs: [{ ...amount, aliases: [current] }] };
+    const remembered =
+      validate(wanted, first.doc, new Map(), propose(wanted, first.doc, new Map())).identities;
+    const found = validate(both, second.doc, remembered, propose(both, second.doc, remembered));
+    expect(found.proof.outputs).toEqual({ amount: 'id' });
+    expect(found.identities.get('["output","a14"]')?.labels).toEqual([earlier.toLowerCase()]);
+  },
+);
+
+it('ignores the history of an object behind an OpenAPI 3.0 reference with words beside it', () => {
+  const Report = { ...report, title: 'Report', 'x-scope': 'Observed', [history]: [earlier] };
+  const other = { $ref: '#/components/schemas/Report', title: 'Totals' };
+  const f = fixture({ depth: listed(), other });
+  Object.assign(f.written, { openapi: '3.0.3', components: { schemas: { Report } } });
+  expect(session().read('A', f.source, wanted)).toEqual({ amount: 14 });
 });
 
 it('a known ID settles a tie without learning a label that a branch lists', () => {

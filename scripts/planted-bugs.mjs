@@ -57,6 +57,18 @@ export const plantedBugs = [
         '[...own.earlier ?? [], ...own.otherEarlier ?? [], ...inner]',
         'inner',
       ]],
+      ['a list in a branch of the chosen field is left out of a tie', 'evidence.ts', [
+        'accepts(wanted, historyOf(choice.item))',
+        'choice.matchesEarlier',
+      ]],
+      ['the history of an object behind a 3.0 reference competes', 'document.ts', [
+        "(group ? {} : labelHistory([last], [last], 'title'))",
+        "labelHistory([last], [last], 'title')",
+      ]],
+      ['a session learns a shared label that a definition lists', 'evidence.ts', [
+        'historyOf(item).length > 0',
+        'item.earlier !== undefined',
+      ]],
       ['a list beside an object is left out of a tie', 'document.ts', [
         'const inner = values.flatMap(',
         'const inner = container ? [] : values.flatMap(',

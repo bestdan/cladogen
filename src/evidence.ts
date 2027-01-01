@@ -420,6 +420,14 @@ export function outputs(
   const combinedInScope = (field: Field, combined: NonNullable<Field['combined']>) =>
     context(c, operation, { scopes: combined.scopes, holder: field.holder }) === wanted.scope;
   const lists = rows ? 1 : 0;
+  // Every earlier label of a value, wherever its schemas list it.
+  const historyOf = ({ value }: Field) =>
+    searched.filter(field => field.value === value).flatMap(field => [
+      ...field.earlier ?? [],
+      ...field.otherEarlier ?? [],
+      ...field.branchEarlier ?? [],
+      ...field.combined?.earlier ?? [],
+    ]);
   // As for a field written in full, one that cannot be read competes whatever its unit or type. It
   // does not make a removed output live.
   const combinedMatches = (tie = false, historical = false) =>
@@ -481,14 +489,14 @@ export function outputs(
     !rows ? 'output' : list ? 'key' : 'column',
     (item, other, name) => {
       const { combined } = other;
+      const named = (labels?: Set<string>) =>
+        [...labels ?? []].some(label => normalize(label) === name);
       return item.value !== other.value && other.lists === lists
         && (other.branchEarlier?.some(label => normalize(label) === name) && inScope(other)
           || !!combined && combinedInScope(other, combined)
-            // A contract without a list still learns beside a title that spans a combination.
-            && [
-              ...combined.earlier ?? [],
-              ...item.earlier ? [...combined.labels, ...combined.mixed ?? []] : [],
-            ].some(label => normalize(label) === name));
+            && (named(combined.earlier)
+              // A contract without a list still learns beside a title that spans a combination.
+              || (named(combined.labels) || named(combined.mixed)) && historyOf(item).length > 0));
     },
   );
   const scoped = named.filter(({ item }) => context(c, operation, item) === wanted.scope);
@@ -510,7 +518,7 @@ export function outputs(
   const withCombinedRival = (found: typeof eligible): typeof eligible => {
     const [choice, ...others] = found;
     if (others.length || choice.basis === 'id' || choice.repeated) return found;
-    const rival = combinedMatches(true, choice.matchesEarlier)
+    const rival = combinedMatches(true, accepts(wanted, historyOf(choice.item)))
       .find(field => field.value !== choice.item.value);
     return rival ? [...found, { ...choice, item: rival, unreadable: true }] : found;
   };

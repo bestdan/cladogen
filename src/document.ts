@@ -718,7 +718,7 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
           ...say([last]),
           earlier: undefined,
           otherEarlier: undefined,
-          ...labelHistory([last], [last], 'title'),
+          ...(group ? {} : labelHistory([last], [last], 'title')),
           identity: identity(last),
         }, [last])]
         : []),
