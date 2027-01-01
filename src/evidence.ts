@@ -510,7 +510,7 @@ export function outputs(
   const withCombinedRival = (found: typeof eligible): typeof eligible => {
     const [choice, ...others] = found;
     if (others.length || choice.basis === 'id' || choice.repeated) return found;
-    const rival = combinedMatches(true, choice.basis === 'earlier')
+    const rival = combinedMatches(true, choice.matchesEarlier)
       .find(field => field.value !== choice.item.value);
     return rival ? [...found, { ...choice, item: rival, unreadable: true }] : found;
   };

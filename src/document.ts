@@ -551,14 +551,16 @@ function combinedFacts(
   // An object that lists its fields is only their container, so no title of it labels a value.
   const isObject = (part: Json) => hasFields(part) || objectOrNull(part, undefined);
   const container = group || inside.some(isObject);
+  // Words beside a reference to an object belong to the object.
+  const values = nested.filter(({ nested }) => !nested.parts.some(isObject));
   const titles = new Set(
-    [...group ? [] : parts, ...inside].filter(part => !isObject(part))
+    [...group ? [] : parts, ...values.flatMap(({ nested }) => nested.parts)]
       .map(part => text(part.title)).filter(label => label !== undefined),
   );
   const labels = container ? new Set<string>() : titles;
   // An object beside a value does not hide the history of the value.
-  const inner = nested.flatMap(({ nested }) =>
-    nested.counted.filter(part => !isObject(part)).flatMap(part => earlierLabels(part) ?? [])
+  const inner = values.flatMap(({ nested }) =>
+    nested.counted.flatMap(part => earlierLabels(part) ?? [])
   );
   // A branch can state the scope of a list that is outside it.
   const history = [...own.earlier ?? [], ...own.otherEarlier ?? [], ...inner];

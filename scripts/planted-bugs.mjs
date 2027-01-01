@@ -58,8 +58,8 @@ export const plantedBugs = [
         'inner',
       ]],
       ['a list beside an object is left out of a tie', 'document.ts', [
-        'const inner = nested.flatMap(',
-        'const inner = container ? [] : nested.flatMap(',
+        'const inner = values.flatMap(',
+        'const inner = container ? [] : values.flatMap(',
       ]],
       ['a read with a stale reply is sent again', 'session.ts', [
         "throw new ReadError('stale_reply', 'dispatch', 'stale contract version');",

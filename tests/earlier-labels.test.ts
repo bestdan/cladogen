@@ -405,24 +405,31 @@ it.each(['allOf', 'anyOf', 'oneOf'])(
       [keyword]: [{ ...field(title, list), 'x-scope': undefined }, report],
     });
     const other = mixed('Total', [earlier]);
+    const both = { ...wanted, outputs: [{ ...amount, aliases: [current] }] };
     for (const properties of [
       { depth: listed(), other },
       { depth: listed(), other: mixed(earlier) },
       { depth: field(earlier), other },
     ]) {
       const f = fixture(properties);
-      const client = session();
-      expect(() => client.read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
-      expect(client.counts.dispatches).toBe(0);
+      // Accepting the current label too does not settle the tie.
+      for (const request of [wanted, both]) {
+        const client = session();
+        expect(() => client.read('A', f.source, request)).toThrow(refusal('ambiguous_match'));
+        expect(client.counts.dispatches).toBe(0);
+      }
     }
-    // The history of the object itself labels no value.
+    // The history of the object itself labels no value, even beside a reference to it.
     const [number] = mixed('Total')[keyword] as Written[];
-    const container = {
-      ...mixed('Total'),
-      [keyword]: [number, { ...report, [history]: [earlier] }],
-    };
-    const f = fixture({ depth: listed(), other: container });
-    expect(session().read('A', f.source, wanted)).toEqual({ amount: 14 });
+    for (const object of [report, { $ref: '#/components/schemas/Report' }]) {
+      const container = {
+        ...mixed('Total'),
+        [keyword]: [number, { ...object, title: earlier, [history]: [earlier] }],
+      };
+      const f = fixture({ depth: listed(), other: container });
+      Object.assign(f.written, { components: { schemas: { Report: report } } });
+      expect(session().read('A', f.source, wanted)).toEqual({ amount: 14 });
+    }
   },
 );
 
