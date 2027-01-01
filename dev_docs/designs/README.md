@@ -28,6 +28,8 @@ rule: "For small changes: don't bother. Just make the change."
   record under `../research/` rather than repeating a survey here.
 - **Proposal.** What the change makes true. Interfaces and boundaries over
   implementation detail: say what other parts of the system will see.
+- **Evidence.** What was checked, what was tried to break the proposal, and what
+  was not checked. See [the rules for a promise](#test-a-promise-before-agreeing-to-it).
 - **Decisions.** Each choice the proposal makes, with the alternative it
   rejects and why. These become the decision records on graduation, so write
   each one so it can stand alone.
@@ -42,6 +44,34 @@ more. The [Fuchsia RFC guidance](https://fuchsia.dev/fuchsia-src/contribute/gove
 gives the test: would changing this detail change a reviewer's verdict, and
 should the reviewer be told if the implementation diverges from it? If neither,
 leave it to the PR.
+
+## Test a promise before agreeing to it
+
+Some designs promise that Cladogen never returns a wrong value, or always
+refuses, in some case. The build can keep that promise only if the code can
+recognize the case, so find out before the design is merged:
+
+1. **Try to break it.** Give a prototype and the promise to a reviewer who wrote
+   neither. Ask for a contract or a document that breaks it, not for an opinion
+   of the text. Record what they tried under **Evidence**.
+2. **Leave nothing unchecked that could return a wrong value.** If the evidence
+   says "not checked" about such a case, check it, or take it out of the
+   proposal. Don't leave it for the build.
+3. **List what is supported, and refuse the rest.** Name the few forms that the
+   change reads. Don't list the dangerous forms instead: one that nobody thought
+   of is then read wrongly, where it should be refused.
+
+## When the build breaks a promise
+
+If a second wrong value of the same kind turns up while a design is being built,
+stop fixing cases. Tell the owner, and go back to the design: make it support
+less, or abandon it. The second one shows that the approach misses a kind of
+case, and another fix closes only the case that was found.
+
+[Pull request #152](https://github.com/bestdan/cladogen/pull/152) is why these
+rules exist. Its design promised to refuse every tie, and listed some of the
+forms that hide a tie as not checked. Fourteen review rounds kept finding more of
+them, and it was closed.
 
 ## Naming and front matter
 
@@ -112,6 +142,10 @@ status: proposed
 ## Proposal
 
 <What the change makes true. Boundaries and interfaces over detail.>
+
+## Evidence
+
+<What was checked, what was tried to break each promise, and what was not checked.>
 
 ## Decisions
 
