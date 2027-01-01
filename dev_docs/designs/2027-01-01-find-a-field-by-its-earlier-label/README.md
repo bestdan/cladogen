@@ -7,7 +7,9 @@ status: proposed
 
 When a publisher renames a field, an app that restarts is refused, because it knows only the old label and has forgotten the
 field's ID. This design lets the publisher list the old labels beside the new one, in `x-earlier-labels`. A caller that asks for an
-old label then finds the field, if the unit and scope still match. Nothing has to be saved on the device, and nobody updates the app.
+old label then finds the field, if the unit and scope still match. Nothing has to be saved on the device, and an app
+whose version of Cladogen reads the list needs no update for a rename. An app built with an earlier version ignores the list, so it
+behaves as it does today until it is updated once.
 The list also exposes a label that was reused, which today can return the wrong value. The cost is a new promise that Cladogen can't
 check: a listed label must still mean the same thing.
 
@@ -70,18 +72,21 @@ the list through in [`extra`](../../publisher-contract.md#reply-extension-keys).
 
 ### What a publisher must promise
 
-1. **List a label only if the field still means what it meant under that label.** When the meaning changes, give the field a new label
-   and empty the list. Don't give its old labels to another field while apps that ask for them may still be in use. Such an app would
-   read the new field as the old measure, if the kind, unit and scope match, and Cladogen can't detect it.
+1. **List a label only if the field still means what it meant under that label.** When the meaning changes, give the field a new label,
+   empty the list, and add a [removal notice](../../publisher-contract.md#removing-something-on-purpose) with the old labels, because the
+   old measure is gone. An old app is then told `removed`. Don't give the old labels to another field while apps that ask for them may
+   still be in use. With a notice, such a read is refused as `invalid_publication`. Without one, the app reads the new field as the old
+   measure, if the kind, unit and scope match. An input has no removal notice, so only this promise protects it.
 2. **Never use a listed label for something else** of the same kind, unit and scope. Apps that ask for it are then refused. An input has
    no unit or scope, so for an input this covers every parameter of the operation, even an optional one or one of another type.
 3. **Keep a label in the list while apps that ask for it may still be in use,** unless the field's meaning changes. Cladogen can't tell
    when the last one is gone, so the publisher decides.
 4. **If a field is split, list the old label on at most one of the parts,** and only if that part is the same measure.
-5. **If the field is later removed,** put its current label and the whole list into the removal notice.
+5. **If the field is later removed,** put its current label and every earlier one into the removal notice. That includes a label that you
+   dropped from the list, unless something live now uses it. The contract no longer shows a dropped label, so keep your own record.
 
 A check in the publisher's CI can find most mistakes by comparing two contracts. When a label disappears, a person either confirms the
-rename and the check adds the old label to the list, or confirms a new meaning and the check requires an empty list.
+rename and the check adds the old label to the list, or confirms a new meaning and the check requires an empty list and a removal notice.
 [Issue #29](https://github.com/bestdan/cladogen/issues/29) already asks whether to recommend such a check.
 
 ## Evidence
@@ -203,6 +208,7 @@ On 2027-01-01 the owner agreed to two things that this design needs:
 - **Conventions:** `dev_docs/publisher-contract.md` gets the key and the five promises. `dev_docs/promises.md` gets the new wording and
   planted bugs: a listed label is ignored, a current label wins a tie with an earlier one, and a list on a replaced title selects.
   `dev_docs/read-failures.md` gets the new ties. `dev_docs/usage.md` gets `earlier`. `dev_docs/overview.md`, `dev_docs/direction.md` and
-  `README.md` say that a restarted app follows a rename if the publisher lists the old label.
+  `README.md` say that a restarted app follows a rename if the publisher lists the old label and the app's version of
+  Cladogen reads the list.
 - **Tests:** the random contracts in `tests/reuse.test.ts` get lists. The build also runs
   [the longer search and the real documents](../../verification.md), because it changes how labels are read.
