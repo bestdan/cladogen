@@ -4,7 +4,7 @@
 
 | Date       | Research                                                                                             | Question                                                                                                          |
 | ---------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| 2027-01-01 | [Inventory size for a pinned public request](2027-01-01-input-inventory-size/)                       | How large is the biggest request inventory in the pinned DigitalOcean OpenAPI document?                           |
+| 2027-01-01 | [Inventory size for a pinned public request](2027-01-01-input-inventory-size.md)                     | How large is the biggest request inventory in the pinned DigitalOcean OpenAPI document?                           |
 | 2026-12-30 | [Timing test review on real pull requests](2026-12-30-test-review-trial.md)                          | How much does test review delay real pull requests, and what does it block?                                       |
 | 2026-12-30 | [Timing test review again after two fixes](2026-12-30-test-review-second-round.md)                   | Did two fixes bring test review within 10 minutes, and were its blocks right?                                     |
 | 2026-12-30 | [Reply inventory size on four pinned public APIs](2026-12-30-reply-inventory-size.md)                | How many places does the reply inventory visit on pinned public documents?                                        |

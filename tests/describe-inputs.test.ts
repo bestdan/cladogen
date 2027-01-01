@@ -412,7 +412,104 @@ it('does not report local nullability when a local enum or const excludes null',
 });
 
 it.each([
+  ['allowed values that repeat one', { enum: [1, 1] }, { enum: [1, 2] }],
+  ['allowed values that repeat one in the definition', { enum: [1, 2] }, { enum: [1, 1] }],
+])('leaves out %s', (_, beside, definition) => {
+  const { entries, complete } = describeInputs(
+    contract(
+      { requestBody: body({ ...ref('schemas/Amount'), ...beside }) },
+      { schemas: { Amount: { type: 'integer', ...definition } } },
+    ),
+    operationId,
+  );
+  expect(complete).toBe(false);
+  expect(entries).toHaveLength(1);
+  expect(entries[0].partial).toBe(true);
+  expect(entries[0].values).toBeUndefined();
+});
+
+it('marks a place that allows no value, and leaves out a limit of the wrong type', () => {
+  const schema = object({
+    none: { type: 'string', enum: [] },
+    pattern: { type: 'string', pattern: 123, maxLength: 4 },
+    unique: { ...list(day), uniqueItems: 'yes' },
+    minimum: { type: 'number', minimum: null },
+  });
+  const { entries } = describeInputs(contract({ requestBody: body(schema) }), operationId);
+  const fields = entries.filter(({ path }) => path.length);
+  expect(fields.map(({ path, partial, limits }) => [path[0], partial, limits])).toEqual([
+    ['none', true, {}],
+    ['pattern', true, { maxLength: 4 }],
+    ['unique', true, {}],
+    ['minimum', true, {}],
+  ]);
+});
+
+it('marks an entry whose null alternative has a rule of its own', () => {
+  const schema = { anyOf: [{ ...nil, not: {} }, day] };
+  const { entries } = describeInputs(contract({ requestBody: body(schema) }), operationId);
+  expect(entries).toMatchObject([{ type: 'string', partial: true }]);
+  expect(entries[0].nullable).toBeUndefined();
+});
+
+it.each(['3.0.3', '3.1.0'])(
+  'never hides a required field behind readOnly that OpenAPI %s ignores',
+  openapi => {
+    const schema = object({
+      beside: { ...ref('schemas/Day'), readOnly: true },
+      missing: { ...ref('schemas/Missing'), readOnly: true },
+      within: ref('schemas/Receipt'),
+    }, ['beside', 'missing', 'within']);
+    const doc = {
+      ...contract(
+        { requestBody: body(schema) },
+        { schemas: { Day: day, Receipt: { ...day, readOnly: true } } },
+      ),
+      openapi,
+    };
+    const { entries, complete } = describeInputs(doc, operationId);
+    const fields = entries.filter(({ path }) => path.length);
+    const ignored = openapi === '3.0.3';
+    expect(complete).toBe(!ignored);
+    expect(fields.map(({ path, required, partial }) => [path[0], required, partial])).toEqual(
+      ignored ? [['beside', true, undefined], ['missing', true, true]] : [],
+    );
+  },
+);
+
+it('marks a limit beside a reference, which OpenAPI 3.0 ignores', () => {
+  const requestBody = body({ ...ref('schemas/Amount'), minimum: 5 });
+  const doc = contract({ requestBody }, { schemas: { Amount: { type: 'number' } } });
+  expect(describeInputs(doc, operationId).complete).toBe(true);
+  const older = { ...doc, openapi: '3.0.3' };
+  const { entries } = describeInputs(older, operationId);
+  expect(entries).toMatchObject([{ type: 'number', partial: true }]);
+});
+
+it('reads the fields of a shared definition once, however many places use it', () => {
+  let reads = 0;
+  const fields = Object.fromEntries(Array.from({ length: 200 }, (_, i) => ['bed' + i, day]));
+  const properties = new Proxy(fields, {
+    ownKeys(target) {
+      reads++;
+      return Reflect.ownKeys(target);
+    },
+  });
+  const places = Array.from({ length: 200 }, (_, i) => ['garden' + i, ref('schemas/Beds')]);
+  const doc = contract(
+    { requestBody: body(object(Object.fromEntries(places))) },
+    { schemas: { Beds: { type: 'object', properties } } },
+  );
+  expect(describeInputs(doc, operationId).entries).toHaveLength(10_000);
+  expect(reads).toBeLessThan(10);
+});
+
+it.each([
   ['empty object', { type: 'object' }],
+  ['definitions chosen by a discriminator', {
+    ...object({ kind: { type: 'string' } }, ['kind']),
+    discriminator: { propertyName: 'kind' },
+  }],
   ['unresolved schema', ref('schemas/Missing')],
   ['recursive schema', ref('schemas/Loop')],
   ['dynamic reference', { $dynamicRef: '#day' }],

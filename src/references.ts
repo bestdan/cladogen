@@ -74,10 +74,15 @@ function find(doc: unknown, ref: unknown): Json | undefined {
   return record(node);
 }
 
+// From 3.1 on, what is beside a `$ref` counts. OpenAPI 3.0 says to ignore it.
+export function readsBesideReferences(doc: unknown) {
+  return /^3\.[1-9]/.test(text(record(doc)?.openapi) ?? '');
+}
+
 // Following gives the same answer wherever a schema is used, so it is done once for each.
 export type Follow = (written: Json, rebased?: boolean) => Chain;
 export function follower(doc: unknown): Follow {
-  const readsBeside = /^3\.[1-9]/.test(text(record(doc)?.openapi) ?? '');
+  const readsBeside = readsBesideReferences(doc);
   const [plain, below] = [new Map<Json, Chain>(), new Map<Json, Chain>()];
   return (written, rebased = false) => {
     const known = rebased ? below : plain;

@@ -455,16 +455,18 @@ name. The body starts at an empty `path`. For list items, `lists` and `path` wor
   before its `application/json` media entry, then its schema.
 - `values` gives the values declared by `enum` or `const`, and `default` can be null. `limits`
   gives stated numeric, string and list limits in their OpenAPI form. Conflicting declarations
-  leave the affected value, default or limit out and make the entry `partial`.
+  leave the affected value, default or limit out and make the entry `partial`. So does a limit of the wrong type,
+  such as a number for `pattern`. An `enum` that allows nothing makes the entry `partial` too.
 
 `complete` is false if any entry is `partial`. A `partial` entry means the list leaves
 something out at that place. The [reply walk's rules](#list-what-a-reply-holds) also apply here.
 An object with no declared fields is partial unless it closes itself with `additionalProperties: false`.
-Rules that link inputs, such as `dependentRequired` or a required field without a property definition,
+Rules that link inputs, such as `dependentRequired`, `discriminator` or a required field without a property definition,
 are also partial. A non-scalar parameter or one with `style`, `explode`, `allowReserved` or
 `content` leaves its serialization out. The walk keeps every root when it reaches 10,000 places
 and marks the entries whose children it leaves out. Request-body properties marked `readOnly` and
-headers named `Accept`, `Content-Type` or `Authorization` in any letter case are omitted.
+headers named `Accept`, `Content-Type` or `Authorization` in any letter case are omitted. OpenAPI 3.0 ignores whatever
+is beside a `$ref`, so there a `readOnly` beside one omits nothing, and a limit beside one makes the entry `partial`.
 
 Missing, duplicate or removed operations produce the same `ReadError` as `describeReply`.
 An unresolved parameter or request-body reference also causes a refusal. A required body
@@ -479,7 +481,7 @@ entry. An operation with no inputs gives an empty, complete list.
   to use the same format needs its own value.
 - Ask when two inputs have the same kind and let the person see which values were filled in.
 - Leave an unchosen optional input out unless the app relies on its value. A published default
-  says what the service should use.
+  says what the service should use, but doesn't guarantee it.
 - Offer the calculation only if the app can supply every required input. A partial body value
   is safe to supply whole if its mark promises the agreed form. The app can skip checking the
   entries inside that value. For partial parameters it also needs to know how to serialize

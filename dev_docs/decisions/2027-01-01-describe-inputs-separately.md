@@ -34,5 +34,5 @@ each app to handle references, nullable alternatives and path parameters on its 
 ## Confirmation
 
 The [input tests](../../tests/describe-inputs.test.ts) cover operation refusals, inlined references
-and operations without replies. The [pinned document measurement](../research/2027-01-01-input-inventory-size/)
+and operations without replies. The [pinned document measurement](../research/2027-01-01-input-inventory-size.md)
 records a larger request.

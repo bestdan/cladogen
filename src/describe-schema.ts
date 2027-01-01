@@ -58,7 +58,7 @@ function nullableAlternative(anyOf: unknown, follow: Follow, rebased: boolean) {
 const unlisted = [...refinements, 'dependentSchemas', 'not', 'contains', 'unevaluatedItems'];
 const maps = ['patternProperties', 'additionalProperties', 'unevaluatedProperties'];
 // Whether a schema says something about the value that gets no entry.
-function leavesOut(schema: Json) {
+export function leavesOut(schema: Json) {
   return unlisted.some(key => schema[key] !== undefined)
     || maps.some(key => record(schema[key]) !== undefined);
 }
@@ -136,12 +136,31 @@ export function describeWords(parts: Json[], copy: ReturnType<typeof valueCopier
   };
 }
 
+type Field = { key: string; written: unknown; required: boolean };
+// Many places can share a definition, so its fields are worked out once. Otherwise a wide definition
+// used in thousands of places is read thousands of times.
+export function fieldReader(omits?: (written: unknown, rebased?: boolean) => boolean) {
+  const [plain, below] = [new Map<Json, Field[]>(), new Map<Json, Field[]>()];
+  return (schema: Json | undefined, rebased?: boolean): Field[] => {
+    if (!schema) return [];
+    const known = rebased ? below : plain;
+    const cached = known.get(schema);
+    if (cached) return cached;
+    const required = new Set(Array.isArray(schema.required) ? schema.required : []);
+    const fields = Object.entries(record(schema.properties) ?? {})
+      .filter(([, written]) => !omits?.(written, rebased))
+      .map(([key, written]) => ({ key, written, required: required.has(key) }));
+    known.set(schema, fields);
+    return fields;
+  };
+}
+
 export function* childrenOf<Context>(
   place: Place<Context>,
   { parts, schema, rebased }: ReturnType<typeof placeSchema>,
   type: EntryType,
+  fieldsOf: ReturnType<typeof fieldReader>,
   nullableObject?: true,
-  omitProperty?: (written: unknown, rebased?: boolean) => boolean,
 ): Generator<Place<Context>> {
   const { lists, path, context } = place;
   const parent = { parts, parent: place.parent };
@@ -157,9 +176,7 @@ export function* childrenOf<Context>(
   }
   if (type === 'object') {
     const isRow = lists.length > 0 && !path.length;
-    const required = new Set(Array.isArray(schema?.required) ? schema.required : []);
-    for (const [key, written] of Object.entries(record(schema?.properties) ?? {})) {
-      if (omitProperty?.(written, rebased)) continue;
+    for (const { key, written, required } of fieldsOf(schema, rebased)) {
       yield {
         written,
         lists,
@@ -167,7 +184,7 @@ export function* childrenOf<Context>(
         parent,
         rebased,
         context,
-        required: required.has(key),
+        required,
         nullableObject: isRow ? undefined : nullableObject,
       };
     }

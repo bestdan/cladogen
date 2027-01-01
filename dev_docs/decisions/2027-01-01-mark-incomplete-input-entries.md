@@ -26,6 +26,11 @@ could hide a required field. The host has to consider partial ancestors of the f
 
 A host needs to distinguish reasons for a partial entry to decide whether it can send it safely.
 
+## Alternatives
+
+Giving only `complete`, as for a reply, would make every calculation that takes one large object look unsafe
+to call, even if the app supplies that object whole.
+
 ## Confirmation
 
 The [input tests](../../tests/describe-inputs.test.ts) use addresses made by the contract generator

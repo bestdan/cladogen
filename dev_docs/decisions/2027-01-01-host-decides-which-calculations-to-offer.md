@@ -25,6 +25,11 @@ Cladogen can use the same contract throughout.
 
 Several apps need the same policy for offering calculations and can express it without app-specific data.
 
+## Alternatives
+
+Cladogen could take the kinds that an app holds and return the operations that it can call. An app can do this in
+a few lines from `required`, `partial` and its own list, and may have other reasons not to offer a calculation.
+
 ## Confirmation
 
 The [input tests](../../tests/describe-inputs.test.ts) include a gardening app that can supply one garden

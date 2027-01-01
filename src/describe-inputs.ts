@@ -3,6 +3,8 @@ import {
   childrenOf,
   describeWords,
   type EntryType,
+  fieldReader,
+  leavesOut,
   type Place,
   placeSchema,
   valueCopier,
@@ -10,7 +12,16 @@ import {
 } from './describe-schema';
 import { declaredUnits, documentInfo } from './document';
 import { ReadError } from './errors';
-import { type Follow, follower, type Json, limitsReference, record, text } from './references';
+import {
+  type Follow,
+  follower,
+  isReference,
+  type Json,
+  limitsReference,
+  readsBesideReferences,
+  record,
+  text,
+} from './references';
 import { findCalledOperation } from './reply';
 
 const locations = ['path', 'query', 'header', 'cookie'] as const;
@@ -121,19 +132,20 @@ function inputRoots(found: ReturnType<typeof findCalledOperation>, follow: Follo
   return roots;
 }
 
-const limitKeys: (keyof InputLimits)[] = [
-  'minimum',
-  'maximum',
-  'exclusiveMinimum',
-  'exclusiveMaximum',
-  'multipleOf',
-  'minLength',
-  'maxLength',
-  'pattern',
-  'minItems',
-  'maxItems',
-  'uniqueItems',
-];
+const limitTypes: Record<keyof InputLimits, string[]> = {
+  minimum: ['number'],
+  maximum: ['number'],
+  exclusiveMinimum: ['number', 'boolean'],
+  exclusiveMaximum: ['number', 'boolean'],
+  multipleOf: ['number'],
+  minLength: ['number'],
+  maxLength: ['number'],
+  pattern: ['string'],
+  minItems: ['number'],
+  maxItems: ['number'],
+  uniqueItems: ['boolean'],
+};
+const limitKeys = Object.keys(limitTypes) as (keyof InputLimits)[];
 const statedKeys = [...limitKeys, 'enum', 'const'];
 
 function sameValue(a: unknown, b: unknown): boolean {
@@ -152,7 +164,9 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 function sameValues(a: unknown[], b: unknown[]) {
-  return a.length === b.length && a.every(value => b.some(other => sameValue(value, other)));
+  const within = (some: unknown[], all: unknown[]) =>
+    some.every(value => all.some(other => sameValue(value, other)));
+  return within(a, b) && within(b, a);
 }
 
 // allOf describes the same place. Its fields stay unlisted, but a declaration there
@@ -197,7 +211,12 @@ function constraints(parts: Json[], additional: Json[], copy: ReturnType<typeof 
   }
   const limits: InputLimits = Object.fromEntries(limitKeys.flatMap(key => {
     const value = agreed(
-      sources => sources.flatMap(part => part[key] === undefined ? [] : [part[key]]),
+      sources => sources.flatMap(part => {
+        if (part[key] === undefined) return [];
+        if (limitTypes[key].includes(typeof part[key])) return [part[key]];
+        partial = true;
+        return [];
+      }),
       sameValue,
     );
     return value === undefined ? [] : [[key, copy(value)]];
@@ -211,6 +230,8 @@ function constraints(parts: Json[], additional: Json[], copy: ReturnType<typeof 
     ];
   });
   const values = agreed(allowed, sameValues);
+  // No value is allowed here, which an entry without `values` would not say.
+  if (values?.length === 0) partial = true;
   const fallback = agreed(
     sources => sources.flatMap(part => part.default === undefined ? [] : [part.default]),
     sameValue,
@@ -224,6 +245,8 @@ function constraints(parts: Json[], additional: Json[], copy: ReturnType<typeof 
 }
 
 const unlistedRules = [
+  // The definitions that it leads to can require more.
+  'discriminator',
   'dependencies',
   'dependentRequired',
   'propertyNames',
@@ -245,31 +268,53 @@ function inputNullable({ parts, alternatives, nullable }: ReturnType<typeof plac
   return (nullable && parts.every(permitsNull))
     || alternatives.some(({ through, nulls }) =>
       parts.slice(0, through).every(permitsNull)
-      && nulls.some(chain => chain.parts.every(permitsNull))
+      && nulls.some(chain => chain.parts.every(part => permitsNull(part) && !leavesOut(part)))
     );
 }
 
-function missingRules({ schema, outer, parts, type }: ReturnType<typeof placeSchema>) {
-  const properties = record(schema?.properties);
-  const required = schema?.required;
+// What a definition's own fields leave open, worked out once for each definition.
+function fieldRules() {
+  const known = new Map<Json, { empty: boolean; undeclared: boolean }>();
+  return (schema: Json) => {
+    const cached = known.get(schema);
+    if (cached) return cached;
+    const properties = record(schema.properties) ?? {};
+    const { required } = schema;
+    const rules = {
+      empty: !Object.keys(properties).length && schema.additionalProperties !== false,
+      undeclared: required !== undefined && (!Array.isArray(required) || required.some(
+        name => typeof name !== 'string' || !Object.hasOwn(properties, name),
+      )),
+    };
+    known.set(schema, rules);
+    return rules;
+  };
+}
+
+function missingRules(
+  { schema, outer, parts, alternatives, type }: ReturnType<typeof placeSchema>,
+  rulesOf: ReturnType<typeof fieldRules>,
+  besideCounts: boolean,
+) {
+  const fields = schema && rulesOf(schema);
   return parts.some(part =>
-    limitsReference(part, statedKeys)
+    limitsReference(part, besideCounts ? statedKeys : [])
     || unlistedRules.some(key => part[key] !== undefined)
   )
     || outer.some(part => outerRules.some(key => part[key] !== undefined))
-    || (type === 'object' && !Object.keys(properties ?? {}).length
-      && schema?.additionalProperties !== false)
-    || (required !== undefined && (!Array.isArray(required) || required.some(
-      name => typeof name !== 'string' || !Object.hasOwn(properties ?? {}, name),
-    )));
+    || alternatives.some(({ nulls }) => nulls.some(chain => chain.parts.some(leavesOut)))
+    || (type === 'object' && fields?.empty) || fields?.undeclared;
 }
 
-// Only property entries of the request body are subject to readOnly.
-function readOnlyProperty(follow: Follow) {
+// Only property entries of the request body are subject to readOnly. Beside a reference in OpenAPI 3.0
+// it is ignored, so leaving the field out could hide one that is required.
+function readOnlyProperty(follow: Follow, besideCounts: boolean) {
   return (written: unknown, rebased?: boolean) => {
     const schema = record(written);
     return schema !== undefined
-      && follow(schema, rebased).parts.some(part => part.readOnly === true);
+      && follow(schema, rebased).parts.some(part =>
+        part.readOnly === true && (besideCounts || !isReference(part))
+      );
   };
 }
 
@@ -278,7 +323,10 @@ export function describeInputs(contract: OpenApiDocument, operationId: string): 
   const follow = follower(contract);
   const roots = inputRoots(findCalledOperation(operationId, contract), follow);
   const copy = valueCopier();
-  const omit = readOnlyProperty(follow);
+  const besideCounts = readsBesideReferences(contract);
+  const rulesOf = fieldRules();
+  const allFields = fieldReader();
+  const bodyFields = fieldReader(readOnlyProperty(follow, besideCounts));
   const entries: InputEntry[] = [];
   walkPlaces(roots, place => {
     const { context, lists, path, required } = place;
@@ -307,7 +355,8 @@ export function describeInputs(contract: OpenApiDocument, operationId: string): 
       entry.partial = true;
     };
     if (
-      partial || opened.partial || type === 'unknown' || missingRules(opened)
+      partial || opened.partial || type === 'unknown'
+      || missingRules(opened, rulesOf, besideCounts)
       || (root && context.in !== 'body'
         && (context.serialized || type === 'list' || type === 'object'))
     ) {
@@ -315,13 +364,7 @@ export function describeInputs(contract: OpenApiDocument, operationId: string): 
     }
     entries.push(entry);
     return {
-      children: childrenOf(
-        place,
-        opened,
-        type,
-        undefined,
-        context.in === 'body' ? omit : undefined,
-      ),
+      children: childrenOf(place, opened, type, context.in === 'body' ? bodyFields : allFields),
       cutOff,
     };
   });

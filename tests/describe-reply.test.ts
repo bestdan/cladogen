@@ -399,6 +399,23 @@ it.each([
   else expect(check).toThrow(ReadError);
 });
 
+it('reads the fields of a shared definition a few times, however many places use it', () => {
+  let reads = 0;
+  const fields = Object.fromEntries(
+    Array.from({ length: 200 }, (_, i) => ['day' + i, { type: 'boolean' }]),
+  );
+  const properties = new Proxy(fields, {
+    ownKeys(target) {
+      reads++;
+      return Reflect.ownKeys(target);
+    },
+  });
+  const places = Array.from({ length: 200 }, (_, i) => ['week' + i, ref('Week')]);
+  const doc = contract(object(Object.fromEntries(places)), { Week: object(properties) });
+  expect(describeReply(doc, operationId).entries).toHaveLength(10_000);
+  expect(reads).toBeLessThan(10);
+});
+
 it('is complete for a reply of exactly 10,000 places', () => {
   const fields = Object.fromEntries(
     Array.from({ length: 9999 }, (_, i) => ['p' + i, { type: 'boolean' }]),

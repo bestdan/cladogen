@@ -3,6 +3,7 @@ import {
   childrenOf,
   describeWords,
   type EntryType,
+  fieldReader,
   type Place,
   placeSchema,
   valueCopier,
@@ -64,6 +65,7 @@ function describePlace(
   follow: Follow,
   valuesOf: ReturnType<typeof valuesReader>,
   copy: ReturnType<typeof valueCopier>,
+  fieldsOf: ReturnType<typeof fieldReader>,
 ) {
   const { lists, path } = place;
   const opened = placeSchema(place, follow);
@@ -71,7 +73,7 @@ function describePlace(
   const { extra, label, description, format } = describeWords(parts, copy);
   const entry: ReplyEntry = { lists, path, type: opened.type, extra };
   if (
-    entry.type === 'object' && !Object.keys(record(schema?.properties) ?? {}).length
+    entry.type === 'object' && !fieldsOf(schema, opened.rebased).length
     && schema?.additionalProperties !== false
   ) entry.type = 'unknown';
   const values = schema && entry.type === 'string' ? valuesOf(schema) : undefined;
@@ -87,7 +89,8 @@ function describePlace(
   if (format !== undefined) entry.format = format;
   if (typeof unit === 'string' && !otherUnits.length) entry.unit = unit;
   if (scope !== undefined && (scope !== null || asksForScope)) entry.scope = scope;
-  return { entry, children: childrenOf(place, opened, entry.type, entry.nullable), partial };
+  const children = childrenOf(place, opened, entry.type, fieldsOf, entry.nullable);
+  return { entry, children, partial };
 }
 
 function requestFor(
@@ -165,10 +168,11 @@ export function describeReply(contract: OpenApiDocument, operationId: string): R
   const canRead = readablePlaces(called);
   const valuesOf = valuesReader();
   const copy = valueCopier();
+  const fieldsOf = fieldReader();
   const entries: ReplyEntry[] = [];
   let complete = true;
   walkPlaces([{ written: root, lists: [], path: [], context: undefined }], place => {
-    const { entry, partial, children } = describePlace(place, follow, valuesOf, copy);
+    const { entry, partial, children } = describePlace(place, follow, valuesOf, copy, fieldsOf);
     complete &&= !partial && entry.type !== 'unknown';
     if (entry.type !== 'object' && entry.type !== 'list') entry.canRead = canRead(entry);
     entries.push(entry);
