@@ -42,15 +42,14 @@ what each one points to.
 
 ### How far away it is
 
-On 2026-12-30:
+On 2027-01-01, an app can [list what a reply holds](usage.md#list-what-a-reply-holds) and
+[list what a calculation needs](usage.md#list-what-a-calculation-needs) for a known operation.
 
 - **[Nothing learned is saved](publisher-contract.md#what-a-session-remembers).** A session follows a
   renamed label by its ID, but after a restart the app is refused.
 - **Harmless changes can stop a read.** A field, a parameter or a path can move
   [into a shared definition](publisher-contract.md#a-shared-definition), but listing a parameter on the path instead of the operation
   [refuses the read](publisher-contract.md#everything-else-in-the-document).
-- **Operation inputs still need a listing.** An app can [list what a reply holds](usage.md#list-what-a-reply-holds)
-  and offer outputs from the contract. It supplies inputs itself.
 - **A refusal can withhold too much.** If one output of a read is missing,
   [the others are refused with it](usage.md#when-something-was-removed).
 - **Only [numbers with a unit, text that lists its values](publisher-contract.md#always-required), and

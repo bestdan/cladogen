@@ -1,0 +1,329 @@
+import type { OpenApiDocument } from './contract';
+import {
+  childrenOf,
+  describeWords,
+  type EntryType,
+  type Place,
+  placeSchema,
+  valueCopier,
+  walkPlaces,
+} from './describe-schema';
+import { declaredUnits, documentInfo } from './document';
+import { ReadError } from './errors';
+import { type Follow, follower, type Json, limitsReference, record, text } from './references';
+import { findCalledOperation } from './reply';
+
+const locations = ['path', 'query', 'header', 'cookie'] as const;
+type ParameterLocation = typeof locations[number];
+
+export type InputLimits = Partial<{
+  minimum: number;
+  maximum: number;
+  exclusiveMinimum: number | boolean;
+  exclusiveMaximum: number | boolean;
+  multipleOf: number;
+  minLength: number;
+  maxLength: number;
+  pattern: string;
+  minItems: number;
+  maxItems: number;
+  uniqueItems: boolean;
+}>;
+
+export type InputEntry = {
+  in: ParameterLocation | 'body';
+  lists: string[][];
+  path: string[];
+  type: EntryType;
+  nullable?: true;
+  required?: boolean;
+  label?: string;
+  description?: string;
+  unit?: string;
+  format?: string;
+  values?: unknown[];
+  default?: unknown;
+  limits: InputLimits;
+  partial?: true;
+  extra: Record<string, unknown>;
+};
+
+export type InputDescription = { entries: InputEntry[]; complete: boolean };
+
+type InputRoot = {
+  in: InputEntry['in'];
+  words: Json[];
+  serialized?: boolean;
+};
+
+function refuse(
+  reason: string,
+  code: 'invalid_publication' | 'incompatible_definition' = 'invalid_publication',
+): never {
+  throw new ReadError(code, 'validate', reason, { target: { kind: 'operation' } });
+}
+
+function parameterLocation(value: unknown): value is ParameterLocation {
+  return locations.some(location => location === value);
+}
+
+const ignoredHeaders = ['accept', 'content-type', 'authorization'];
+const serialization = ['style', 'explode', 'allowReserved', 'content'];
+
+function inputRoots(found: ReturnType<typeof findCalledOperation>, follow: Follow) {
+  const parameters = new Map<string, Place<InputRoot>>();
+  for (const listed of [found.pathParameters, found.body.parameters]) {
+    if (listed === undefined) continue;
+    if (!Array.isArray(listed)) refuse('malformed parameters');
+    for (const item of listed) {
+      const written = record(item);
+      if (!written) refuse('malformed parameter');
+      const { last, parts, broken, limited } = follow(written);
+      if (broken || limited) refuse('unresolved parameter reference');
+      const { name, in: location, required } = last;
+      if (typeof name !== 'string' || !parameterLocation(location)) refuse('malformed parameter');
+      if (location === 'header' && ignoredHeaders.includes(name.toLowerCase())) continue;
+      if (required !== undefined && typeof required !== 'boolean') refuse('malformed parameter');
+      parameters.set(JSON.stringify([location, name]), {
+        written: last.schema,
+        path: [name],
+        lists: [],
+        required: location === 'path' || required === true,
+        context: {
+          in: location,
+          words: parts,
+          serialized: serialization.some(key => Object.hasOwn(last, key)),
+        },
+      });
+    }
+  }
+
+  const roots = [...parameters.values()];
+  const body = found.body.requestBody;
+  if (body === undefined) return roots;
+  const written = record(body);
+  if (!written) refuse('malformed request body');
+  const { last, parts, broken, limited } = follow(written);
+  if (broken || limited) refuse('unresolved request body reference');
+  const { required } = last;
+  if (required !== undefined && typeof required !== 'boolean') refuse('malformed request body');
+  const json = record(record(last.content)?.['application/json']);
+  if (!json && required) {
+    refuse('unsupported request body representation', 'incompatible_definition');
+  }
+  roots.push({
+    written: json?.schema,
+    lists: [],
+    path: [],
+    required: required === true,
+    context: { in: 'body', words: json ? [...parts, json] : parts },
+  });
+  return roots;
+}
+
+const limitKeys: (keyof InputLimits)[] = [
+  'minimum',
+  'maximum',
+  'exclusiveMinimum',
+  'exclusiveMaximum',
+  'multipleOf',
+  'minLength',
+  'maxLength',
+  'pattern',
+  'minItems',
+  'maxItems',
+  'uniqueItems',
+];
+const statedKeys = [...limitKeys, 'enum', 'const'];
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a)) {
+    return Array.isArray(b) && a.length === b.length
+      && a.every((value, i) => sameValue(value, b[i]));
+  }
+  const left = record(a);
+  const right = record(b);
+  return left !== undefined && right !== undefined
+    && Object.keys(left).length === Object.keys(right).length
+    && Object.keys(left).every(key =>
+      Object.hasOwn(right, key) && sameValue(left[key], right[key])
+    );
+}
+
+function sameValues(a: unknown[], b: unknown[]) {
+  return a.length === b.length && a.every(value => b.some(other => sameValue(value, other)));
+}
+
+// allOf describes the same place. Its fields stay unlisted, but a declaration there
+// can disagree with a declaration that would otherwise be displayed.
+function conjuncts(parts: Json[], follow: Follow, rebased?: boolean) {
+  const seen = new Set(parts);
+  const pending = parts.map(part => ({ part, rebased }));
+  const additional: Json[] = [];
+  for (const { part, rebased } of pending) {
+    if (!Array.isArray(part.allOf)) continue;
+    for (const value of part.allOf) {
+      const written = record(value);
+      if (!written) continue;
+      const chain = follow(written, rebased);
+      if (chain.broken) continue;
+      for (const conjunct of chain.parts) {
+        if (seen.has(conjunct)) continue;
+        seen.add(conjunct);
+        additional.push(conjunct);
+        pending.push({ part: conjunct, rebased: chain.rebased });
+      }
+    }
+  }
+  return additional;
+}
+
+// Preserve the first spelling of an agreed declaration, including the order of its allowed values.
+function constraints(parts: Json[], additional: Json[], copy: ReturnType<typeof valueCopier>) {
+  let partial = false;
+  function agreed<T>(
+    declarations: (parts: Json[]) => T[],
+    same: (a: T, b: T) => boolean,
+  ): T | undefined {
+    const values = declarations(parts);
+    if (!values.length) return undefined;
+    const first = values[0];
+    if ([...values.slice(1), ...declarations(additional)].some(value => !same(first, value))) {
+      partial = true;
+      return undefined;
+    }
+    return first;
+  }
+  const limits: InputLimits = Object.fromEntries(limitKeys.flatMap(key => {
+    const value = agreed(
+      sources => sources.flatMap(part => part[key] === undefined ? [] : [part[key]]),
+      sameValue,
+    );
+    return value === undefined ? [] : [[key, copy(value)]];
+  }));
+  const allowed = (sources: Json[]) => sources.flatMap(part => {
+    const listed = part.enum;
+    if (listed !== undefined && !Array.isArray(listed)) partial = true;
+    return [
+      ...(Array.isArray(listed) ? [listed] : []),
+      ...(part.const !== undefined ? [[part.const]] : []),
+    ];
+  });
+  const values = agreed(allowed, sameValues);
+  const fallback = agreed(
+    sources => sources.flatMap(part => part.default === undefined ? [] : [part.default]),
+    sameValue,
+  );
+  return {
+    partial,
+    limits,
+    ...(values?.length && { values: copy(values) as unknown[] }),
+    ...(fallback !== undefined && { default: copy(fallback) }),
+  };
+}
+
+const unlistedRules = [
+  'dependencies',
+  'dependentRequired',
+  'propertyNames',
+  'minProperties',
+  'maxProperties',
+  'minContains',
+  'maxContains',
+  'additionalItems',
+];
+const outerRules = ['items', 'prefixItems', 'required', 'additionalProperties'];
+
+function permitsNull(part: Json) {
+  return (part.type === undefined || [part.type].flat().includes('null'))
+    && (part.enum === undefined || (Array.isArray(part.enum) && part.enum.includes(null)))
+    && (part.const === undefined || part.const === null);
+}
+
+function inputNullable({ parts, alternatives, nullable }: ReturnType<typeof placeSchema>) {
+  return (nullable && parts.every(permitsNull))
+    || alternatives.some(({ through, nulls }) =>
+      parts.slice(0, through).every(permitsNull)
+      && nulls.some(chain => chain.parts.every(permitsNull))
+    );
+}
+
+function missingRules({ schema, outer, parts, type }: ReturnType<typeof placeSchema>) {
+  const properties = record(schema?.properties);
+  const required = schema?.required;
+  return parts.some(part =>
+    limitsReference(part, statedKeys)
+    || unlistedRules.some(key => part[key] !== undefined)
+  )
+    || outer.some(part => outerRules.some(key => part[key] !== undefined))
+    || (type === 'object' && !Object.keys(properties ?? {}).length
+      && schema?.additionalProperties !== false)
+    || (required !== undefined && (!Array.isArray(required) || required.some(
+      name => typeof name !== 'string' || !Object.hasOwn(properties ?? {}, name),
+    )));
+}
+
+// Only property entries of the request body are subject to readOnly.
+function readOnlyProperty(follow: Follow) {
+  return (written: unknown, rebased?: boolean) => {
+    const schema = record(written);
+    return schema !== undefined
+      && follow(schema, rebased).parts.some(part => part.readOnly === true);
+  };
+}
+
+export function describeInputs(contract: OpenApiDocument, operationId: string): InputDescription {
+  documentInfo('validate', contract);
+  const follow = follower(contract);
+  const roots = inputRoots(findCalledOperation(operationId, contract), follow);
+  const copy = valueCopier();
+  const omit = readOnlyProperty(follow);
+  const entries: InputEntry[] = [];
+  walkPlaces(roots, place => {
+    const { context, lists, path, required } = place;
+    const root = !place.parent;
+    const opened = placeSchema(place, follow);
+    const { type, parts } = opened;
+    const words = root ? [...context.words, ...parts] : parts;
+    const [unit] = words.flatMap(declaredUnits);
+    const { partial, ...declared } = constraints(
+      parts,
+      conjuncts(parts, follow, opened.rebased),
+      copy,
+    );
+    const entry: InputEntry = {
+      in: context.in,
+      lists,
+      path,
+      type,
+      ...describeWords(words, copy),
+      ...declared,
+      ...(required !== undefined && { required }),
+      ...(inputNullable(opened) && { nullable: true }),
+      ...(text(unit) !== undefined && { unit: text(unit) }),
+    };
+    const cutOff = () => {
+      entry.partial = true;
+    };
+    if (
+      partial || opened.partial || type === 'unknown' || missingRules(opened)
+      || (root && context.in !== 'body'
+        && (context.serialized || type === 'list' || type === 'object'))
+    ) {
+      cutOff();
+    }
+    entries.push(entry);
+    return {
+      children: childrenOf(
+        place,
+        opened,
+        type,
+        undefined,
+        context.in === 'body' ? omit : undefined,
+      ),
+      cutOff,
+    };
+  });
+  return { entries, complete: entries.every(entry => !entry.partial) };
+}

@@ -31,6 +31,13 @@ const words = [
 // Where these lead depends on more than the layout of the document.
 const dynamic = ['$dynamicRef', '$recursiveRef'];
 
+export function limitsReference(node: Json, represented: readonly string[] = []) {
+  return isReference(node)
+    && Object.keys(node).some(key =>
+      key !== '$ref' && !key.startsWith('x-') && !words.includes(key) && !represented.includes(key)
+    );
+}
+
 // Everything that describes one place, from what is written there to the definition it leads to.
 export type Chain = {
   parts: Json[];
@@ -84,9 +91,7 @@ function follow(doc: unknown, written: Json, below: boolean, readsBeside: boolea
   let [last, broken, limited, rebased] = [written, false, false, below];
   while (isReference(last)) {
     rebased ||= hasOwnBase(last);
-    limited ||= Object.keys(last).some(key =>
-      key !== '$ref' && !key.startsWith('x-') && !words.includes(key)
-    );
+    limited ||= limitsReference(last);
     const next = rebased ? undefined : find(doc, last.$ref);
     if (!next || parts.includes(next)) {
       broken = true;

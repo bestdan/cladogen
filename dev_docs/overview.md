@@ -30,13 +30,13 @@ doesn't say that `depth` is what used to be `rain`.
 Putting a model in the app does close the gap, but each read then takes longer, costs money and can give a different answer next time.
 For a number on a screen, the worst result is a plausible wrong one.
 
-| When the API changes                            | Hard-coded client       | Agent with MCP       | Cladogen                                  |
-| ----------------------------------------------- | ----------------------- | -------------------- | ----------------------------------------- |
-| Who works out what to do                        | A developer             | A model, at run time | Fixed rules, once until the next change   |
-| Same contract and history, same choice of field | Yes                     | Not guaranteed       | Yes                                       |
-| If the evidence is unclear                      | Breaks, or reads on     | May guess            | Refuses, and says why                     |
-| What the publisher must do                      | Keep old versions alive | Describe its tools   | [State what each value means](#the-price) |
-| Finds and offers new things                     | No                      | Yes                  | [In replies](#what-is-not-solved)         |
+| When the API changes                            | Hard-coded client       | Agent with MCP       | Cladogen                                    |
+| ----------------------------------------------- | ----------------------- | -------------------- | ------------------------------------------- |
+| Who works out what to do                        | A developer             | A model, at run time | Fixed rules, once until the next change     |
+| Same contract and history, same choice of field | Yes                     | Not guaranteed       | Yes                                         |
+| If the evidence is unclear                      | Breaks, or reads on     | May guess            | Refuses, and says why                       |
+| What the publisher must do                      | Keep old versions alive | Describe its tools   | [State what each value means](#the-price)   |
+| Finds and offers new things                     | No                      | Yes                  | [For known operations](#what-is-not-solved) |
 
 ## The idea
 
@@ -178,9 +178,9 @@ No real publisher has adopted this, and no measurement shows that it saves work 
 
 ## What is not solved
 
-- **It lists only part of what an API offers.** `describeReply` [lists what a reply holds](usage.md#list-what-a-reply-holds), so an installed app
-  can offer "Wind gust, km/h" when a service adds it, and let a person choose. It does not list an operation's inputs, so an app must
-  still know in advance which operations to call and what to send.
+- **The app finds operation IDs.** For a known operation, [`describeReply`](usage.md#list-what-a-reply-holds)
+  lets an app offer a newly published value such as wind gusts. [`describeInputs`](usage.md#list-what-a-calculation-needs)
+  lets the app see if it can supply a new calculation's required inputs.
 - **The app owns transport and time limits.** [`readAsync`](usage.md#when-the-request-is-asynchronous) waits for the
   app's provider to download contracts and send requests.
 - **Nothing is saved.** What a session learned is lost on restart, so an app that restarts after a label changed is refused.
