@@ -393,6 +393,22 @@ the two lists stands on its own.
 - **A live output behind a `$ref` that can't be [followed](#a-shared-definition) may go unrecognized.** Its caller
   is then told `removed` if a notice describes it.
 
+## Describing inputs for a host
+
+[`describeInputs`](usage.md#list-what-a-calculation-needs) lists the contract's standard OpenAPI
+input declarations. Use `title` and `description` for people, and state type, format,
+required fields, allowed values, limits and defaults using OpenAPI. State units with `x-unit`.
+
+Use a publisher-owned extension such as `x-input-kind` to say what an input is. For example,
+a gardening service can mark the garden and the calculation day separately, and leave
+the planting date unmarked. The mark promises a form shared with the app. An input gets
+a mark only when it accepts every value in that form. A calculation that requires the
+garden's soil zone uses a different mark if the agreed garden form does not contain it.
+
+Test that marked inputs accept the agreed form and that similar inputs with other meanings
+carry their own mark or none. Cladogen copies extension keys through to the app. The app
+knows which values it can supply and how to show them.
+
 ## Checking the inputs before each release
 
 Compare the new contract with the last one. Cladogen

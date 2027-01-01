@@ -9,6 +9,8 @@ Read [why Cladogen exists and how it works](overview.md) first. What the other s
 - [Read text that lists its values](#read-text-that-lists-its-values)
 - [Read a whole list](#read-a-whole-list)
 - [When the host makes the call](#when-the-host-makes-the-call)
+- [List what a reply holds](#list-what-a-reply-holds)
+- [List what a calculation needs](#list-what-a-calculation-needs)
 - [When a read fails](#when-a-read-fails), including [when something was removed](#when-something-was-removed)
 
 ## Make a read
@@ -426,6 +428,65 @@ contract version if a reply has that many.
 Save a choice by its request (label, scope, type, and unit or values) and look it up again when
 the contract version changes. Paths apply to a single version. If an app follows a path itself
 for display, it must check the value's type and the reply's contract version itself.
+
+## List what a calculation needs
+
+Call `describeInputs(contract, operationId)` with the publisher's parsed OpenAPI document. It
+works with any operation method and can list an operation that has no JSON reply. The call returns
+`{ entries, complete }`, sends nothing and needs no session. The host makes the request.
+
+```ts
+const { entries, complete } = describeInputs(contract, 'estimateWatering');
+```
+
+The roots are the path's parameters in document order, the operation's additional parameters in
+document order, then its body. An operation parameter replaces a path-level parameter with the
+same name and location in that position. Descendants follow in breadth-first document order.
+`in` is `path`, `query`, `header`, `cookie` or `body`. A parameter's `path` starts with its
+name. The body starts at an empty `path`. For list items, `lists` and `path` work as in
+[the reply list](#list-what-a-reply-holds).
+
+- `required` is relative to the enclosing object. For example, a required day inside an optional
+  schedule must be sent if the schedule is sent. List items omit `required`.
+- `type` and `format` give the shape the walk can describe. `nullable` applies to that entry's
+  value. An object with no declared fields still has type `object`.
+- `label`, `description`, `unit` and each extension in `extra` take the nearest declaration.
+  For parameters, the parameter comes before its schema. For the body, the request body comes
+  before its `application/json` media entry, then its schema.
+- `values` gives the values declared by `enum` or `const`, and `default` can be null. `limits`
+  gives stated numeric, string and list limits in their OpenAPI form. Conflicting declarations
+  leave the affected value, default or limit out and make the entry `partial`. So does a limit of the wrong type,
+  such as a number for `pattern`. An `enum` that allows nothing makes the entry `partial` too.
+
+`complete` is false if any entry is `partial`. A `partial` entry means the list leaves
+something out at that place. The [reply walk's rules](#list-what-a-reply-holds) also apply here.
+An object with no declared fields is partial unless it closes itself with `additionalProperties: false`.
+Rules that link inputs, such as `dependentRequired`, `discriminator` or a required field without a property definition,
+are also partial. A non-scalar parameter or one with `style`, `explode`, `allowReserved` or
+`content` leaves its serialization out. The walk keeps every root when it reaches 10,000 places
+and marks the entries whose children it leaves out. Request-body properties marked `readOnly` and
+headers named `Accept`, `Content-Type` or `Authorization` in any letter case are omitted. OpenAPI 3.0 ignores whatever
+is beside a `$ref`, so there a `readOnly` beside one omits nothing, and a limit beside one makes the entry `partial`.
+
+Missing, duplicate or removed operations produce the same `ReadError` as `describeReply`.
+An unresolved parameter or request-body reference also causes a refusal. So does one list that declares the same parameter twice. A required body
+without `application/json` is refused. An optional body without it has one `unknown`, `partial`
+entry. An operation with no inputs gives an empty, complete list.
+
+### Decide which calculations to offer
+
+- Fill an input only if the app knows its [publisher mark](publisher-contract.md#describing-inputs-for-a-host)
+  and the type and format fit. For example, a gardening app can use a garden it already holds
+  for a `garden` mark and today's date for a `calculation-day` mark. A planting date that happens
+  to use the same format needs its own value.
+- Ask when two inputs have the same kind and let the person see which values were filled in.
+- Leave an unchosen optional input out unless the app relies on its value. A published default
+  says what the service should use, but doesn't guarantee it.
+- Offer the calculation only if the app can supply every required input. A partial body value
+  is safe to supply whole if its mark promises the agreed form. The app can skip checking the
+  entries inside that value. For partial parameters it also needs to know how to serialize
+  them. Any other partial entry the app would send, including an object around a field it sends,
+  can hide a required input. The contents of an optional input it leaves out do not matter.
 
 ## When a read fails
 

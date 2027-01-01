@@ -41,16 +41,17 @@ is only counted.
 
 ## Files
 
-| File             | Contents                                                                                                     |
-| ---------------- | ------------------------------------------------------------------------------------------------------------ |
-| `run.mjs`        | Fetches the documents, compiles `src`, runs the two readers and compares the counts                          |
-| `read.mjs`       | Reads every number in one document as a single value and prints what happened                                |
-| `lists.mjs`      | Does the same for every list, in one pass                                                                    |
-| `describe.mjs`   | Lists every reply with `describeReply`, and prints the counts, the largest and its time. Run `run.mjs` first |
-| `prepare.mjs`    | Adds the labels, and copies in what each `$ref` names                                                        |
-| `documents.json` | The address or file, SHA-256 and licence of each document                                                    |
-| `expected.json`  | The counts from the last accepted run. Those for lists start with `lists:`. Written by `--update`            |
-| `digitalocean/`  | A copy of DigitalOcean's document, with its licence                                                          |
+| File                  | Contents                                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `run.mjs`             | Fetches the documents, compiles `src`, runs the two readers and compares the counts                                       |
+| `read.mjs`            | Reads every number in one document as a single value and prints what happened                                             |
+| `lists.mjs`           | Does the same for every list, in one pass                                                                                 |
+| `describe.mjs`        | Lists every reply with `describeReply`, and prints the counts, the largest and its time. Run `run.mjs` first              |
+| `describe-inputs.mjs` | Lists DigitalOcean operation inputs and prints the largest request inventory and its time. Compile with `pnpm test` first |
+| `prepare.mjs`         | Adds the labels, and copies in what each `$ref` names                                                                     |
+| `documents.json`      | The address or file, SHA-256 and licence of each document                                                                 |
+| `expected.json`       | The counts from the last accepted run. Those for lists start with `lists:`. Written by `--update`                         |
+| `digitalocean/`       | A copy of DigitalOcean's document, with its licence                                                                       |
 
 ## Use a newer document
 

@@ -31,6 +31,13 @@ const words = [
 // Where these lead depends on more than the layout of the document.
 const dynamic = ['$dynamicRef', '$recursiveRef'];
 
+export function limitsReference(node: Json, represented: readonly string[] = []) {
+  return isReference(node)
+    && Object.keys(node).some(key =>
+      key !== '$ref' && !key.startsWith('x-') && !words.includes(key) && !represented.includes(key)
+    );
+}
+
 // Everything that describes one place, from what is written there to the definition it leads to.
 export type Chain = {
   parts: Json[];
@@ -67,10 +74,15 @@ function find(doc: unknown, ref: unknown): Json | undefined {
   return record(node);
 }
 
+// From 3.1 on, what is beside a `$ref` counts. OpenAPI 3.0 says to ignore it.
+export function readsBesideReferences(doc: unknown) {
+  return /^3\.[1-9]/.test(text(record(doc)?.openapi) ?? '');
+}
+
 // Following gives the same answer wherever a schema is used, so it is done once for each.
 export type Follow = (written: Json, rebased?: boolean) => Chain;
 export function follower(doc: unknown): Follow {
-  const readsBeside = /^3\.[1-9]/.test(text(record(doc)?.openapi) ?? '');
+  const readsBeside = readsBesideReferences(doc);
   const [plain, below] = [new Map<Json, Chain>(), new Map<Json, Chain>()];
   return (written, rebased = false) => {
     const known = rebased ? below : plain;
@@ -84,9 +96,7 @@ function follow(doc: unknown, written: Json, below: boolean, readsBeside: boolea
   let [last, broken, limited, rebased] = [written, false, false, below];
   while (isReference(last)) {
     rebased ||= hasOwnBase(last);
-    limited ||= Object.keys(last).some(key =>
-      key !== '$ref' && !key.startsWith('x-') && !words.includes(key)
-    );
+    limited ||= limitsReference(last);
     const next = rebased ? undefined : find(doc, last.$ref);
     if (!next || parts.includes(next)) {
       broken = true;

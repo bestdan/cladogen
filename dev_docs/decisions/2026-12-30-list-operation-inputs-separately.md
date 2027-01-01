@@ -1,6 +1,7 @@
 ---
 created: 2026-12-30
-status: accepted
+status: superseded
+superseded_by: 2027-01-01-describe-inputs-separately.md
 convention: ../direction.md
 ---
 

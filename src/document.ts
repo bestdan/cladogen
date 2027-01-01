@@ -90,6 +90,7 @@ export type OperationElement = Element & {
   route: string;
   operationId?: string;
   body: Json;
+  pathParameters?: unknown;
 };
 const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace', 'query'];
 
@@ -132,6 +133,7 @@ export function operationElements(stage: FailureStage, doc: OpenApiDocument): Op
         identity: identity(body),
         skipped: readable ? undefined : 'unsupported',
         body,
+        pathParameters: parameters,
       }];
     });
   });

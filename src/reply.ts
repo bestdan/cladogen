@@ -38,8 +38,7 @@ function refuse(code: FailureCode, reason: string): never {
   throw new ReadError(code, 'validate', reason, { target });
 }
 
-// Neither the method nor the parameters matter, because the host has dealt with them.
-export function calledOperation(operationId: string, doc: OpenApiDocument) {
+export function findCalledOperation(operationId: string, doc: OpenApiDocument) {
   // A caller without type checking could otherwise match an operation that publishes no ID.
   if (typeof operationId !== 'string') refuse('invalid_request', 'operation ID is not text');
   const elements = operationElements('validate', doc);
@@ -54,10 +53,16 @@ export function calledOperation(operationId: string, doc: OpenApiDocument) {
     refuse('invalid_publication', 'unresolved reference for operation');
   }
   if (!found) refuse('no_match', 'unresolved operation');
-  const { route, body, identity } = found;
+  const { identity } = found;
   if (identity && elements.some(o => o !== found && o.identity?.id === identity.id)) {
     refuse('invalid_publication', 'duplicate identity');
   }
+  return found;
+}
+
+// Neither the method nor the parameters matter, because the host has dealt with them.
+export function calledOperation(operationId: string, doc: OpenApiDocument) {
+  const { route, body, identity } = findCalledOperation(operationId, doc);
   const operation: Operation = { doc, route, operationId, parameters: [], ...replySource(body) };
   return { operation, identity };
 }
