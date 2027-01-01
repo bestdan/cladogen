@@ -71,9 +71,12 @@ the list through in [`extra`](../../publisher-contract.md#reply-extension-keys).
 ### What a publisher must promise
 
 1. **List a label only if the field still means what it meant under that label.** When the meaning changes, give the field a new label
-   and empty the list.
-2. **Never use a listed label for something else** of the same kind, unit and scope. Apps that ask for it are then refused.
-3. **Keep a label in the list for good.** An old app can come back at any time.
+   and empty the list. Don't give its old labels to another field while apps that ask for them may still be in use. Such an app would
+   read the new field as the old measure, if the kind, unit and scope match, and Cladogen can't detect it.
+2. **Never use a listed label for something else** of the same kind, unit and scope. Apps that ask for it are then refused. An input has
+   no unit or scope, so for an input this covers every parameter of the operation, even an optional one or one of another type.
+3. **Keep a label in the list while apps that ask for it may still be in use,** unless the field's meaning changes. Cladogen can't tell
+   when the last one is gone, so the publisher decides.
 4. **If a field is split, list the old label on at most one of the parts,** and only if that part is the same measure.
 5. **If the field is later removed,** put its current label and the whole list into the removal notice.
 
@@ -90,7 +93,10 @@ The results in the table come from [a script](references/cases.mjs), run on `mai
   without one read as before.
 - **A session that finds a field by the list learns its ID.** It still reads the field if the next contract drops the list, and refuses
   it as `incompatible_definition` if the meaning version changes.
-- **Not checked:** columns of a series, text, replies that the host already has, a list inside an `allOf`, `anyOf` or `oneOf`, random
+- **The prototype breaks two rules of this design,** so the build has to add them. It ignores a list inside an `allOf`, where it should
+  count for a tie. It also finds an operation by its list when the operation has no `summary`, where a list with no current label beside
+  it should never select.
+- **Not checked:** columns of a series, text, replies that the host already has, a list inside an `anyOf` or `oneOf`, random
   contracts, and the time a read takes.
 
 To repeat the cases:
@@ -124,6 +130,16 @@ to every old app, which is today's fault. Cladogen can't tell an old app from a 
 
 So a new app can't ask for the current field by that label either. The publisher can fix that by giving the field a label of its own. An ID
 that the session already knows still settles the tie, as it does now.
+
+### Keep one main label for each ID in a session
+
+If a field has an ID, a session that has read it under one main label refuses a request with another main label, as `invalid_publication`.
+[That rule exists today](../../publisher-contract.md#what-a-session-remembers), but a list makes it easier to meet. Today a session that asks
+by the old label gets `no_match`, and can then read the field by the new one. With a list the old label works, and the new one is then
+refused. Without an ID, both work.
+
+The limit stays, because Cladogen can't tell new wording from a reused ID. An app that uses both labels keeps one as the main label and
+adds the other as an alias, which works on the prototype.
 
 ### List only labels that still mean the same
 
@@ -161,6 +177,8 @@ about the past that a person or a tool can check against an old contract.
 
 ## Not decided here
 
+- **How long to keep a removal notice.** The publisher contract says "for good". The reason is the same as for a list, so the same limit
+  may fit: while apps that ask for the old label may still be in use.
 - **A change of scope or unit.** Adding `x-scope` to a field still refuses callers that use `null`, and a scope that comes from the
   description or the name of the holder is still lost when that wording changes.
 - **An `operationId` that changed.** A host that makes its own call names the operation by its ID, not by a label.
@@ -175,7 +193,8 @@ On 2027-01-01 the owner agreed to two things that this design needs:
 1. **The risk of a forgotten list is acceptable.** An old app keeps working through a rename, and in return a forgotten list can return
    a wrong measure. The publisher already makes the same kind of promise about units and IDs.
 2. **The `follow-changes` promise may change.** It now says that the evidence is a label that the caller accepts or an ID that the session
-   has learned. It will say "a label that the caller accepts, whether the field has it now or the publisher lists it as an earlier one".
+   has learned. It will say "a label that the caller accepts, whether the field has it now or the publisher lists it as an earlier one,
+   or an ID that this session has already learned".
    [No other promise](../../promises.md) changes. The pull request that builds this changes the entry.
 
 ## Graduation
