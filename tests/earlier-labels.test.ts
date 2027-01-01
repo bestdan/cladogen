@@ -69,6 +69,13 @@ function fixture(properties: Record<string, Written>, series = false) {
 const numbers = [
   ['renamed without history', field(), undefined, 'no_match'],
   ['renamed with history', listed(), undefined, 14],
+  ['renamed twice', field(current, ['Rain depth', earlier]), undefined, 14],
+  [
+    'older label reused',
+    field(current, ['Rain depth', earlier]),
+    field(earlier),
+    'ambiguous_match',
+  ],
   ['old label reused without history', field(), field(earlier), 15],
   ['old label reused with history', listed(), field(earlier), 'ambiguous_match'],
   ['old label listed twice', listed(), field('Net rain', [earlier]), 'ambiguous_match'],
@@ -165,6 +172,26 @@ it.each([false, true])('refuses a rival parameter of another type (both earlier 
   const level = { label: 'Level', type: 'number', value: '2' };
   const request = { ...wanted, inputs: { ...wanted.inputs, level } };
   expect(() => session().read('A', f.source, request)).toThrow(refusal('ambiguous_match'));
+});
+
+it.each(['operation', 'input'] as const)('a known ID settles a tie between %ss', kind => {
+  const f = fixture({ depth: field(earlier) });
+  const isInput = kind === 'input';
+  Object.assign(isInput ? f.station : f.operation, { 'x-identity': { id: 'b21', version: '1' } });
+  const remembered =
+    validate(wanted, f.doc, new Map(), propose(wanted, f.doc, new Map())).identities;
+  if (isInput) {
+    const rival = { ...f.station, name: 'other', required: false, 'x-identity': undefined };
+    f.operation.parameters.push(
+      Object.assign(rival, { description: 'Gauge', [history]: ['Station'] }),
+    );
+  } else {
+    const other = { operationId: 'other', summary: 'Rain', [history]: [wanted.operation] };
+    Object.assign(f.written.paths, { '/other': { get: other } });
+  }
+  expect(() => propose(wanted, f.doc, new Map())).toThrow(refusal('ambiguous_match'));
+  const { request } = validate(wanted, f.doc, remembered, propose(wanted, f.doc, remembered));
+  expect(request).toMatchObject({ path: '/hourly', query: { site: 'S17' } });
 });
 
 it('an operation list without a summary can only compete', () => {
@@ -340,17 +367,21 @@ it('a field known by its current label still competes for an earlier one', () =>
   expect(() => client.read('A', f.source, wanted)).toThrow(refusal('invalid_publication'));
 });
 
-it('compares a branch that states a different scope from its enclosing schema', () => {
-  const f = fixture({
-    depth: {
-      ...field(),
-      'x-scope': 'Forecast',
-      allOf: [{ 'x-scope': 'Observed', [history]: [earlier] }],
-    },
-    other: field(earlier),
-  });
-  expect(() => session().read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
-});
+it.each([{}, { 'x-unit': 'in' }, { type: 'string', enum: ['none'], 'x-unit': undefined }])(
+  'compares a branch that states a different scope from its enclosing schema %j',
+  kind => {
+    const f = fixture({
+      depth: {
+        ...field(),
+        'x-scope': 'Forecast',
+        ...kind,
+        allOf: [{ 'x-scope': 'Observed', [history]: [earlier] }],
+      },
+      other: field(earlier),
+    });
+    expect(() => session().read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
+  },
+);
 
 it.each(['allOf', 'anyOf', 'oneOf'])(
   'a listed label competes under a scope that only a branch of %s states',
