@@ -1,7 +1,8 @@
 # Search for duplicate tests
 
 These are the instructions for an agent that is asked to look at one test file. Nothing runs them on a schedule. A run ends with at most one
-pull request, which makes the tests fewer or faster and loses nothing that they protect. Only the owner merges it.
+pull request, which makes the tests fewer or faster and loses nothing that they protect. Nothing is merged without the
+owner's approval.
 
 **Most runs should change nothing, and those should be cheap.** The steps are in order of cost, so stop at the first one that says so. When
 in doubt, leave the test alone.
@@ -57,8 +58,7 @@ weaken a failing test.
 **Change only the file that you were given.** Never touch `src`, another test file, shared test code, a document or anything else. If a change
 needs one of those, leave the test alone.
 
-Keep the whole change under 300 changed lines, counting both added and removed ones. If there is more to do, do the
-most useful part.
+Keep the whole change under 300 changed lines, counting both added and removed ones. If there is more to do, do the most useful part.
 
 ### Measure the saving first
 
@@ -117,7 +117,8 @@ If a check fails because of your change, fix it once. If it fails again, undo th
 ## 5. Open the pull request
 
 Commit only the file, by name, and push the branch. Open a **draft**. Its title starts with `test(tidy):`, because step 1 finds it by that,
-and ends with `[N/A]`. Give the commit the same subject. The text gives:
+and ends with `[N/A]`. Give the commit the same subject, because GitHub uses that on `main` when there is only one commit. The
+text gives:
 
 - What got cheaper, in a sentence or two.
 - The number of tests, the lines and the time, before and after.
@@ -144,8 +145,8 @@ Never merge it without the owner's approval.
 
 ## 7. Report
 
-**To finish,** remove every copy that you made. Remove the worktree and its local branch too, unless the pull request is still open. Then
-end with a short report:
+**To finish,** remove every copy that you made. Remove the worktree and its local branch too, but keep both while the pull request is open, and
+remove them once it is merged or closed. End with a short report:
 
 - What changed: the number of tests, the lines and the time, before and after, and the link. **Or that nothing was worth changing,** with
   each candidate that you dropped and why.
