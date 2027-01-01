@@ -8,8 +8,8 @@ convention: ../routines/test-tidy-up.md
 
 ## Context
 
-The owner wants fewer and faster tests that protect as much as before. An agent looks for some to take out, and the owner merges the
-result without reading the test changes.
+The owner wants fewer and faster tests that protect as much as before. An agent looks for some to take out each week, and the owner
+merges the result without reading the test changes.
 
 `lost-checks` offers an easy way to choose them: take out any test without which every mutant is still caught. Measured on commit
 `4e3140a`, without the `reuse` tests ([issue #98](https://github.com/bestdan/cladogen/issues/98)):
@@ -28,11 +28,11 @@ reviewing agent proved a real loss in 11 of those.
 
 ## Decision
 
-[The search](../routines/test-tidy-up.md) looks for tests that repeat each other. It takes one out only if it can name, for each thing
+[The weekly search](../routines/test-tidy-up.md) looks for tests that repeat each other. It takes one out only if it can name, for each thing
 that the test checks, another test that checks it, and show a bug that both catch. A green `lost-checks` is needed, but is not a reason.
 
-**It runs only when someone asks, on the file that they name.** The owner decided on 2027-01-01 not to schedule it, because three runs on
-real files (`catalog`, `session` and `overlap`) found nothing worth changing. The owner merges each pull request that comes of it.
+**It runs once a week, and the owner merges each pull request that comes of it.** On 2027-01-01 the owner chose to keep it weekly, although
+three runs by hand (`catalog`, `session` and `overlap`) had found nothing worth changing.
 
 ## Consequences
 
@@ -44,7 +44,7 @@ real files (`catalog`, `session` and `overlap`) found nothing worth changing. Th
 ## Revisit when
 
 - A removal lands and turns out to have lost a check.
-- Runs on other files often find something worth changing. A schedule could then pay off.
+- Four weekly runs have ended, and fewer than two of them led to a merged change.
 
 ## Confirmation
 

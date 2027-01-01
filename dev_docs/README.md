@@ -12,7 +12,7 @@ regression coverage. This directory follows the agent-guidance layout in `dev_do
 | [publisher contract](publisher-contract.md)   | What a publisher must provide, and what is optional                     |
 | [promises](promises.md)                       | What Cladogen promises, which only the owner can drop                   |
 | [verification](verification.md)               | The checks a change to the read path must pass, and how to run them     |
-| [routines](routines/test-tidy-up.md)          | Instructions for a job that an agent does when asked                    |
+| [routines](routines/test-tidy-up.md)          | Instructions for an agent that runs on a schedule                       |
 | [decisions](decisions/README.md)              | Why a choice was made and what would reopen it                          |
 | [designs](designs/README.md)                  | Proposed changes, deleted once they land                                |
 | [research](research/README.md)                | Dated evidence and the [research index](research/INDEX.md)              |
