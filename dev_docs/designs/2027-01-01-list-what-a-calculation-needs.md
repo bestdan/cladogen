@@ -143,7 +143,8 @@ Checked on `main` at `f84d89a`.
 
 Parameters come first, in document order, and then the body. Parameters listed on the path are included, and the operation's own replace those with the same name and place. For a parameter,
 wording and `x-` keys are looked for on the parameter and then in its schema. A body field marked `readOnly` is left out, because it belongs only in replies.
-Leaving it out doesn't make anything `partial`, even if `required` names it.
+Leaving it out doesn't make anything `partial`, even if `required` names it. The same goes for a header parameter named `Accept`, `Content-Type` or `Authorization`, in any letter case, because
+[OpenAPI says to ignore its definition](https://spec.openapis.org/oas/v3.1.0#parameter-object).
 
 There is no `canRead`, and nothing that says whether an app can make the call. That depends on what the app holds, which Cladogen doesn't know.
 
@@ -161,7 +162,7 @@ This is advice for the [usage guide](../usage.md), because Cladogen can't enforc
 - **Fill an input only if it knows the mark and the type and format fit.** Never go by a name, a label or a format alone.
 - **Ask when two inputs in one operation have the same kind.** A calculation that compares two gardens doesn't say which is the person's.
 - **Let the person see what was filled in,** such as the day.
-- **Leave out an optional input that nobody chose,** unless the app relies on its value. The service then uses its default.
+- **Leave out an optional input that nobody chose,** unless the app relies on its value. The service then decides what to use. A stated `default` says what that should be, but doesn't guarantee it.
 - **Offer a calculation only if it can supply every required input.** A `partial` entry in the body is safe if the app knows its mark and supplies the whole value.
   For a `partial` parameter, the app must also know how to write it in the request, which the entry doesn't say. If any other entry that the app would send is `partial`, including an object
   around a field that it sends, something required could be missing from the list. What is inside an optional input that the app leaves out doesn't matter.
@@ -171,7 +172,7 @@ An app can therefore begin with the calculations whose required inputs it alread
 ### What the list leaves out
 
 The walk follows each `$ref`, and stops where [the walk of a reply does](../usage.md#list-what-a-reply-holds), including after 10,000 places. It sets `partial` on the entry where something is left out, and `complete` is false if any
-entry is `partial`. Every parameter and the body get an entry before the walk opens any of them, even if there are more than 10,000. If the walk stops early, each entry whose contents it didn't reach is `partial`. Three cases differ from a reply, or don't arise in one:
+entry is `partial`. Every parameter that isn't left out, and the body, get an entry before the walk opens any of them, even if there are more than 10,000. If the walk stops early, each entry whose contents it didn't reach is `partial`. Three cases differ from a reply, or don't arise in one:
 
 - **An object that lists no fields** has type `object`, not `unknown`, and is `partial` unless `additionalProperties` is false. The app has to check that an input marked as a garden takes an object.
 - **A rule that links inputs,** such as `dependentRequired`, `oneOf`, or a name in `required` that `properties` doesn't declare, makes the object `partial`.
@@ -229,8 +230,9 @@ The cost is that Cladogen can't report a misspelled mark. The app then treats th
 ## How it is checked
 
 - The example above gives exactly the entries shown.
-- For random contracts, every parameter, and every body field that isn't `readOnly` or inside one that is, is either listed or under an entry that is `partial`. The expected list comes from the generator, not from Cladogen's walk.
+- For random contracts, every parameter except those three headers, and every body field that isn't `readOnly` or inside one that is, is either listed or under an entry that is `partial`. The expected list comes from the generator, not from Cladogen's walk.
 - An object with a required `readOnly` field isn't `partial` for that reason, and `complete` stays true.
+- An operation that requires those three headers, in any letter case, lists none of them, and `complete` stays true.
 - If the first parameter's contents use up the limit, a later required parameter and the body are still listed.
 - Writing a shared definition inline gives the same entries, in any place where a `$ref` is allowed.
 - Each case that sets `partial`, and each refusal, has a test. So do a default of null, an optional object with a required field, and a path parameter that the operation replaces.
