@@ -564,10 +564,10 @@ function combinedFacts(
       // Without a type, it says that it is a value by what it declares about one.
       return types.length
         ? types.some(isPlain)
-        : nested.parts.some(part =>
-          text(part.title) !== undefined || earlierLabels(part) !== undefined
-          || declaredUnits(part).length > 0 || saysText(part)
-        );
+        : nested.counted.some(part => earlierLabels(part) !== undefined)
+          || nested.parts.some(part =>
+            text(part.title) !== undefined || declaredUnits(part).length > 0 || saysText(part)
+          );
     }));
   const titles = new Set(
     [...group ? [] : parts, ...values.flatMap(({ nested }) => nested.parts)]

@@ -77,6 +77,10 @@ export const plantedBugs = [
         '(field.unfit || byEarlier && combined.alsoObject)',
         'field.unfit',
       ]],
+      ['a map at the root of a reply is left out of a tie', 'evidence.ts', [
+        'if (field.value === fields[0].value || ',
+        'if (!field.path.length || ',
+      ]],
       ['a list beside an object is left out of a tie', 'document.ts', [
         'const inner = values.flatMap(',
         'const inner = container ? [] : values.flatMap(',

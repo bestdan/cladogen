@@ -600,6 +600,36 @@ it.each([['number', 'string'], ['integer', 'boolean'], 'string', undefined])(
   },
 );
 
+it.each(['allOf', 'anyOf', 'oneOf'])(
+  'what a map at the root of a reply holds competes by a label in %s',
+  keyword => {
+    for (const [title, list] of [['Total', [earlier]], [earlier, undefined]] as const) {
+      const f = fixture({ depth: listed() });
+      const schema: Written = f.operation.responses[200].content['application/json'].schema;
+      schema.additionalProperties = {
+        'x-scope': 'Observed',
+        [keyword]: [{ ...field(title, list), 'x-scope': undefined }],
+      };
+      const client = session();
+      expect(() => client.read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
+      expect(client.counts.dispatches).toBe(0);
+    }
+  },
+);
+
+it('a list that OpenAPI 3.0 ignores does not make a tie', () => {
+  for (const list of [undefined, ['Snowfall']]) {
+    const beside = { $ref: '#/components/schemas/Any', [history]: list };
+    const other = {
+      'x-scope': 'Observed',
+      anyOf: [beside, report, { type: 'null', [history]: [earlier] }],
+    };
+    const f = fixture({ depth: listed(), other });
+    Object.assign(f.written, { openapi: '3.0.3', components: { schemas: { Any: {} } } });
+    expect(session().read('A', f.source, wanted)).toEqual({ amount: 14 });
+  }
+});
+
 it('an unrelated earlier label does not change what a session learns', () => {
   const identity = { 'x-identity': { id: 'a14', version: '1' } };
   const first = fixture({ depth: { ...field(earlier), ...identity } });

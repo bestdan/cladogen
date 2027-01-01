@@ -433,7 +433,9 @@ export function outputs(
   // does not make a removed output live.
   const combinedMatches = (tie = false, historical = false) =>
     searched.filter(field => {
-      if (!field.path.length || field.lists !== lists || isReference(field)) return false;
+      if (field.value === fields[0].value || field.lists !== lists || isReference(field)) {
+        return false;
+      }
       if (tie && field.branchEarlier && inScope(field) && accepts(wanted, field.branchEarlier)) {
         return true;
       }
@@ -444,7 +446,8 @@ export function outputs(
       const byEarlier = mayHaveScope(field, combined)
         && (accepts(wanted, [...earlier ?? []])
           || historical && (label || accepts(wanted, [...mixed ?? []])));
-      return (byEarlier || label && combinedInScope(field, combined))
+      // What a map at the root holds has no path. It competes only with an earlier label.
+      return (byEarlier || label && field.path.length > 0 && combinedInScope(field, combined))
         && ((tie && (field.unfit || byEarlier && combined.alsoObject))
           || (acceptedValues(wanted)
             ? combined.textual
