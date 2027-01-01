@@ -552,9 +552,11 @@ function combinedFacts(
   const labels = new Set(
     all.map(part => container ? undefined : text(part.title)).filter(label => label !== undefined),
   );
-  const history = container
+  const inner = container
     ? []
     : nested.flatMap(({ nested }) => nested.counted.flatMap(part => earlierLabels(part) ?? []));
+  // A branch can state the scope of a list that is outside it.
+  const history = container ? [] : [...own.earlier ?? [], ...own.otherEarlier ?? [], ...inner];
   const scopes = writtenScopes(all);
   const units = new Set([...own.units, ...inside.flatMap(declaredUnits)]);
   const ids = new Set(all.map(part => identity(part)?.id).filter(id => id !== undefined));
@@ -565,7 +567,7 @@ function combinedFacts(
   );
   const open = !container && (others.length > 0 || !scalars.includes(type) || units.size > 1
     || identities(all).conflicting.length > 0 || unreadable(units));
-  return history.length > 0
+  return inner.length > 0
       || labels.size > Number(own.label !== undefined) + (own.replaced?.length ?? 0)
       || scopes.some(scope => !own.scopes.includes(scope)) || units.size > own.units.size
       || inside.some(part => {

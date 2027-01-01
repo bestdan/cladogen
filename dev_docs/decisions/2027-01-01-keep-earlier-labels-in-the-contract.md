@@ -24,7 +24,7 @@ Hosts need to follow changes that a publisher cannot record, or they need to ret
 
 ## Confirmation
 
-[Rainfall regression tests](../../tests/earlier-labels.test.ts) cover this behavior. The [merged design and prototype](https://github.com/bestdan/cladogen/pull/150/files) preserve the original evidence and its limits. On Node 24.5, with one small reply schema and no network, a first read took 32 µs by an earlier label and 33 µs by a current one.
+[Rainfall regression tests](../../tests/earlier-labels.test.ts) cover this behavior. The [merged design and prototype](https://github.com/bestdan/cladogen/pull/150/files) preserve the original evidence and its limits. In [one timing run](https://github.com/bestdan/cladogen/tree/8f25c11e97a0e7749622f83912c015404e7cdb97/dev_docs/research/2027-01-01-earlier-label-read-time), on Node 24.5 with one small reply schema and no network, a first read took 32 µs by an earlier label and 33 µs by a current one.
 
 ## Alternatives
 

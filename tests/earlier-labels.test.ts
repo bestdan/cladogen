@@ -352,6 +352,26 @@ it('compares a branch that states a different scope from its enclosing schema', 
   expect(() => session().read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
 });
 
+it.each(['allOf', 'anyOf', 'oneOf'])(
+  'a listed label competes under a scope that only a branch of %s states',
+  keyword => {
+    const depth = { ...listed(), 'x-scope': undefined, [keyword]: [{ 'x-scope': 'Observed' }] };
+    const f = fixture({ depth, other: field(earlier) });
+    expect(() => session().read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
+    // A list that cannot select competes in the same way.
+    Object.assign(depth, { title: undefined });
+    expect(() => session().read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
+  },
+);
+
+it('blames the caller who asks for one field by both of its labels', () => {
+  const f = fixture({ depth: { ...listed(), 'x-identity': { id: 'a14', version: '1' } } });
+  const client = session();
+  expect(client.read('A', f.source, wanted)).toEqual({ amount: 14 });
+  const again = { ...wanted, outputs: [{ ...amount, label: current, aliases: [earlier] }] };
+  expect(() => client.read('A', f.source, again)).toThrow(refusal('invalid_request'));
+});
+
 it('keeps a nullable number readable when its null branch carries a malformed list', () => {
   const f = fixture({
     depth: {

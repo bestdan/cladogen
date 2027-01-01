@@ -28,4 +28,4 @@ Publishers leave stale lists often enough that the cost outweighs avoiding app u
 
 ## Alternatives
 
-Versioning every earlier-label entry would catch a changed meaning version at the cost of requiring IDs.
+Versioning every earlier-label entry would catch a changed meaning version at the cost of requiring IDs. A publisher can catch the same mistake in its own CI by comparing two contracts and having a person confirm each label that went away. [Issue #29](https://github.com/bestdan/cladogen/issues/29) asks whether to recommend such a check.

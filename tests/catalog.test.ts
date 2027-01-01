@@ -89,11 +89,15 @@ it('resolves renamed operations and inputs only with matching catalog facts', ()
   expect(checked.request).toEqual(interpretiveKey.request);
   expect(checked.proof.operation).toBe('catalog');
   expect(checked.proof.inputs.station).toBe('catalog');
-  get.parameters[0].description = 'Interval end';
-  expect(catalog(doc, facts)(query)).toBeNull();
-  expect(() => validate(requirement, doc, new Map(), answer.binding, answer.facts)).toThrow(
-    refusal('incompatible_definition', 'station'),
-  );
+  // No fact can give this input a parameter whose current or earlier label names another input.
+  const renamed = { description: 'Interval finish', 'x-earlier-labels': ['Interval end'] };
+  for (const labels of [{ description: 'Interval end' }, renamed]) {
+    Object.assign(get.parameters[0], labels);
+    expect(catalog(doc, facts)(query)).toBeNull();
+    expect(() => validate(requirement, doc, new Map(), answer.binding, answer.facts)).toThrow(
+      refusal('incompatible_definition', 'station'),
+    );
+  }
 });
 
 it('refuses an optional parameter that catalog facts name as an input', () => {

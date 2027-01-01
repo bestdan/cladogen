@@ -53,6 +53,10 @@ export const plantedBugs = [
         'const nearest = parts.find(part => text(part[key]) !== undefined);',
         "const nearest = (key === 'title' && parts.find(part => text(part.title) !== undefined && earlierLabels(part))) || parts.find(part => text(part[key]) !== undefined);",
       ]],
+      ['a list outside a combination is left out of a tie', 'document.ts', [
+        '[...own.earlier ?? [], ...own.otherEarlier ?? [], ...inner]',
+        'inner',
+      ]],
       ['a read with a stale reply is sent again', 'session.ts', [
         "throw new ReadError('stale_reply', 'dispatch', 'stale contract version');",
         'return read(name, source, caller);',
