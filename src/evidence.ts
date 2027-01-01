@@ -82,16 +82,20 @@ function candidates<T extends Element>(
   scope?: string | null,
   // What this teaches is used only for elements of the same kind.
   learned: string = target.kind,
+  hasOtherHistory?: (item: T, other: T, name: string) => boolean,
 ) {
   const { kind } = target;
   const labels = [wanted.label, ...wanted.aliases ?? []].map(normalize);
   const matches = items.flatMap(item => {
     const { identity } = item;
-    // An element with no wording matches none. Its ID still counts.
     const current = item.label === undefined ? undefined : normalize(item.label);
     const named = current !== undefined && labels.includes(current);
+    const earlier = item.earlier?.map(normalize).filter(name => labels.includes(name));
+    const historical = !!earlier?.length;
+    const otherEarlier = item.otherEarlier?.some(name => labels.includes(normalize(name))) ?? false;
     // The caller may mean it by a label that a nearer one replaces, but it cannot be read that way.
-    const overridden = !named && accepts(wanted, item.replaced ?? []);
+    const overridden = !named && !historical && (otherEarlier
+      || (item.replaced?.some(name => labels.includes(normalize(name))) ?? false));
     const key = identity && JSON.stringify([learned, identity.id]);
     const known = key ? prior.get(key) : undefined;
     const supported = identity?.id && identity.version
@@ -103,10 +107,11 @@ function candidates<T extends Element>(
       );
     const taken = known !== undefined && known.role !== role;
     if (taken) {
-      if (inScope(item) && (supported || named)) {
+      if (inScope(item) && (supported || named || historical)) {
         // The caller claims this wording for two roles. Otherwise the
         // publication has attached a known ID to another meaning.
-        const claimedTwice = named && known.labels.includes(current);
+        const claimedTwice = (named && known.labels.includes(current))
+          || earlier?.some(name => known.labels.includes(name));
         throw new ReadError(
           claimedTwice ? 'invalid_request' : 'invalid_publication',
           stage,
@@ -131,27 +136,32 @@ function candidates<T extends Element>(
     // Keep conflict history even when a caller withdraws the only alias
     // that authorized this ID. Independent label evidence can still qualify.
     const trusted = !taken && known?.labels.some(previous => labels.includes(previous));
-    if (!trusted && !supported && !named && !overridden) return [];
+    if (!trusted && !supported && !named && !historical && !overridden) return [];
     const evidence = new Set(known?.labels);
     // An ID can disambiguate this read, but ambiguous prose alone cannot
     // confer a new authorization for future reads.
-    if (
-      named
-      && (!trusted
+    const learn = (name: string) => {
+      if (
+        !trusted
         || !items.some(other =>
-          other !== item && inScope(other)
-          && [other.label, ...other.replaced ?? []].some(label =>
-            label !== undefined && normalize(label) === current
-          )
-        ))
-    ) evidence.add(current);
+          other !== item && (hasOtherHistory?.(item, other, name) || inScope(other)
+              && (other.label !== undefined && normalize(other.label) === name
+                || [other.replaced, other.earlier, other.otherEarlier].some(words =>
+                  words?.some(word => normalize(word) === name)
+                )))
+        )
+      ) evidence.add(name);
+    };
+    if (named) learn(current);
+    earlier?.forEach(learn);
     return [{
       item,
       unreadable: item.skipped !== undefined || (overridden && !trusted && !supported),
       // Compare every element, whatever its label. Learning an ID that two of them
       // share would let a later contract version return the other one.
       repeated: isRepeated(item, items, inScope),
-      basis: trusted ? 'id' : named ? 'label' : 'catalog',
+      basis: trusted ? 'id' : named ? 'label' : historical ? 'earlier' : 'catalog',
+      matchesEarlier: historical || otherEarlier,
       key,
       identity,
       role,
@@ -194,6 +204,18 @@ function readable<T extends { item: Element; unreadable: boolean }>(
   throw new ReadError('incompatible_definition', stage, reason, { target });
 }
 
+function refuseHistoricalTie(
+  stage: FailureStage,
+  target: FailureTarget,
+  matches: { matchesEarlier: boolean; repeated: boolean }[],
+) {
+  if (matches.length < 2 || !matches.some(match => match.matchesEarlier)) return;
+  if (matches.some(match => match.repeated)) {
+    throw new ReadError('invalid_publication', stage, 'duplicate identity', { target });
+  }
+  throw new ReadError('ambiguous_match', stage, 'ambiguous ' + target.kind, { target });
+}
+
 export function operations(
   stage: FailureStage,
   c: MixedCapability,
@@ -226,15 +248,18 @@ export function operations(
       target,
     });
   }
+  // Settle a tie involving history before a proposal can inspect any one operation's reply.
+  refuseHistoricalTie(stage, target, live);
   return live;
 }
 
 // A unique declaration constrains the role even when its wire format is
 // incompatible. Filtering by format first would hide a contradiction.
-function declaredRole(c: MixedCapability, { label: published }: ParameterElement) {
-  if (published === undefined) return undefined;
+function declaredRole(c: MixedCapability, { label, earlier }: ParameterElement) {
+  if (label === undefined) return undefined;
+  const published = [label, ...earlier ?? []].map(normalize);
   const matches = Object.entries(c.inputs).filter(([, input]) =>
-    [input.label, ...input.aliases ?? []].some(label => normalize(label) === normalize(published))
+    [input.label, ...input.aliases ?? []].some(label => published.includes(normalize(label)))
   );
   return matches.length === 1 ? matches[0][0] : undefined;
 }
@@ -282,6 +307,8 @@ export function parameters(
     if (named.some(({ item }) => isReference(item))) throw unresolved(stage, target);
     throw new ReadError('incompatible_definition', stage, 'incompatible input', { target });
   }
+  // Every parameter competes for a listed label, even one used by another input.
+  refuseHistoricalTie(stage, target, named);
   return eligible;
 }
 
@@ -397,9 +424,14 @@ export function outputs(
   // does not make a removed output live.
   const combinedMatches = (tie = false) =>
     searched.filter(field => {
+      if (!field.path.length || field.lists !== lists || isReference(field)) return false;
+      if (tie && field.branchEarlier && inScope(field) && accepts(wanted, field.branchEarlier)) {
+        return true;
+      }
       const { combined } = field;
-      return combined && field.path.length && field.lists === lists && !isReference(field)
-        && combinedInScope(field, combined) && accepts(wanted, [...combined.labels])
+      return combined && combinedInScope(field, combined)
+        && (accepts(wanted, [...combined.labels])
+          || (combined.earlier && accepts(wanted, [...combined.earlier])))
         && ((tie && field.unfit)
           || (acceptedValues(wanted)
             ? combined.textual
@@ -446,6 +478,13 @@ export function outputs(
     // Single values, columns and keys learn apart, so that none can change what another returns. A key
     // matches in one list, which must not settle a tie between that list and another.
     !rows ? 'output' : list ? 'key' : 'column',
+    (item, other, name) => {
+      const { combined } = other;
+      return item.value !== other.value && other.lists === lists
+        && (other.branchEarlier?.some(label => normalize(label) === name) && inScope(other)
+          || !!combined?.earlier && combinedInScope(other, combined)
+            && [...combined.earlier].some(label => normalize(label) === name));
+    },
   );
   const scoped = named.filter(({ item }) => context(c, operation, item) === wanted.scope);
   if (!scoped.length) {

@@ -16,7 +16,9 @@ export type SeriesBinding = Omit<Binding, 'outputs'> & {
 };
 
 export type Identity = { id: string; version: string };
-export type Parameter = Location & {
+type LabelHistory = { 'x-earlier-labels'?: string[] };
+
+export type Parameter = Location & LabelHistory & {
   description: string;
   // Optional if it is false or absent, except in the path.
   required?: boolean;
@@ -31,6 +33,7 @@ type Unit = { description?: string; 'x-unit'?: string };
 type OptionalNumber = Unit & { type: Numeric };
 export type OutputSchema =
   & Unit
+  & LabelHistory
   & { title: string; 'x-identity'?: Identity; 'x-scope'?: string }
   & (
     | { type: Numeric | [Numeric, 'null'] | ['null', Numeric] }
@@ -39,6 +42,7 @@ export type OutputSchema =
 
 // Text that lists every value it can hold, in `enum`, or in `const` if there is only one.
 export type TextSchema =
+  & LabelHistory
   & { type: 'string'; title: string; 'x-identity'?: Identity; 'x-scope'?: string }
   & ({ enum: string[]; const?: undefined } | { const: string; enum?: undefined });
 
@@ -72,7 +76,7 @@ export type Publication = {
   info: { title: string; version: string };
   'x-removed'?: OperationNotice[];
   paths: Record<`/${string}`, {
-    get: {
+    get: LabelHistory & {
       operationId: string;
       summary: string;
       description?: string;

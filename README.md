@@ -22,12 +22,13 @@ outputs: [{
 
 Cladogen finds that value in the provider's OpenAPI document, builds the GET and checks the reply. When a new contract version arrives:
 
-| What the provider did                                          | What the app gets                                    |
-| -------------------------------------------------------------- | ---------------------------------------------------- |
-| Moved the value to another field, under a new route            | The same measure, once the new contract is fetched   |
-| Renamed its label, and kept its published ID                   | The same measure, if this session has read it before |
-| Put a forecast there, with the same name and unit, and said so | A refusal, because a forecast is not an observation  |
-| Published two fields that fit equally well                     | A refusal, because choosing one would be a guess     |
+| What the provider did                                                                | What the app gets                                                           |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Moved the value to another field, under a new route                                  | The same measure, once the new contract is fetched                          |
+| Renamed it and [listed its old label](dev_docs/publisher-contract.md#earlier-labels) | The same measure, even after a restart, if the app's version reads the list |
+| Renamed its label, and kept its published ID                                         | The same measure, if this session has read it before                        |
+| Put a forecast there, with the same name and unit, and said so                       | A refusal, because a forecast is not an observation                         |
+| Published two fields that fit equally well                                           | A refusal, because choosing one would be a guess                            |
 
 **Start with [why Cladogen exists, and how it works](dev_docs/overview.md).** It covers the comparison with MCP, a worked example, the
 design and the open problems.

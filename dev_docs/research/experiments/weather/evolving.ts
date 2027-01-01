@@ -7,6 +7,8 @@ import { ordinary, revised } from './publications';
 export type Contract = {
   moved: boolean;
   title: 'Precipitation amount' | 'Gauge catch' | 'Reworded';
+  // Which of the two measurements records an earlier label.
+  history?: 'none' | 'own' | 'twin' | 'both';
   ids: 'kept' | 'replaced' | 'none' | 'swapped';
   version: '1' | '2';
   extra: 'none' | 'forecast' | 'undeclared' | 'twin' | 'inches' | 'clutter';
@@ -40,7 +42,7 @@ movedB.paths['/totals/{sensor}'].get.parameters[1].name = 'after';
 const bases = { A: [original, revised], B: [ordinary, movedB] };
 export type Name = keyof typeof bases;
 
-type Facts = Pick<OutputSchema, 'title' | 'x-scope' | 'x-identity'>;
+type Facts = Pick<OutputSchema, 'title' | 'x-scope' | 'x-identity' | 'x-earlier-labels'>;
 function output(facts: Facts, unit: string, form: Contract['form']): OutputSchema {
   const description = 'Total since the last reading, or nothing if the gauge was off.';
   switch (form) {
@@ -113,7 +115,7 @@ function hours({ moved, list }: Contract, amount: OutputSchema, text: TextSchema
   };
   if (list === 'none') return {};
   // A series that moves leaves another measure in its old place.
-  const snow = { ...unidentified, title: 'Snowfall' };
+  const snow = { ...unidentified, title: 'Snowfall', 'x-earlier-labels': undefined };
   const { hour } = lists.series.items.properties;
   const other = { type: 'array', items: { type: 'object', properties: { hour, depth: snow } } };
   return moved && list === 'series'
@@ -141,7 +143,7 @@ function share(doc: Publication & Shared, how: 'all' | 'beside') {
       items?: Schema;
       anyOf?: Schema[];
     };
-    const inner = {
+    const inner: Schema = {
       ...schema,
       ...(properties && {
         properties: Object.fromEntries(
@@ -153,8 +155,14 @@ function share(doc: Publication & Shared, how: 'all' | 'beside') {
     };
     if (how === 'all') return define(inner);
     if (properties || items || anyOf) return inner;
-    const { title, 'x-scope': scope, 'x-identity': identity, ...definition } = inner as Schema;
-    const own = { title, 'x-scope': scope, 'x-identity': identity };
+    const {
+      title,
+      'x-scope': scope,
+      'x-identity': identity,
+      'x-earlier-labels': history,
+      ...definition
+    } = inner;
+    const own = { title, 'x-scope': scope, 'x-identity': identity, 'x-earlier-labels': history };
     return {
       ...Object.fromEntries(Object.entries(own).filter(([, value]) => value !== undefined)),
       ...define(definition),
@@ -187,7 +195,7 @@ export function evolve(name: Name, contract: Contract): Publication {
   return doc;
 }
 function written(name: Name, contract: Contract): Publication {
-  const { moved, title, ids, version, extra, form, notice, dropped, inputs } = contract;
+  const { moved, title, history, ids, version, extra, form, notice, dropped, inputs } = contract;
   const doc = structuredClone(bases[name][Number(moved)]);
   doc.info.version = Object.values(contract).join('/');
   const [{ get }] = Object.values(doc.paths);
@@ -198,6 +206,7 @@ function written(name: Name, contract: Contract): Publication {
   if (leaf.type === 'object' || leaf.type === 'string') throw Error('fixture');
 
   const facts: Facts = { title, 'x-scope': leaf['x-scope'] };
+  if (history === 'own' || history === 'both') facts['x-earlier-labels'] = ['Precipitation amount'];
   if (ids !== 'none') {
     facts['x-identity'] = { id: ids === 'replaced' ? 'second' : 'first', version };
   }
@@ -241,7 +250,12 @@ function written(name: Name, contract: Contract): Publication {
     const { 'x-scope': _, ...unscoped } = sibling;
     observed.properties = { undeclared: output(unscoped, 'mm', form), [field]: own };
   }
-  if (extra === 'twin') observed.properties = { twin: output(sibling, 'mm', form), [field]: own };
+  if (extra === 'twin') {
+    const twin = history === 'twin' || history === 'both'
+      ? { ...sibling, title: 'Net rainfall', 'x-earlier-labels': ['Precipitation amount'] }
+      : { ...sibling, 'x-earlier-labels': undefined };
+    observed.properties = { twin: output(twin, 'mm', form), [field]: own };
+  }
   if (extra === 'inches') {
     const inches = { ...facts, 'x-identity': { id: 'inches', version: '1' } };
     observed.properties.inches = output(inches, 'in', form);

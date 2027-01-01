@@ -71,6 +71,7 @@ const contract = fc.record({
     'Gauge catch',
     'Reworded',
   ),
+  history: pick('none' as const, 'none' as const, 'own' as const, 'twin' as const, 'both' as const),
   ids: pick<Contract['ids'][]>('kept', 'kept', 'kept', 'replaced', 'replaced', 'none', 'swapped'),
   version: pick<Contract['version'][]>('1', '1', '1', '1', '1', '2'),
   extra: pick<Contract['extra'][]>(
@@ -421,20 +422,28 @@ const published: Record<Contract['ids'], [string | undefined, string]> = {
   none: [undefined, 'second'],
   swapped: ['first', 'second'],
 };
-type Measure = { id?: string; path: string[]; title?: string };
+type Measure = { id?: string; path: string[]; labels: string[] };
 function truth(provider: Name, live: Contract, station: string) {
-  const { moved, ids, extra, dropped, correction, list } = live;
+  const { moved, ids, extra, dropped, correction, list, history, title } = live;
   const { request, path } =
     { A: [originalKey, revisedKey], B: [ordinaryKey, movedB] }[provider][Number(moved)];
   const [own, sibling] = published[ids];
   // An ID that a list also has is on two things, so it settles nothing.
   const shared = list === 'shared' && own !== undefined;
-  const observed: Measure[] = dropped || shared ? [] : [{ id: own, path }];
-  if (extra === 'twin') observed.push({ id: sibling, path: ['observed', 'twin'] });
+  const old = 'Precipitation amount';
+  const labels = history === 'own' || history === 'both' ? [title, old] : [title];
+  const observed: Measure[] = dropped || shared ? [] : [{ id: own, path, labels }];
+  if (extra === 'twin') {
+    observed.push({
+      id: sibling,
+      path: ['observed', 'twin'],
+      labels: history === 'twin' || history === 'both' ? ['Net rainfall', old] : [title],
+    });
+  }
   const text = (id: string, field: string): Measure => ({
     id: ids === 'none' ? undefined : id,
     path: ['observed', field],
-    title: 'Precipitation correction',
+    labels: ['Precipitation correction'],
   });
   // Text that lists no value the caller accepts is never right.
   const texts = ['listed', 'grown', 'twin'].includes(correction)
@@ -452,9 +461,9 @@ function truth(provider: Name, live: Contract, station: string) {
     // The measures of each kind. Those of one kind share a label, scope and unit.
     measures: {
       Observed: observed,
-      Forecast: [{ id: sibling, path: ['forecast', 'outlook'] }],
-      undeclared: [{ id: sibling, path: ['observed', 'undeclared'] }],
-      inches: [{ id: 'inches', path: ['observed', 'inches'] }],
+      Forecast: [{ id: sibling, path: ['forecast', 'outlook'], labels }],
+      undeclared: [{ id: sibling, path: ['observed', 'undeclared'], labels }],
+      inches: [{ id: 'inches', path: ['observed', 'inches'], labels }],
       correction: texts,
     } as Record<string, Measure[]>,
   };
@@ -468,20 +477,24 @@ function known(c: SeriesRequirement, measures: Record<string, Measure[]>, taught
   const accepted = outputs.flatMap(o => [o.label, ...o.aliases ?? []]);
   const right = outputs.map(o => {
     const fitting = measures[o.name];
-    return fitting.length === 1
-      ? fitting
-      : fitting.filter(({ id }) => taught.some(t => t.id === id && accepted.includes(t.title)));
+    const labels = [o.label, ...o.aliases ?? []];
+    const byId = fitting.filter(({ id }) =>
+      taught.some(t => t.id === id && labels.includes(t.title))
+    );
+    return byId.length ? byId : fitting.filter(m => m.labels.some(label => labels.includes(label)));
   });
   return { right, accepted };
 }
 
 // Whether a list in this contract is the series that the host asks for. `taught` is the meaning version
 // that an earlier series taught, if any.
-function holdsSeries({ list, notice, ids, title, version }: Contract, taught?: string) {
+function holdsSeries({ list, notice, ids, title, history, version }: Contract, taught?: string) {
   if (list !== 'series') return false;
   if (notice === 'operation' || notice === 'Observed') return false;
   const known = taught !== undefined && ids !== 'none';
-  return known ? version === taught : title === 'Precipitation amount';
+  return known
+    ? version === taught
+    : title === 'Precipitation amount' || history === 'own' || history === 'both';
 }
 
 // The field that every value of a series has to come from, whichever contract holds it.
@@ -614,6 +627,31 @@ async function run(
   proposer: Proposer,
   reach: (state: string) => void,
 ) {
+  // With competing labels as the only possible fault, predict the refusal as well as the value.
+  // This check uses no proposal or prior identity as its oracle.
+  const labelCase: Contract = {
+    ...plain,
+    title: contracts.A[1].title,
+    history: contracts.A[1].history,
+    extra: contracts.A[1].extra === 'twin' ? 'twin' : 'none',
+    shared: contracts.A[1].shared,
+  };
+  const doc = evolve('A', labelCase);
+  const held = reply(doc, 'none');
+  const caller = ask({ outputs: ['Observed'], alias: shapes[0].alias }, 'S17');
+  const [matching] = known(caller, truth('A', labelCase, 'S17').measures, []).right;
+  const outcome = attempt(() =>
+    session().read('A', {
+      discover: () => doc,
+      dispatch: () => held,
+    }, caller)
+  );
+  if (matching.length === 1) {
+    expect('value' in outcome && held.fields.get(outcome.value.Observed)).toEqual(matching[0].path);
+  } else {
+    expect(outcome).toEqual({ code: matching.length ? 'ambiguous_match' : 'no_match' });
+  }
+
   const erratic = world.erratic && proposer === 'wrapped';
   type Provider = {
     live: Contract;
@@ -772,8 +810,10 @@ async function run(
         expect(returnedPaths(outcome.value.hours, fields)).toEqual(seriesPaths(live));
         learnSeries(provider, fresh.value.identities);
       }
-      for (const [{ id, title = live.title }] of right) {
-        if (id && accepted.includes(title)) taught.push({ id, title });
+      for (const [{ id, labels }] of right) {
+        if (id) {
+          for (const title of labels) if (accepted.includes(title)) taught.push({ id, title });
+        }
       }
       // It teaches what the outputs mean, and nothing about the operation that ordinary reads use.
       provider.history = new Map([
@@ -1080,8 +1120,10 @@ async function run(
       if (provider.seriesMoved === !live.moved) reach('read a series that moved');
       provider.seriesMoved = live.moved;
     }
-    for (const [{ id, title = live.title }] of right) {
-      if (id && accepted.includes(title)) taught.push({ id, title });
+    for (const [{ id, labels }] of right) {
+      if (id) {
+        for (const title of labels) if (accepted.includes(title)) taught.push({ id, title });
+      }
     }
     provider.history = new Map([
       ...provider.history,

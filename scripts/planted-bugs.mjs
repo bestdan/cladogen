@@ -41,6 +41,18 @@ export const plantedBugs = [
         'const trusted = !taken && ',
         'const trusted = named && !taken && ',
       ]],
+      ['a listed label is ignored', 'evidence.ts', [
+        'const historical = !!earlier?.length;',
+        'const historical = false;',
+      ]],
+      ['a current label wins a tie with an earlier one', 'evidence.ts', [
+        'eligible.length ? eligible : scoped.map(',
+        "eligible.length ? eligible.filter(match => match.basis !== 'earlier' || !eligible.some(other => other.basis === 'label')) : scoped.map(",
+      ]],
+      ['a list on a replaced title selects', 'document.ts', [
+        'const nearest = parts.find(part => text(part[key]) !== undefined);',
+        "const nearest = (key === 'title' && parts.find(part => text(part.title) !== undefined && earlierLabels(part))) || parts.find(part => text(part[key]) !== undefined);",
+      ]],
       ['a read with a stale reply is sent again', 'session.ts', [
         "throw new ReadError('stale_reply', 'dispatch', 'stale contract version');",
         'return read(name, source, caller);',
@@ -417,7 +429,7 @@ export const plantedBugs = [
         'false',
       ]],
       ['a known ID under another meaning falls back to its label', 'evidence.ts', [
-        'if (inScope(item) && (supported || named)) {',
+        'if (inScope(item) && (supported || named || historical)) {',
         'if (false) {',
       ]],
       ['an element without an ID is refused', 'engine.ts', [
@@ -656,7 +668,7 @@ export const plantedBugs = [
         "other?.last.type !== 'null'",
         '!other',
       ], [
-        "other.parts.flatMap(Object.keys).some(key => key !== 'type' && key !== '$ref')",
+        'other.parts.flatMap(Object.keys).some(key => !nullKeys.includes(key))',
         'false',
       ]],
       ['a combination inside a combination is ignored', 'document.ts', [
@@ -1110,7 +1122,7 @@ export const plantedBugs = [
         'false',
       ]],
       ['a title that is replaced is forgotten', 'evidence.ts', [
-        '!named && accepts(wanted, item.replaced ?? [])',
+        'item.replaced?.some(name => labels.includes(normalize(name)))',
         'false',
       ]],
       ['a known ID hides a title that is replaced', 'evidence.ts', [
@@ -1118,12 +1130,12 @@ export const plantedBugs = [
         'return [];',
       ]],
       ['a label that a replaced title shares is learned', 'evidence.ts', [
-        '[other.label, ...other.replaced ?? []].some(',
-        '[other.label].some(',
+        '[other.replaced, other.earlier, other.otherEarlier].some(',
+        '[other.earlier, other.otherEarlier].some(',
       ]],
       ['only the nearest of two IDs is compared', 'document.ts', [
-        '...conflicting.map(identity => ({ ...own, label: undefined, replaced: [], identity })),',
-        '',
+        '...conflicting.map(identity => ({',
+        '...conflicting.slice(0, 0).map(identity => ({',
       ]],
       ['a field with two IDs is read', 'document.ts', [' && !conflicting.length', '']],
       ['something that limits a value beside a reference is ignored', 'document.ts', [
@@ -1148,8 +1160,8 @@ export const plantedBugs = [
         "text(record(doc)?.openapi) ?? '3.1.0'",
       ]],
       ['what OpenAPI 3.0 reads is not compared', 'document.ts', [
-        '...(overlooked\n        ? [withCombined({ ...own, ...say([last]), identity: identity(last) }, [last])]\n        : []),',
-        '',
+        '...(overlooked',
+        '...(false',
       ]],
     ],
   },

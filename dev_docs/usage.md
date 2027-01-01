@@ -140,7 +140,8 @@ Each read still checks its reply against the contract. Everything the session ho
   [the rule](decisions/2026-12-25-read-outputs-that-declare-no-scope.md).
 - **You supply trusted contracts and adapters.** Cladogen does not authenticate publishers.
 - **`validate()` reports how each output matched** in `proof.outputs`, keyed by your name for the output. For example, one read can
-  match observed rainfall by ID and a forecast by label.
+  match observed rainfall by ID and a forecast by label. The basis is `label`, `earlier` for a
+  [listed earlier label](publisher-contract.md#earlier-labels), `id`, or `catalog`.
 
 ### What can be read
 
@@ -462,7 +463,8 @@ name. The body starts at an empty `path`. For list items, `lists` and `path` wor
 something out at that place. The [reply walk's rules](#list-what-a-reply-holds) also apply here.
 An object with no declared fields is partial unless it closes itself with `additionalProperties: false`.
 Rules that link inputs, such as `dependentRequired`, `discriminator` or a required field without a property definition,
-are also partial. A non-scalar parameter or one with `style`, `explode`, `allowReserved` or
+are also partial. `describeInputs` cannot detect a rule stated only in a description, such as
+"give one of these two". A non-scalar parameter or one with `style`, `explode`, `allowReserved` or
 `content` leaves its serialization out. The walk keeps every root when it reaches 10,000 places
 and marks the entries whose children it leaves out. Request-body properties marked `readOnly` and
 headers named `Accept`, `Content-Type` or `Authorization` in any letter case are omitted. OpenAPI 3.0 ignores whatever

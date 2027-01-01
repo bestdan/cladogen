@@ -37,13 +37,16 @@ Planted bugs:
 ## follow-changes
 
 When an API changes, Cladogen follows a field that moved or was renamed if the evidence shows that it is the same measure. If the
-evidence doesn't show that, it refuses. The evidence is a matching unit and scope, with either a label that the caller accepts or an
-ID that this session has already learned. The field must still be one that Cladogen can read. Nothing learned is kept after a restart.
+evidence doesn't show that, it refuses. The evidence is a matching unit and scope, with either a label that the caller accepts,
+whether the field has it now or the publisher lists it as an earlier one, or an ID that this session has already learned. The field must still be one that Cladogen can read. Nothing learned is kept after a restart.
 
 Planted bugs:
 
 - a moved field is looked for only in its old place
 - a known ID does not find a renamed field
+- a listed label is ignored
+- a current label wins a tie with an earlier one
+- a list on a replaced title selects
 
 ## no-guessing
 

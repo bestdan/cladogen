@@ -46,7 +46,8 @@ On 2027-01-01, an app can [list what a reply holds](usage.md#list-what-a-reply-h
 [list what a calculation needs](usage.md#list-what-a-calculation-needs) for a known operation.
 
 - **[Nothing learned is saved](publisher-contract.md#what-a-session-remembers).** A session follows a
-  renamed label by its ID, but after a restart the app is refused.
+  renamed label by its ID. After a restart, it follows the rename if the publisher
+  [lists the earlier label](publisher-contract.md#earlier-labels) and the app's version of Cladogen reads the list.
 - **Harmless changes can stop a read.** A field, a parameter or a path can move
   [into a shared definition](publisher-contract.md#a-shared-definition), but listing a parameter on the path instead of the operation
   [refuses the read](publisher-contract.md#everything-else-in-the-document).

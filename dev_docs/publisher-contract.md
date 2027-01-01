@@ -132,7 +132,7 @@ operation's own parameters and the schema of its JSON reply.
 | A number whose units disagree, or whose combined schema states a different type                                                          | Never selects it. Refuses the read if it shares the label or ID in the same scope, whatever the units                                                                                 |
 | Text with no usable list                                                                                                                 | Never selects it. Refuses a read of text if it shares the label or ID in the same scope                                                                                               |
 | An object that lists its fields                                                                                                          | Never selects it. Refuses the read if it shares the ID in the same scope. Its own `title` labels no value                                                                             |
-| An operation, input or field with no label                                                                                               | Matches it to no wording. A known ID still finds it                                                                                                                                   |
+| An operation, input or field with no label                                                                                               | A known ID can find it. An earlier label can only count toward a tie                                                                                                                  |
 | An optional parameter of the wanted operation that no input names, even one with a schema that can't be [followed](#a-shared-definition) | Leaves it out of the request. Refuses the read if it shares an input's label, ID or query name                                                                                        |
 | The wanted operation's request body, unless the host makes the call                                                                      | Refuses the read if the body is required, because Cladogen sends none, or if the body or its `required` is malformed. Never reads its `content`                                       |
 | A `$ref` in the reply, in the wanted operation's parameters or request body, or in place of a path                                       | [Follows it](#a-shared-definition). Refuses the read if it can't. Skips the request body when the host makes the call                                                                 |
@@ -260,6 +260,40 @@ An app can read [every row of a list](usage.md#read-a-whole-list). The schema ne
   its key out of the notices.
 - **The list, its rows and its columns can be [shared definitions](#a-shared-definition).** If two lists share their rows, their
   columns have the same labels, so an app has to name a list as its scope.
+
+### Earlier labels
+
+When a label changes, put the labels it used to have in `x-earlier-labels` beside the new one:
+
+```json
+"depth": {
+  "type": "number",
+  "title": "Accumulated precipitation",
+  "x-earlier-labels": ["Precipitation amount"],
+  "x-unit": "mm",
+  "x-scope": "Observed"
+}
+```
+
+Use the same key beside an operation's `summary`, a parameter's `description`, or a column's `title`.
+The entire list must be text. An ID is optional. The caller uses the same request, with the same type, unit and scope.
+A version of Cladogen that reads the list can follow the rename in a new session.
+
+Only a list beside the nearest label can select. A list beside a replaced label, with no label, or in
+`allOf`, `anyOf` or `oneOf` counts for ties. A list beside a `$ref` in OpenAPI 3.0 is ignored.
+A current and an earlier label can tie, as can two earlier labels. A known ID can settle the tie.
+
+1. List a label only while the field still means what it meant under that label. When the meaning changes, give it a new
+   label, clear the list, and use a removal notice where one is supported. Advance the meaning version if you publish an ID.
+   A forgotten list can return a wrong measure in a fresh session. Parameters have no removal notice.
+2. Never give a listed label to something else of the same kind, unit and scope. For an input, this applies to every
+   parameter of the operation, including an optional parameter or one of another type. Older versions of Cladogen
+   can read the other field if they ignore the list.
+3. Keep each label while apps that ask for it may still be in use, unless the field changes meaning. The publisher decides when
+   those apps are gone.
+4. When splitting a field, list the old label on at most one part, and only if that part is the same measure.
+5. When removing a field, put its current and every earlier label in the removal notice, including labels you removed from the
+   list. Keep your own record of them. Give anything that still uses one of those labels a label of its own to avoid refusals.
 
 ### A list with the label of a single value
 
@@ -439,7 +473,7 @@ The same ID at two publishers is not evidence that they mean the same thing. Eac
 ## What a session remembers
 
 Nothing is saved. IDs, versions and learned labels protect reads only within one session, so a restarted app begins
-again from labels.
+again from current labels and [earlier labels](#earlier-labels) that the publisher lists.
 
 - **The first meaning version seen is trusted.** A caller never states one. The session then refuses any other version
   of that element. A new session accepts whichever version is current.

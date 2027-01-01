@@ -66,13 +66,13 @@ It has no URL, parameter name or JSON path. The publisher's OpenAPI document sup
 Cladogen joins the two into a _binding_: this operation, these parameters, this path in the reply. The app never contains the binding, so
 the publisher can change what is in it without breaking the app.
 
-| Evidence                   | What it does                                                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| **Label,** such as `title` | Finds the field, by exact wording apart from case and spacing. The app can list other wordings it accepts. There is no fuzzy matching |
-| **Unit, type and scope**   | Must all match, however the field was found. A scope is a fixed condition, such as `Observed`                                         |
-| **ID,** in `x-identity`    | Optional. Once a session has read a field, its ID finds the field again under a new label                                             |
-| **Meaning version**        | Goes with the ID. If the publisher changes it, the meaning changed, and the read is refused                                           |
-| **Contract version**       | Every reply must name the version it was made from. Cladogen reads it only with that version of the contract                          |
+| Evidence                   | What it does                                                                                                                                   |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Label,** such as `title` | Finds the field, by exact wording apart from case and spacing. The app can list wordings it accepts, and the publisher can list earlier labels |
+| **Unit, type and scope**   | Must all match, however the field was found. A scope is a fixed condition, such as `Observed`                                                  |
+| **ID,** in `x-identity`    | Optional. Once a session has read a field, its ID finds the field again under a new label                                                      |
+| **Meaning version**        | Goes with the ID. If the publisher changes it, the meaning changed, and the read is refused                                                    |
+| **Contract version**       | Every reply must name the version it was made from. Cladogen reads it only with that version of the contract                                   |
 
 ## One change, from start to finish
 
@@ -101,8 +101,9 @@ If `v2` had changed something else and kept the route and the inputs, read 2 wou
 In read 4, `forecast.depth` is a number in millimetres with a familiar name, and a tolerant client or a hurried developer could show it as
 rainfall.
 
-Read 3 depends on what the session learned in read 1. **A new session refuses `v2`** as `no_match`, because it has never seen
-the new label. If `v2` had kept the label, a new session would read it too.
+Read 3 depends on what the session learned in read 1. **A new session can follow the rename** if `v2` publishes
+[`x-earlier-labels`](publisher-contract.md#earlier-labels) with "Precipitation amount" and the app's version of Cladogen reads the
+list. The weather fixtures omit the list, so a new session refuses their `v2` as `no_match`.
 
 These are the [weather fixtures](research/experiments/weather/publications.ts), and the
 [session tests](../tests/session.test.ts) use them. The same requirement also reads a second provider, with its own routes and IDs.
@@ -183,7 +184,8 @@ No real publisher has adopted this, and no measurement shows that it saves work 
   lets the app see if it can supply a new calculation's required inputs.
 - **The app owns transport and time limits.** [`readAsync`](usage.md#when-the-request-is-asynchronous) waits for the
   app's provider to download contracts and send requests.
-- **Nothing is saved.** What a session learned is lost on restart, so an app that restarts after a label changed is refused.
+- **Nothing is saved.** A session loses learned IDs on restart. The restarted app starts with the labels in the contract,
+  including listed earlier labels.
 - **It reads only some kinds of value:** numbers with a unit, text that lists its values, and lists of those. Free text, booleans and
   dates are [planned in stages](decisions/2026-12-25-read-kinds-of-field-in-stages.md).
 - **It never writes.** It builds only GETs, with no request body.

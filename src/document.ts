@@ -28,6 +28,9 @@ export type Element = {
   label?: string;
   // Labels that a nearer one replaces. The caller may mean this element by one, but cannot read it so.
   replaced?: string[];
+  // Only the history beside the nearest label can select this element.
+  earlier?: string[];
+  otherEarlier?: string[];
   identity?: Identity;
   // Why this element cannot be selected. If a reference cannot be followed, its content is unknown.
   skipped?: 'reference' | 'unsupported';
@@ -52,6 +55,22 @@ export function wording(parts: Json[], key: 'title' | 'description') {
     parts.map(part => text(part[key])).filter(words => words !== undefined),
   );
   return { label, replaced };
+}
+
+type LabelKey = 'title' | 'description' | 'summary';
+
+function earlierLabels(part: Json) {
+  const list = part['x-earlier-labels'];
+  return isTexts(list) && list.length ? list : undefined;
+}
+
+function labelHistory(parts: Json[], counted: Json[], key: LabelKey) {
+  if (!counted.some(part => part['x-earlier-labels'] !== undefined)) return undefined;
+  const nearest = parts.find(part => text(part[key]) !== undefined);
+  // Words beside a 3.0 reference can still prevent a read. Its earlier labels are ignored.
+  const earlier = nearest && counted.includes(nearest) ? earlierLabels(nearest) : undefined;
+  const otherEarlier = counted.flatMap(part => part === nearest ? [] : earlierLabels(part) ?? []);
+  return { earlier, otherEarlier: otherEarlier.length ? otherEarlier : undefined };
 }
 
 export function documentInfo(stage: FailureStage, doc: OpenApiDocument): OpenApiDocument['info'] {
@@ -130,6 +149,7 @@ export function operationElements(stage: FailureStage, doc: OpenApiDocument): Op
         route,
         operationId: text(body.operationId),
         label: text(body.summary),
+        ...labelHistory([body], [body], 'summary'),
         identity: identity(body),
         skipped: readable ? undefined : 'unsupported',
         body,
@@ -218,6 +238,7 @@ export function openOperation(
       name,
       in: place as Location['in'],
       ...wording(parts, 'description'),
+      ...labelHistory(parts, counted, 'description'),
       identity: nearest,
       skipped: schema?.broken ? 'reference' : readable ? undefined : 'unsupported',
       required: !optional,
@@ -226,7 +247,16 @@ export function openOperation(
     };
     // Another ID can only be compared.
     const others = conflicting.map((identity): ParameterElement => (
-      { ...own, label: undefined, replaced: [], identity, skipped: 'unsupported', required: false }
+      {
+        ...own,
+        label: undefined,
+        replaced: [],
+        earlier: undefined,
+        otherEarlier: undefined,
+        identity,
+        skipped: 'unsupported',
+        required: false,
+      }
     ));
     return [own, ...others];
   });
@@ -236,6 +266,7 @@ export function openOperation(
 export type Field = Element & {
   // Visits to schemas that describe the same value share this object.
   value: object;
+  branchEarlier?: string[];
   // Empty only at the root of a reply, which is never selected.
   path: Binding['outputs'][0]['path'];
   // The name of whatever directly holds the field.
@@ -249,6 +280,7 @@ export type Field = Element & {
   // Facts stated across a combination can only be used to refuse a read.
   combined?: {
     labels: Set<string>;
+    earlier?: Set<string>;
     scopes: unknown[];
     units: Set<unknown>;
     ids: Set<string>;
@@ -289,7 +321,8 @@ function alternativeToNull(anyOf: unknown, follow: (node: Json) => Chain) {
   const value = chains.find(chain => chain?.last.type !== 'null');
   const other = chains.find(chain => chain !== value);
   if (!value || other?.last.type !== 'null') return undefined;
-  if (other.parts.flatMap(Object.keys).some(key => key !== 'type' && key !== '$ref')) {
+  const nullKeys = ['type', '$ref', 'x-earlier-labels'];
+  if (other.parts.flatMap(Object.keys).some(key => !nullKeys.includes(key))) {
     return undefined;
   }
   return other.limited || other.broken ? undefined : value;
@@ -491,7 +524,15 @@ function overlooks({ parts, counted }: Chain) {
 // What a schema says about a field, wherever the field is.
 type Facts = Omit<
   Field,
-  'value' | 'path' | 'holder' | 'skipped' | 'unfit' | 'lists' | 'list' | 'nullableParents'
+  | 'value'
+  | 'branchEarlier'
+  | 'path'
+  | 'holder'
+  | 'skipped'
+  | 'unfit'
+  | 'lists'
+  | 'list'
+  | 'nullableParents'
 >;
 
 function combinedFacts(
@@ -511,6 +552,9 @@ function combinedFacts(
   const labels = new Set(
     all.map(part => container ? undefined : text(part.title)).filter(label => label !== undefined),
   );
+  const history = container
+    ? []
+    : nested.flatMap(({ nested }) => nested.counted.flatMap(part => earlierLabels(part) ?? []));
   const scopes = writtenScopes(all);
   const units = new Set([...own.units, ...inside.flatMap(declaredUnits)]);
   const ids = new Set(all.map(part => identity(part)?.id).filter(id => id !== undefined));
@@ -521,7 +565,8 @@ function combinedFacts(
   );
   const open = !container && (others.length > 0 || !scalars.includes(type) || units.size > 1
     || identities(all).conflicting.length > 0 || unreadable(units));
-  return labels.size > Number(own.label !== undefined) + (own.replaced?.length ?? 0)
+  return history.length > 0
+      || labels.size > Number(own.label !== undefined) + (own.replaced?.length ?? 0)
       || scopes.some(scope => !own.scopes.includes(scope)) || units.size > own.units.size
       || inside.some(part => {
         const found = identity(part);
@@ -529,7 +574,16 @@ function combinedFacts(
           && (found.id !== own.identity?.id || found.version !== own.identity.version);
       })
       || numeric !== (own.type !== undefined) || textual !== own.textual
-    ? { labels, scopes, units, ids, numeric, textual, open }
+    ? {
+      labels,
+      earlier: history.length ? new Set(history) : undefined,
+      scopes,
+      units,
+      ids,
+      numeric,
+      textual,
+      open,
+    }
     : undefined;
 }
 
@@ -584,6 +638,7 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
   const { nearest, conflicting } = identities(parts);
   const own: Facts = {
     ...say(parts),
+    ...(group ? {} : labelHistory(parts, chain.counted, 'title')),
     identity: nearest,
     ...number,
     textual: declaresText(parts, inner),
@@ -638,10 +693,24 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
   return {
     facts: [
       withCombined(own, parts),
-      ...conflicting.map(identity => ({ ...own, label: undefined, replaced: [], identity })),
+      ...conflicting.map(identity => ({
+        ...own,
+        label: undefined,
+        replaced: [],
+        earlier: undefined,
+        otherEarlier: undefined,
+        identity,
+      })),
       // What the definition says without the words beside the reference.
       ...(overlooked
-        ? [withCombined({ ...own, ...say([last]), identity: identity(last) }, [last])]
+        ? [withCombined({
+          ...own,
+          ...say([last]),
+          earlier: undefined,
+          otherEarlier: undefined,
+          ...labelHistory([last], [last], 'title'),
+          identity: identity(last),
+        }, [last])]
         : []),
     ],
     nullableObject,
@@ -707,6 +776,13 @@ function gather(root: Json, shapeOf: (schema: Json, rebased: boolean) => Shape, 
       && (!visit.nullableParents || shape.facts[0].type !== undefined);
     visit.fields = shape.facts.map((facts, i): Field => ({
       ...facts,
+      // A branch can describe the same value under its own scope. Compare its history
+      // with other values, without letting it select or count twice at this place.
+      ...(visit.part && (facts.earlier || facts.otherEarlier) && {
+        branchEarlier: [...facts.earlier ?? [], ...facts.otherEarlier ?? []],
+        earlier: undefined,
+        otherEarlier: undefined,
+      }),
       value: visit.value,
       path: path as Field['path'],
       holder,

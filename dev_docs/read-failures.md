@@ -20,9 +20,9 @@ condition to its code and gives the rules to follow when changing the read path.
 | Nothing matches                                                                                                                                                     | `propose` or `validate`                        | `no_match`                | Ask for missing evidence                               |
 | A removal notice describes what the caller asks for, and nothing live fits                                                                                          | `propose` or `validate`                        | `removed`                 | Do without it, or use a fallback                       |
 | A removal notice describes something that is still live                                                                                                             | `propose` or `validate`                        | `invalid_publication`     | Publisher fixes the contract                           |
-| Several eligible matches, by label or by known ID                                                                                                                   | `validate`                                     | `ambiguous_match`         | Ask for disambiguation                                 |
-| An optional parameter that would be left out, but that has the label or known ID of an input                                                                        | `validate`                                     | `ambiguous_match`         | Ask for disambiguation                                 |
-| One eligible operation or output, and a part that cannot be read, with the same label and in the same number of lists                                               | `validate`                                     | `ambiguous_match`         | Ask for disambiguation                                 |
+| Several eligible matches, by current or earlier label or by known ID                                                                                                | `propose` or `validate`                        | `ambiguous_match`         | Ask for disambiguation                                 |
+| An optional parameter that would be left out, but that has the current or earlier label or known ID of an input                                                     | `propose` or `validate`                        | `ambiguous_match`         | Ask for disambiguation                                 |
+| One eligible operation or output, and a part that cannot be read, with the same current or earlier label and in the same number of lists                            | `propose` or `validate`                        | `ambiguous_match`         | Ask for disambiguation                                 |
 | The only match cannot be read, such as an operation that is not a GET or whose path lists parameters, or a value in a list                                          | `propose` or `validate`                        | `incompatible_definition` | Require a compatible definition                        |
 | The columns of a series are in different lists                                                                                                                      | `validate`                                     | `incompatible_definition` | Ask for each list as a series of its own               |
 | Malformed parameter, no `paths` or `operationId`, or a parameter of the operation that can't be followed                                                            | `propose` or `validate`                        | `invalid_publication`     | Publisher fixes the contract                           |
@@ -76,6 +76,10 @@ because the host sends the request. So neither refuses an operation whose body i
 that can't be followed.
 
 ## Rules
+
+- **An earlier label can tie with a current label or with another earlier label.** Refuse as
+  `ambiguous_match` unless a known ID settles it. A list on a replaced label or inside a schema
+  combination can cause that refusal. A removal notice for a live earlier match is `invalid_publication`.
 
 - **Add a code only for a new remedy.** A condition whose remedy already has a code reuses it and
   differs in the message.

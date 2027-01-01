@@ -1,0 +1,388 @@
+import { expect, it } from '@jest/globals';
+import {
+  describeReply,
+  propose,
+  type Publication,
+  type Requirement,
+  type SeriesRequirement,
+  session,
+  validate,
+} from '../src';
+import { refusal } from './failure';
+
+// Some of these publications deliberately go beyond the supported schema types.
+type Written = Record<string, unknown>;
+const earlier = 'Precipitation amount';
+const current = 'Accumulated precipitation';
+const history = 'x-earlier-labels';
+const amount = { name: 'amount', label: earlier, scope: 'Observed', type: 'number', unit: 'mm' };
+const wanted: Requirement = {
+  allowedProviders: ['A'],
+  operation: 'Hourly precipitation',
+  inputs: { station: { label: 'Station', type: 'string', value: 'S17' } },
+  mediaType: 'application/json',
+  outputs: [amount],
+};
+const field = (title = current, list?: unknown): Written => ({
+  type: 'number',
+  title,
+  'x-unit': 'mm',
+  'x-scope': 'Observed',
+  ...(list !== undefined && { [history]: list }),
+});
+const listed = () => field(current, [earlier]);
+
+function fixture(properties: Record<string, Written>, series = false) {
+  const station = {
+    name: 'site',
+    in: 'query',
+    description: 'Station',
+    required: true,
+    schema: { type: 'string' },
+  };
+  const schema = {
+    type: 'object',
+    properties: series
+      ? { hours: { type: 'array', items: { type: 'object', properties } } }
+      : properties,
+  };
+  const operation = {
+    operationId: 'hourly',
+    summary: wanted.operation,
+    parameters: [station],
+    responses: { 200: { content: { 'application/json': { schema } } } },
+  };
+  const written = {
+    openapi: '3.1.0',
+    info: { title: 'A', version: 'v1' },
+    paths: { '/hourly': { get: operation } },
+  };
+  const doc = written as unknown as Publication;
+  const row = { depth: 14, other: 15 };
+  const source = {
+    discover: () => doc,
+    dispatch: () => ({ contractVersion: doc.info.version, body: series ? { hours: [row] } : row }),
+  };
+  return { doc, written, operation, station, row, source };
+}
+
+const numbers = [
+  ['renamed without history', field(), undefined, 'no_match'],
+  ['renamed with history', listed(), undefined, 14],
+  ['old label reused without history', field(), field(earlier), 15],
+  ['old label reused with history', listed(), field(earlier), 'ambiguous_match'],
+  ['old label listed twice', listed(), field('Net rain', [earlier]), 'ambiguous_match'],
+  ['different unit', { ...listed(), 'x-unit': 'cm' }, undefined, 'incompatible_definition'],
+  ['different scope', { ...listed(), 'x-scope': 'Forecast' }, undefined, 'incompatible_definition'],
+  [
+    'list left behind after a meaning change',
+    {
+      ...field('Snowfall', [earlier]),
+      'x-identity': { id: 'a14', version: '2' },
+    },
+    undefined,
+    14,
+  ],
+] as const;
+
+it.each(numbers)('%s, as an output and a column', (_name, depth, other, expected) => {
+  const rows: SeriesRequirement = {
+    ...wanted,
+    outputs: [{ name: 'hours', columns: [amount], key: null }],
+  };
+  for (const series of [false, true]) {
+    const { source } = fixture({ depth, ...(other && { other }) }, series);
+    const client = session();
+    const read = () => client.read('A', source, series ? rows : wanted);
+    if (typeof expected === 'number') {
+      expect(read()).toEqual(series ? { hours: [{ amount: expected }] } : { amount: expected });
+    } else {
+      expect(read).toThrow(refusal(expected));
+      expect(client.counts.dispatches).toBe(0);
+    }
+  }
+});
+
+it.each([false, true])('a notice contradicts a live earlier label (series %s)', series => {
+  const f = fixture({ depth: listed() }, series);
+  Object.assign(f.operation, {
+    'x-removed': [{ labels: [earlier], scope: 'Observed', unit: 'mm' }],
+  });
+  const request: SeriesRequirement = series
+    ? { ...wanted, outputs: [{ name: 'hours', columns: [amount], key: null }] }
+    : wanted;
+  expect(() => session().read('A', f.source, request)).toThrow(refusal('invalid_publication'));
+  // A notice without a live match still reports the removal.
+  const unlisted = fixture({ depth: field() }, series);
+  Object.assign(unlisted.operation, {
+    'x-removed': [{ labels: [earlier], scope: 'Observed', unit: 'mm' }],
+  });
+  expect(() => session().read('A', unlisted.source, request)).toThrow(refusal('removed'));
+});
+
+it.each(['operation', 'input'] as const)('reads the renamed %s and reports its proof', kind => {
+  const f = fixture({ depth: field(earlier) });
+  Object.assign(
+    kind === 'operation' ? f.operation : f.station,
+    kind === 'operation'
+      ? { summary: 'Hourly rain', [history]: [wanted.operation] }
+      : { description: 'Gauge station', [history]: ['Station'] },
+  );
+  const published = kind === 'operation' ? f.operation : f.station;
+  const list = kind === 'operation' ? [wanted.operation] : ['Station'];
+  Object.assign(published, { [history]: undefined });
+  expect(() => session().read('A', f.source, wanted)).toThrow(refusal('no_match'));
+  Object.assign(published, { [history]: list });
+  const { proof } = validate(wanted, f.doc, new Map(), propose(wanted, f.doc, new Map()));
+  expect(kind === 'operation' ? proof.operation : proof.inputs.station).toBe('earlier');
+  expect(session().read('A', f.source, wanted)).toEqual({ amount: 14 });
+});
+
+it.each([false, true])(
+  'refuses two operations with the same accepted label (both earlier %s)',
+  both => {
+    const f = fixture({ depth: field(earlier) });
+    Object.assign(f.operation, { summary: 'Hourly rain', [history]: [wanted.operation] });
+    const rival = both
+      ? { summary: 'Rain by hour', [history]: [wanted.operation] }
+      : { summary: wanted.operation };
+    // This operation need not even publish the requested output.
+    Object.assign(f.written.paths, { '/other': { get: { ...rival, operationId: 'other' } } });
+    expect(() => session().read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
+  },
+);
+
+it.each([false, true])('refuses a rival parameter of another type (both earlier %s)', both => {
+  const f = fixture({ depth: field(earlier) });
+  Object.assign(f.station, { description: 'Gauge site', [history]: ['Station'] });
+  f.operation.parameters.push({
+    ...f.station,
+    ...(both
+      ? { description: 'Reporting site', [history]: ['Station'] }
+      : { description: 'Station' }),
+    name: 'other',
+    required: false,
+    schema: { type: 'number' },
+  });
+  expect(() => session().read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
+});
+
+it('an operation list without a summary can only compete', () => {
+  const f = fixture({ depth: field(earlier) });
+  Object.assign(f.operation, { summary: undefined, [history]: [wanted.operation] });
+  expect(() => session().read('A', f.source, wanted)).toThrow(refusal('incompatible_definition'));
+  Object.assign(f.written.paths, {
+    '/other': { get: { ...f.operation, summary: wanted.operation, operationId: 'other' } },
+  });
+  expect(() => session().read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
+});
+
+it.each([earlier, [earlier, 15], [null], []])('treats %j like an absent list', list => {
+  const f = fixture({ depth: field(current, list), other: field(earlier, list) });
+  const validated = validate(wanted, f.doc, new Map(), propose(wanted, f.doc, new Map()));
+  expect(validated.proof.outputs).toEqual({ amount: 'label' });
+  expect(validated.decode(f.row)).toEqual({ amount: 15 });
+});
+
+const reference = { $ref: '#/components/schemas/Depth' };
+function shared(beside: Written, definition: Written, other?: Written, openapi = '3.1.0') {
+  const f = fixture({ depth: { ...reference, ...beside }, ...(other && { other }) });
+  Object.assign(f.written, { openapi, components: { schemas: { Depth: definition } } });
+  return f;
+}
+
+it('selects by the history beside a reference title or beside the inherited title', () => {
+  for (
+    const f of [shared({ title: current, [history]: [earlier] }, field()), shared({}, listed())]
+  ) {
+    expect(session().read('A', f.source, wanted)).toEqual({ amount: 14 });
+  }
+});
+
+it.each([{ title: 'Rainfall today' }, { [history]: [earlier] }])(
+  'history away from the nearest title only competes (%j)',
+  beside => {
+    const definition = beside.title ? listed() : field();
+    const alone = shared(beside, definition);
+    expect(() => session().read('A', alone.source, wanted)).toThrow(
+      refusal('incompatible_definition'),
+    );
+    const rival = shared(beside, definition, field(earlier));
+    expect(() => session().read('A', rival.source, wanted)).toThrow(refusal('ambiguous_match'));
+  },
+);
+
+it('ignores list siblings of a reference in OpenAPI 3.0', () => {
+  const f = shared({ [history]: [earlier] }, field(), field(earlier), '3.0.3');
+  expect(session().read('A', f.source, wanted)).toEqual({ amount: 15 });
+  const inherited = shared({ [history]: ['Snowfall'] }, listed(), undefined, '3.0.3');
+  expect(session().read('A', inherited.source, wanted)).toEqual({ amount: 14 });
+});
+
+it('applies the same nearest-label rules to a shared parameter', () => {
+  const f = fixture({ depth: field(earlier) });
+  const station = { ...f.station, description: 'Gauge', [history]: ['Station'] };
+  Object.assign(f.written, { components: { parameters: { Station: station } } });
+  const ref = { $ref: '#/components/parameters/Station' };
+  const publish = (parts: Written, openapi: string) => {
+    Object.assign(f.written, { openapi });
+    Object.assign(f.operation, { parameters: [{ ...ref, ...parts }] });
+    return () => session().read('A', f.source, wanted);
+  };
+  expect(publish({ description: 'Rain gauge', [history]: ['Station'] }, '3.1.0')()).toEqual({
+    amount: 14,
+  });
+  expect(publish({ description: 'Rain gauge' }, '3.1.0')).toThrow(
+    refusal('incompatible_definition'),
+  );
+  expect(publish({ [history]: ['Snowfall'] }, '3.0.3')()).toEqual({ amount: 14 });
+});
+
+it.each(['allOf', 'anyOf', 'oneOf'])('a list inside %s compares with the whole field', keyword => {
+  const depth = { ...field(), [keyword]: [{ [history]: [earlier] }] };
+  const alone = fixture({ depth });
+  expect(() => session().read('A', alone.source, wanted)).toThrow(refusal('no_match'));
+  const rival = fixture({ depth, other: field(earlier) });
+  expect(() => session().read('A', rival.source, wanted)).toThrow(refusal('ambiguous_match'));
+  const same = fixture({ depth: { ...depth, [history]: [earlier] } });
+  expect(session().read('A', same.source, wanted)).toEqual({ amount: 14 });
+});
+
+it('reads text by its earlier label and compares it before its allowed values', () => {
+  const correction = 'Precipitation correction';
+  const text = {
+    title: 'Gauge correction',
+    [history]: [correction],
+    type: 'string',
+    enum: ['as_measured'],
+  };
+  const request = {
+    ...wanted,
+    outputs: [{
+      name: 'correction',
+      label: correction,
+      scope: null,
+      type: 'string',
+      values: ['as_measured'],
+    }],
+  };
+  const f = fixture({ depth: text });
+  const source = {
+    ...f.source,
+    dispatch: () => ({ contractVersion: 'v1', body: { depth: 'as_measured' } }),
+  };
+  expect(session().read('A', source, request)).toEqual({ correction: 'as_measured' });
+  const both = fixture({
+    depth: text,
+    other: { type: 'string', title: correction, enum: ['estimated'] },
+  });
+  expect(() => session().read('A', { ...source, discover: () => both.doc }, request))
+    .toThrow(refusal('ambiguous_match'));
+});
+
+it('uses earlier proof and publishes the list unchanged through describeReply', () => {
+  const f = fixture({ depth: listed() });
+  const valid = validate(wanted, f.doc, new Map(), propose(wanted, f.doc, new Map()));
+  expect(valid.proof.outputs).toEqual({ amount: 'earlier' });
+  expect(describeReply(f.doc, 'hourly').entries).toContainEqual(expect.objectContaining({
+    label: current,
+    extra: expect.objectContaining({ [history]: [earlier] }),
+  }));
+});
+
+it('reads a held reply by its earlier output label and refuses a tie', () => {
+  const request = { operationId: 'hourly', outputs: [amount] };
+  for (const rival of [undefined, field(earlier)]) {
+    const f = fixture({ depth: listed(), ...(rival && { other: rival }) });
+    const read = () => session().readReply('A', f.doc, request, f.source.dispatch());
+    if (rival) expect(read).toThrow(refusal('ambiguous_match'));
+    else expect(read()).toEqual({ amount: 14 });
+  }
+});
+
+it('learns the ID from history, settles a later tie, and keeps one main label', async () => {
+  const identified = (schema: Written, version = '1') => ({
+    ...schema,
+    'x-identity': { id: 'a14', version },
+  });
+  const first = fixture({ depth: identified(listed()) });
+  const client = session();
+  expect(client.read('A', first.source, wanted)).toEqual({ amount: 14 });
+  const renamed = { ...wanted, outputs: [{ ...amount, label: current }] };
+  expect(() => client.read('A', first.source, renamed)).toThrow(refusal('invalid_publication'));
+  const alias = { ...wanted, outputs: [{ ...amount, aliases: [current] }] };
+  expect(client.read('A', first.source, alias)).toEqual({ amount: 14 });
+
+  const next = fixture({ depth: identified(field()), other: field(earlier) });
+  next.doc.info.version = 'v2';
+  await client.update('A', next.source);
+  expect(client.read('A', next.source, wanted)).toEqual({ amount: 14 });
+  const changed = fixture({ depth: identified(field('Snowfall'), '2'), other: field(earlier) });
+  changed.doc.info.version = 'v3';
+  await client.update('A', changed.source);
+  expect(() => client.read('A', changed.source, wanted)).toThrow(
+    refusal('incompatible_definition'),
+  );
+});
+
+it('compares a branch that states a different scope from its enclosing schema', () => {
+  const f = fixture({
+    depth: {
+      ...field(),
+      'x-scope': 'Forecast',
+      allOf: [{ 'x-scope': 'Observed', [history]: [earlier] }],
+    },
+    other: field(earlier),
+  });
+  expect(() => session().read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
+});
+
+it('keeps a nullable number readable when its null branch carries a malformed list', () => {
+  const f = fixture({
+    depth: {
+      title: earlier,
+      'x-unit': 'mm',
+      'x-scope': 'Observed',
+      anyOf: [{ type: 'number' }, { type: 'null', [history]: [15] }],
+    },
+  });
+  const valid = validate(wanted, f.doc, new Map(), propose(wanted, f.doc, new Map()));
+  expect(valid.decode(f.row)).toEqual({ amount: 14 });
+  expect(valid.proof.outputs).toEqual({ amount: 'label' });
+});
+
+it('refuses a notice for an earlier operation label', () => {
+  const f = fixture({ depth: field(earlier) });
+  Object.assign(f.operation, { summary: 'Hourly rain', [history]: [wanted.operation] });
+  Object.assign(f.written, { 'x-removed': [{ labels: [wanted.operation] }] });
+  expect(() => session().read('A', f.source, wanted)).toThrow(refusal('invalid_publication'));
+});
+
+it('refuses a repeated identity before a historical tie', () => {
+  const f = fixture({ depth: field(earlier) });
+  const identity = { id: 'hourly', version: '1' };
+  Object.assign(f.operation, {
+    summary: 'Hourly rain',
+    [history]: [wanted.operation],
+    'x-identity': identity,
+  });
+  Object.assign(f.written.paths, {
+    '/other': { get: { ...f.operation, summary: wanted.operation, operationId: 'other' } },
+  });
+  expect(() => session().read('A', f.source, wanted)).toThrow(refusal('invalid_publication'));
+});
+
+it('a known ID settles a tie without learning a label that a branch lists', () => {
+  const depth = { ...listed(), 'x-identity': { id: 'a14', version: '1' } };
+  const first = fixture({ depth });
+  const second = fixture({
+    depth: { ...depth, title: 'Measured rain' },
+    other: { ...field('Gauge catch'), allOf: [{ [history]: ['Measured rain'] }] },
+  });
+  const remembered =
+    validate(wanted, first.doc, new Map(), propose(wanted, first.doc, new Map())).identities;
+  const both = { ...wanted, outputs: [{ ...amount, aliases: ['Measured rain'] }] };
+  const found = validate(both, second.doc, remembered, propose(both, second.doc, remembered));
+  expect(found.proof.outputs).toEqual({ amount: 'id' });
+  expect(found.identities.get('["output","a14"]')?.labels).toEqual(['precipitation amount']);
+});
