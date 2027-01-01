@@ -31,8 +31,9 @@ reviewing agent proved a real loss in 11 of those.
 [The weekly search](../routines/test-tidy-up.md) looks for tests that repeat each other. It takes one out only if it can name, for each thing
 that the test checks, another test that checks it, and show a bug that both catch. A green `lost-checks` is needed, but is not a reason.
 
-**It runs once a week, and the owner merges each pull request that comes of it.** On 2027-01-01 the owner chose to keep it weekly, although
-three runs by hand (`catalog`, `session` and `overlap`) had found nothing worth changing.
+**It runs once a week, and the owner merges each pull request that comes of it.** Agent landing is off, and the search does not need it. On
+2027-01-01 the owner chose to keep it weekly, although three runs by hand (`catalog`, `session` and `overlap`) had found nothing worth
+changing.
 
 ## Consequences
 
@@ -44,7 +45,8 @@ three runs by hand (`catalog`, `session` and `overlap`) had found nothing worth 
 ## Revisit when
 
 - A removal lands and turns out to have lost a check.
-- Four weekly runs have ended, and fewer than two of them led to a merged change.
+- Four weekly runs have ended. The job stays only if at least two of them landed a change, no check was lost, and the owner did nothing
+  beyond approving merges.
 
 ## Confirmation
 
