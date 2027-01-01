@@ -133,7 +133,8 @@ Checked on `main` at `f84d89a`.
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `in`                           | `path`, `query`, `header`, `cookie` or `body`                                                                                                                                            |
 | `lists`, `path`                | Where it goes, as in a reply entry. For a parameter, `path` starts with its name. For the body itself, `path` is empty                                                                   |
-| `type`, `nullable`, `format`   | As in a reply entry, except that [an object with no listed fields](#what-the-list-leaves-out) is an `object`                                                                             |
+| `type`, `format`               | As in a reply entry, except that [an object with no listed fields](#what-the-list-leaves-out) is an `object`                                                                             |
+| `nullable`                     | True if null is allowed in this very place. Unlike in a reply entry, it never says that an object around it can be null. Otherwise absent                                                |
 | `required`                     | Whether the contract requires it when the object around it is sent. Absent for the items of a list                                                                                       |
 | `label`, `description`, `unit` | The nearest title, description and unit                                                                                                                                                  |
 | `values`                       | The values that `enum` or `const` allows, of any type. Absent if there are none                                                                                                          |
@@ -154,6 +155,8 @@ There is no `canRead`, and nothing that says whether an app can make the call. T
 
 - **The publisher marks what an input is,** with a key of its own such as `x-input-kind`. The mark is a fact about the service, such as "a garden" or "the day to calculate for". It never says
   that an app has the value, or how to show the input.
+- **A mark also promises a form.** The publisher and the app agree on what a value of each kind looks like, such as which fields a garden has. An input has the mark only if it accepts every value in that form.
+  A calculation that needs more, such as the garden's soil zone, uses another mark, so an installed app doesn't offer it.
 - **The app keeps a short list of the kinds that it can supply.** The publisher and the app agree on the names. Cladogen doesn't know them, and doesn't know the key.
 - **Everything else uses standard OpenAPI,** apart from the unit, which stays `x-unit`.
 
@@ -165,7 +168,7 @@ This is advice for the [usage guide](../usage.md), because Cladogen can't enforc
 - **Ask when two inputs in one operation have the same kind.** A calculation that compares two gardens doesn't say which is the person's.
 - **Let the person see what was filled in,** such as the day.
 - **Leave out an optional input that nobody chose,** unless the app relies on its value. The service then decides what to use. A stated `default` says what that should be, but doesn't guarantee it.
-- **Offer a calculation only if it can supply every required input.** A `partial` entry in the body is safe if the app knows its mark and supplies the whole value. That covers everything inside the value, so the app doesn't check the entries under it.
+- **Offer a calculation only if it can supply every required input.** A `partial` entry in the body is safe if the app knows its mark and supplies the whole value in the form agreed for that mark. That covers everything inside the value, so the app doesn't check the entries under it.
   For a `partial` parameter, the app must also know how to write it in the request, which the entry doesn't say. If any entry that the app would send outside such a value is `partial`, including an object
   around a field that it sends, something required could be missing from the list. What is inside an optional input that the app leaves out doesn't matter.
 
@@ -187,7 +190,9 @@ If a limit, a list of values or a default is stated twice for one place, and the
 `describeInputs` finds the operation as `describeReply` does, and throws the same `ReadError` if there is none, two have the ID or the publisher removed it. It doesn't need a JSON reply. It also throws if:
 
 - a `$ref` in place of a parameter or the request body can't be followed, because what it requires is then unknown
-- the operation has a request body with no `application/json` content
+- the operation requires a request body that has no `application/json` content
+
+If such a body is optional, it gets one `partial` entry of type `unknown`, and the parameters are listed as usual. An optional file upload then doesn't hide a calculation that needs only a day.
 
 An operation with no inputs gives no entries, and `complete` is true.
 
@@ -208,7 +213,7 @@ The call sends nothing, learns nothing and needs no session. `read` still sends 
 - **Have the publisher say that the app supplies it:** the service would have to know about its apps.
 
 The cost is that the publisher and the app must agree on the names. A wrong mark sends the wrong value: a planting date marked `calculation-day` would be filled with today. The publisher's tests should check which inputs have
-each mark, and that similar inputs don't.
+each mark, that similar inputs don't, and that each marked input accepts the agreed form. Cladogen can't check any of this.
 
 ### Cladogen doesn't interpret the mark
 
@@ -239,6 +244,9 @@ The cost is that Cladogen can't report a misspelled mark. The app then treats th
 - If the first parameter's contents use up the limit, a later required parameter and the body are still listed.
 - Writing a shared definition inline gives the same entries, in any place where a `$ref` is allowed.
 - Each case that sets `partial`, and each refusal, has a test. So do a default of null, an optional object with a required field, and a path parameter that the operation replaces.
+- An app that knows the kinds `garden` and `calculation-day` offers a new calculation that requires only those two. It doesn't offer one whose garden has another mark because it needs a soil zone.
+- For a nullable object with a required day that can't be null, only the object's entry is `nullable`.
+- An operation with a required day in the query and an optional body that isn't JSON lists both, and only the body is `partial`. If that body is required, the call throws.
 - Changing an entry doesn't change the contract.
 - The [pinned public document](../research/experiments/public-apis/README.md), where 350 of 1,015 operations take a request body, is listed. The entries and time for its largest request are recorded.
 
