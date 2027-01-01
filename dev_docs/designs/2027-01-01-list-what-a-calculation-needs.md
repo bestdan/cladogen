@@ -142,7 +142,8 @@ Checked on `main` at `f84d89a`.
 | `extra`                        | [Every `x-` key](../publisher-contract.md#reply-extension-keys), as published                                                                                                            |
 
 Parameters come first, in document order, and then the body. Parameters listed on the path are included, and the operation's own replace those with the same name and place. For a parameter,
-wording and `x-` keys are looked for on the parameter and then in its schema. A body field marked `readOnly` is left out, because it belongs only in replies.
+wording and `x-` keys are looked for on the parameter and then in its schema. For the body itself, they are looked for on the request body, then on its `application/json` entry, and then in the schema. The nearest one wins.
+A body field marked `readOnly` is left out, because it belongs only in replies.
 Leaving it out doesn't make anything `partial`, even if `required` names it. The same goes for a header parameter named `Accept`, `Content-Type` or `Authorization`, in any letter case, because
 [OpenAPI says to ignore its definition](https://spec.openapis.org/oas/v3.1.0#parameter-object).
 
@@ -163,8 +164,8 @@ This is advice for the [usage guide](../usage.md), because Cladogen can't enforc
 - **Ask when two inputs in one operation have the same kind.** A calculation that compares two gardens doesn't say which is the person's.
 - **Let the person see what was filled in,** such as the day.
 - **Leave out an optional input that nobody chose,** unless the app relies on its value. The service then decides what to use. A stated `default` says what that should be, but doesn't guarantee it.
-- **Offer a calculation only if it can supply every required input.** A `partial` entry in the body is safe if the app knows its mark and supplies the whole value.
-  For a `partial` parameter, the app must also know how to write it in the request, which the entry doesn't say. If any other entry that the app would send is `partial`, including an object
+- **Offer a calculation only if it can supply every required input.** A `partial` entry in the body is safe if the app knows its mark and supplies the whole value. That covers everything inside the value, so the app doesn't check the entries under it.
+  For a `partial` parameter, the app must also know how to write it in the request, which the entry doesn't say. If any entry that the app would send outside such a value is `partial`, including an object
   around a field that it sends, something required could be missing from the list. What is inside an optional input that the app leaves out doesn't matter.
 
 An app can therefore begin with the calculations whose required inputs it already holds, and offer more once it can ask for values. Nothing in Cladogen or the contract changes in between.
@@ -233,6 +234,7 @@ The cost is that Cladogen can't report a misspelled mark. The app then treats th
 - For random contracts, every parameter except those three headers, and every body field that isn't `readOnly` or inside one that is, is either listed or under an entry that is `partial`. The expected list comes from the generator, not from Cladogen's walk.
 - An object with a required `readOnly` field isn't `partial` for that reason, and `complete` stays true.
 - An operation that requires those three headers, in any letter case, lists none of them, and `complete` stays true.
+- If the request body, its `application/json` entry and the schema state different marks, the body's entry has the nearest one.
 - If the first parameter's contents use up the limit, a later required parameter and the body are still listed.
 - Writing a shared definition inline gives the same entries, in any place where a `$ref` is allowed.
 - Each case that sets `partial`, and each refusal, has a test. So do a default of null, an optional object with a required field, and a path parameter that the operation replaces.
