@@ -482,8 +482,11 @@ export function outputs(
       const { combined } = other;
       return item.value !== other.value && other.lists === lists
         && (other.branchEarlier?.some(label => normalize(label) === name) && inScope(other)
-          || !!combined?.earlier && combinedInScope(other, combined)
-            && [...combined.earlier].some(label => normalize(label) === name));
+          || !!combined && combinedInScope(other, combined)
+            // A contract without a list still learns beside a title that spans a combination.
+            && [...combined.earlier ?? [], ...item.earlier ? combined.labels : []].some(label =>
+              normalize(label) === name
+            ));
     },
   );
   const scoped = named.filter(({ item }) => context(c, operation, item) === wanted.scope);

@@ -280,7 +280,8 @@ The entire list must be text. An ID is optional. The caller uses the same reques
 A version of Cladogen that reads the list can follow the rename in a new session.
 
 Only a list beside the nearest label can select. A list beside a replaced label, with no label, or in
-`allOf`, `anyOf` or `oneOf` counts for ties. A list beside a `$ref` in OpenAPI 3.0 is ignored.
+`allOf`, `anyOf` or `oneOf` counts for ties. If a schema in there states the requested scope, its list counts even if the field has another
+unit or type. A list beside a `$ref` in OpenAPI 3.0 is ignored.
 A current and an earlier label can tie, as can two earlier labels. A known ID can settle the tie.
 
 1. List a label only while the field still means what it meant under that label. When the meaning changes, give it a new

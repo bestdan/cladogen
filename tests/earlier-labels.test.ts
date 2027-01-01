@@ -407,6 +407,20 @@ it('refuses a repeated identity before a historical tie', () => {
   expect(() => session().read('A', f.source, wanted)).toThrow(refusal('invalid_publication'));
 });
 
+it('a known ID settles a tie without learning a listed label that another field has', () => {
+  const identified = { ...field(), 'x-identity': { id: 'a14', version: '1' } };
+  const first = fixture({ depth: identified });
+  // Only a branch states the scope of the other field.
+  const other = { ...field(earlier), 'x-scope': undefined, allOf: [{ 'x-scope': 'Observed' }] };
+  const second = fixture({ depth: { ...identified, [history]: [earlier] }, other });
+  const both = { ...wanted, outputs: [{ ...amount, aliases: [current] }] };
+  const remembered =
+    validate(both, first.doc, new Map(), propose(both, first.doc, new Map())).identities;
+  const found = validate(both, second.doc, remembered, propose(both, second.doc, remembered));
+  expect(found.proof.outputs).toEqual({ amount: 'id' });
+  expect(found.identities.get('["output","a14"]')?.labels).toEqual([current.toLowerCase()]);
+});
+
 it('a known ID settles a tie without learning a label that a branch lists', () => {
   const depth = { ...listed(), 'x-identity': { id: 'a14', version: '1' } };
   const first = fixture({ depth });
