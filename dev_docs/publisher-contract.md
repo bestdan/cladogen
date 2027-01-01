@@ -56,7 +56,8 @@ Cladogen never relies on. [The decision record](decisions/2026-12-23-keep-publis
 - **Text:** a caller asks for a `string` and lists the values it can handle. [Text needs a list too](#text-that-lists-its-values).
 - **Null:** if a reply sends null for a numeric field, the field must declare it or the read fails with `invalid_reply`.
   Declare it as `["number", "null"]` or `["integer", "null"]`, or as an `anyOf` of one `number` or
-  `integer` schema and exactly `{"type": "null"}`, with no `type` beside the `anyOf`. `nullable`, from
+  `integer` schema and `{"type": "null"}`, with no `type` beside the `anyOf`. That null can have nothing else but
+  [`x-earlier-labels`](#earlier-labels), which never selects. `nullable`, from
   OpenAPI 3.0, declares nothing. If [an object is null](#an-object-that-can-be-null), its declaration covers
   the numbers inside it.
 - **Unit in an `anyOf`:** beside the `anyOf`, inside its number, or both if they agree. The label, scope and ID go beside
@@ -219,7 +220,7 @@ A station can always send a `report` property, even when it has no measurements.
 }
 ```
 
-- List the two alternatives in either order. The null must say only `{"type": "null"}`. You can also put
+- List the two alternatives in either order. The null must say only `{"type": "null"}`, apart from `x-earlier-labels`. You can also put
   `"type": ["object", "null"]` in either order beside `properties` and omit the `anyOf`. Both forms allow
   [shared definitions](#a-shared-definition). Keep the fields on the object and leave out other alternatives,
   conditions, `allOf`, `not`, `enum` and `const`. A `type` beside the `anyOf` does not declare a nullable object.
@@ -282,7 +283,8 @@ A version of Cladogen that reads the list can follow the rename in a new session
 Only a list beside the nearest label can select. A list beside a replaced label, with no label, or in
 `allOf`, `anyOf` or `oneOf` counts for ties. If a schema in there states the requested scope, its list counts even if the field has another
 unit or type. A list beside a `$ref` in OpenAPI 3.0 is ignored.
-A current and an earlier label can tie, as can two earlier labels. A known ID can settle the tie.
+A current and an earlier label can tie, as can two earlier labels. A known ID can settle the tie, but the session
+then doesn't learn the label that they share.
 
 1. List a label only while the field still means what it meant under that label. When the meaning changes, give it a new
    label, clear the list, and use a removal notice where one is supported. Advance the meaning version if you publish an ID.

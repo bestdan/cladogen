@@ -373,17 +373,26 @@ it('blames the caller who asks for one field by both of its labels', () => {
 });
 
 it('keeps a nullable number readable when its null branch carries a malformed list', () => {
+  const nothing = { type: 'null', [history]: [15] };
   const f = fixture({
     depth: {
       title: earlier,
       'x-unit': 'mm',
       'x-scope': 'Observed',
-      anyOf: [{ type: 'number' }, { type: 'null', [history]: [15] }],
+      anyOf: [{ type: 'number' }, nothing],
     },
   });
   const valid = validate(wanted, f.doc, new Map(), propose(wanted, f.doc, new Map()));
   expect(valid.decode(f.row)).toEqual({ amount: 14 });
   expect(valid.proof.outputs).toEqual({ amount: 'label' });
+  // The same holds for an object that can be null.
+  const report = { anyOf: [{ type: 'object', properties: { depth: field(earlier) } }, nothing] };
+  const inside = fixture({ report });
+  const source = {
+    ...inside.source,
+    dispatch: () => ({ contractVersion: 'v1', body: { report: null } }),
+  };
+  expect(session().read('A', source, wanted)).toEqual({ amount: null });
 });
 
 it('refuses a notice for an earlier operation label', () => {
