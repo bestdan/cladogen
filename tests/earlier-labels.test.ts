@@ -349,12 +349,20 @@ it('learns the ID from history, settles a later tie, and keeps one main label', 
   next.doc.info.version = 'v2';
   await client.update('A', next.source);
   expect(client.read('A', next.source, wanted)).toEqual({ amount: 14 });
-  const changed = fixture({ depth: identified(field('Snowfall'), '2'), other: field(earlier) });
-  changed.doc.info.version = 'v3';
-  await client.update('A', changed.source);
-  expect(() => client.read('A', changed.source, wanted)).toThrow(
-    refusal('incompatible_definition'),
-  );
+  // A list left behind does not hide that the meaning changed.
+  for (const list of [undefined, [earlier]]) {
+    const changed = fixture({
+      depth: identified(field('Snowfall', list), '2'),
+      ...(!list && { other: field(earlier) }),
+    });
+    changed.doc.info.version = list ? 'v4' : 'v3';
+    await client.update('A', changed.source);
+    const { dispatches } = client.counts;
+    expect(() => client.read('A', changed.source, wanted)).toThrow(
+      refusal('incompatible_definition'),
+    );
+    expect(client.counts.dispatches).toBe(dispatches);
+  }
 });
 
 it('a field known by its current label still competes for an earlier one', () => {

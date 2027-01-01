@@ -421,13 +421,12 @@ export function outputs(
     context(c, operation, { scopes: combined.scopes, holder: field.holder }) === wanted.scope;
   const lists = rows ? 1 : 0;
   // Every earlier label of a value, wherever its schemas list it.
-  const historyOf = ({ value }: Field) =>
-    searched.filter(field => field.value === value).flatMap(field => [
-      ...field.earlier ?? [],
-      ...field.otherEarlier ?? [],
-      ...field.branchEarlier ?? [],
-      ...field.combined?.earlier ?? [],
-    ]);
+  const histories = new Map<object, string[]>();
+  for (const { value, earlier, otherEarlier, branchEarlier, combined } of searched) {
+    const listed = [earlier, otherEarlier, branchEarlier, combined?.earlier]
+      .flatMap(labels => [...labels ?? []]);
+    if (listed.length) histories.set(value, [...histories.get(value) ?? [], ...listed]);
+  }
   // As for a field written in full, one that cannot be read competes whatever its unit or type. It
   // does not make a removed output live.
   const combinedMatches = (tie = false, historical = false) =>
@@ -496,7 +495,7 @@ export function outputs(
           || !!combined && combinedInScope(other, combined)
             && (named(combined.earlier)
               // A contract without a list still learns beside a title that spans a combination.
-              || (named(combined.labels) || named(combined.mixed)) && historyOf(item).length > 0));
+              || (named(combined.labels) || named(combined.mixed)) && histories.has(item.value)));
     },
   );
   const scoped = named.filter(({ item }) => context(c, operation, item) === wanted.scope);
@@ -518,7 +517,7 @@ export function outputs(
   const withCombinedRival = (found: typeof eligible): typeof eligible => {
     const [choice, ...others] = found;
     if (others.length || choice.basis === 'id' || choice.repeated) return found;
-    const rival = combinedMatches(true, accepts(wanted, historyOf(choice.item)))
+    const rival = combinedMatches(true, accepts(wanted, histories.get(choice.item.value) ?? []))
       .find(field => field.value !== choice.item.value);
     return rival ? [...found, { ...choice, item: rival, unreadable: true }] : found;
   };
