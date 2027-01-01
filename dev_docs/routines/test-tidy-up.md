@@ -10,7 +10,8 @@ in doubt, leave the test alone.
 Git, `gh`, `pnpm` and `just` need the network and files outside the repository. If a sandbox stops one, run it outside the sandbox if you
 may.
 
-If the prompt that started you names a test file, take that one, and skip the script in step 2.
+If the prompt that started you names a test file, take that one. In step 2, run only the `git fetch`, and finish if the file is not on `main`
+or if `always_human` in the merge policy reserves it.
 
 ## 1. Stop if a tidy-up is still open
 
@@ -54,7 +55,8 @@ a file has had a turn, it is passed over until something other than a tidy-up ch
 - **If `always_human` in the [merge policy](../../.github/merge-policy.yml) now reserves the file,** finish, and report that the pattern
   above needs the new name.
 
-A week without a run counts as a turn, because nothing records it. Whoever schedules this sets `start` to the Monday of the first run.
+A week without a run, or whose run stopped at step 1, still counts as a turn, because nothing records it. Whoever schedules this sets
+`start` to the Monday of the first run.
 
 ## 3. Look for something worth changing
 
