@@ -445,6 +445,58 @@ it.each(['allOf', 'anyOf', 'oneOf'])(
   },
 );
 
+// What competes when it is written in full also competes as an alternative to something else.
+const number = { type: 'number', 'x-unit': 'mm' };
+const competing: [string, Written][] = [
+  ['a number', number],
+  ['a number or null', { ...number, type: ['number', 'null'] }],
+  ['a map', { type: 'object', additionalProperties: number }],
+  ['a map with a unit', { type: 'object', 'x-unit': 'mm', additionalProperties: true }],
+  ['an object that lists no fields', { type: 'object' }],
+  ['a value without a type', {}],
+];
+
+it.each(competing)('%s competes in full and as an alternative', (_name, value) => {
+  const text = { type: 'string' };
+  const words = [{ title: 'Total', [history]: [earlier] }, { title: earlier }];
+  for (const [index, says] of words.entries()) {
+    const named = { ...value, ...says };
+    const forms = [
+      named,
+      ...['allOf', 'anyOf', 'oneOf'].flatMap(keyword => [
+        { [keyword]: [named] },
+        { [keyword]: [named, report] },
+        { [keyword]: [{ allOf: [named] }, report] },
+      ]),
+      { anyOf: [named, text] },
+      { oneOf: [text, named] },
+    ];
+    for (const form of forms) {
+      const other = { ...form, 'x-scope': 'Observed' };
+      for (const depth of index ? [listed()] : [listed(), field(earlier)]) {
+        const client = session();
+        const f = fixture({ depth, other });
+        expect(() => client.read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
+        expect(client.counts.dispatches).toBe(0);
+      }
+    }
+  }
+});
+
+it('what can only be text, a list or an object does not compete for a number', () => {
+  const says = { title: 'Total', [history]: [earlier] };
+  for (
+    const form of [
+      { allOf: [says, { type: 'string' }] },
+      { anyOf: [{ type: 'array', items: number, ...says }, report] },
+      { anyOf: [{ ...report, ...says }, { type: 'object', properties: {} }] },
+    ]
+  ) {
+    const f = fixture({ depth: listed(), other: { ...form, 'x-scope': 'Observed' } });
+    expect(session().read('A', f.source, wanted)).toEqual({ amount: 14 });
+  }
+});
+
 it('blames the caller who asks for one field by both of its labels', () => {
   const f = fixture({ depth: { ...listed(), 'x-identity': { id: 'a14', version: '1' } } });
   const client = session();

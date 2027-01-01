@@ -283,8 +283,8 @@ export type Field = Element & {
     earlier?: Set<string>;
     // Titles of a value that can also be an object. They only compete with an earlier label.
     mixed?: Set<string>;
-    // Whether it can be an object or a plain value, so it cannot be read.
-    alsoObject: boolean;
+    // Whether it can be a value of any type, so it cannot be read. It competes with an earlier label.
+    anyType: boolean;
     scopes: unknown[];
     units: Set<unknown>;
     ids: Set<string>;
@@ -483,7 +483,7 @@ function* combinedSchemas(chain: Chain, follow: Follow) {
           const below = inAnyOf || keyword === 'anyOf';
           if (seen[Number(below)].has(nested)) continue;
           seen[Number(below)].add(nested);
-          yield { nested, below };
+          yield { nested, below, alternative: keyword !== 'allOf' };
           pending.push({ counted: nested.counted, rebased: nested.rebased, inAnyOf: below });
         }
       }
@@ -491,7 +491,7 @@ function* combinedSchemas(chain: Chain, follow: Follow) {
   }
 }
 
-type CombinedSchema = { nested: Chain; below: boolean };
+type CombinedSchema = { nested: Chain; below: boolean; alternative: boolean };
 
 function conflictsWithNumber(
   schemas: CombinedSchema[],
@@ -555,20 +555,28 @@ function combinedFacts(
   const container = group || inside.some(isObject);
   // Words beside a reference to an object belong to the object.
   const values = nested.filter(({ nested }) => !nested.parts.some(isObject));
-  const isPlain = (type: unknown) => type !== 'null' && scalars.includes(type);
   const typesOf = (schemas: Json[]) =>
     schemas.flatMap(({ type }) => [type].flat()).filter(type => type !== undefined);
-  const alsoObject = container && (typesOf(group ? [] : parts).some(isPlain)
-    || values.some(({ nested }) => {
+  // Written in full, a map competes and a list does not.
+  const competes = (type: unknown) => type !== 'null' && type !== 'array';
+  // Without a type, a schema says that it is a value by what it declares about one.
+  const describesValue = ({ parts, counted }: Chain) =>
+    counted.some(part => earlierLabels(part) !== undefined)
+    || parts.some(part =>
+      text(part.title) !== undefined || declaredUnits(part).length > 0 || saysText(part)
+    );
+  const ownTypes = typesOf(group ? [] : parts);
+  const anyType = container
+    ? ownTypes.some(competes) || values.some(({ nested }) => {
       const types = typesOf(nested.parts);
-      // Without a type, it says that it is a value by what it declares about one.
-      return types.length
-        ? types.some(isPlain)
-        : nested.counted.some(part => earlierLabels(part) !== undefined)
-          || nested.parts.some(part =>
-            text(part.title) !== undefined || declaredUnits(part).length > 0 || saysText(part)
-          );
-    }));
+      return types.length ? types.some(competes) : describesValue(nested);
+    })
+    // An alternative without a type can be a number, whatever type another one states.
+    : !ownTypes.length
+      && values.some(({ nested, alternative }) =>
+        alternative && !typesOf(nested.parts).length && describesValue(nested)
+        && !combinations.some(key => nested.counted.some(part => part[key] !== undefined))
+      );
   const titles = new Set(
     [...group ? [] : parts, ...values.flatMap(({ nested }) => nested.parts)]
       .map(part => text(part.title)).filter(label => label !== undefined),
@@ -603,7 +611,7 @@ function combinedFacts(
       labels,
       earlier: history.length ? new Set(history) : undefined,
       mixed: container ? titles : undefined,
-      alsoObject,
+      anyType,
       scopes,
       units,
       ids,
@@ -676,7 +684,7 @@ function describe(schema: Json, outer: boolean, follow: Follow, allows: Allows):
   const unreadable = (stated: Set<unknown>) =>
     overlooked
     || (number !== undefined && conflictsWithNumber(
-      nested.map(({ nested }) => ({ nested, below: false })),
+      nested.map(schema => ({ ...schema, below: false })),
       number,
       stated,
       () => allows(schema, 'other', outer),

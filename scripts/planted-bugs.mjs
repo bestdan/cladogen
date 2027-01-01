@@ -74,8 +74,16 @@ export const plantedBugs = [
         'combinedInScope(field, combined)',
       ]],
       ['a value of several types beside an object is left out of a tie', 'evidence.ts', [
-        '(field.unfit || byEarlier && combined.alsoObject)',
+        '(field.unfit || byEarlier && combined.anyType)',
         'field.unfit',
+      ]],
+      ['a map beside an object is left out of a tie', 'document.ts', [
+        "type !== 'null' && type !== 'array'",
+        "type !== 'null' && scalars.includes(type)",
+      ]],
+      ['an alternative without a type is left out of a tie', 'document.ts', [
+        '!ownTypes.length && values.some(',
+        'false && values.some(',
       ]],
       ['a map at the root of a reply is left out of a tie', 'evidence.ts', [
         'if (field.value === fields[0].value || ',

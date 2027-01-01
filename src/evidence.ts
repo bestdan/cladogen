@@ -448,7 +448,7 @@ export function outputs(
           || historical && (label || accepts(wanted, [...mixed ?? []])));
       // What a map at the root holds has no path. It competes only with an earlier label.
       return (byEarlier || label && field.path.length > 0 && combinedInScope(field, combined))
-        && ((tie && (field.unfit || byEarlier && combined.alsoObject))
+        && ((tie && (field.unfit || byEarlier && combined.anyType))
           || (acceptedValues(wanted)
             ? combined.textual
             : combined.numeric && combined.units.has(wanted.unit)));
