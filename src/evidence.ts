@@ -419,6 +419,9 @@ export function outputs(
   const inScope = (field: Field) => context(c, operation, field) === wanted.scope;
   const combinedInScope = (field: Field, combined: NonNullable<Field['combined']>) =>
     context(c, operation, { scopes: combined.scopes, holder: field.holder }) === wanted.scope;
+  // Beside an earlier label, a value competes under any scope that one of its schemas states.
+  const mayHaveScope = (field: Field, combined: NonNullable<Field['combined']>) =>
+    combinedInScope(field, combined) || combined.scopes.includes(wanted.scope);
   const lists = rows ? 1 : 0;
   // Every earlier label of a value, wherever its schemas list it.
   const histories = new Map<object, string[]>();
@@ -436,10 +439,13 @@ export function outputs(
         return true;
       }
       const { combined } = field;
-      return combined && combinedInScope(field, combined)
-        && (accepts(wanted, [...combined.labels])
-          || (combined.earlier && accepts(wanted, [...combined.earlier]))
-          || (historical && combined.mixed && accepts(wanted, [...combined.mixed])))
+      if (!combined) return false;
+      const { labels, earlier, mixed } = combined;
+      const label = accepts(wanted, [...labels]);
+      return (label && combinedInScope(field, combined)
+        || (accepts(wanted, [...earlier ?? []])
+          || historical && (label || accepts(wanted, [...mixed ?? []])))
+          && mayHaveScope(field, combined))
         && ((tie && field.unfit)
           || (acceptedValues(wanted)
             ? combined.textual
@@ -492,7 +498,7 @@ export function outputs(
         [...labels ?? []].some(label => normalize(label) === name);
       return item.value !== other.value && other.lists === lists
         && (other.branchEarlier?.some(label => normalize(label) === name) && inScope(other)
-          || !!combined && combinedInScope(other, combined)
+          || !!combined && mayHaveScope(other, combined)
             && (named(combined.earlier)
               // A contract without a list still learns beside a title that spans a combination.
               || (named(combined.labels) || named(combined.mixed)) && histories.has(item.value)));

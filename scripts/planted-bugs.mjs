@@ -69,6 +69,10 @@ export const plantedBugs = [
         'histories.has(item.value)',
         'item.earlier !== undefined',
       ]],
+      ['a scope beside a nested reference hides a tie', 'evidence.ts', [
+        'combinedInScope(field, combined) || combined.scopes.includes(wanted.scope)',
+        'combinedInScope(field, combined)',
+      ]],
       ['a list beside an object is left out of a tie', 'document.ts', [
         'const inner = values.flatMap(',
         'const inner = container ? [] : values.flatMap(',

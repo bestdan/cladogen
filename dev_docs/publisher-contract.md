@@ -282,7 +282,7 @@ A version of Cladogen that reads the list can follow the rename in a new session
 
 Only a list beside the nearest label can select. A list beside a replaced label, with no label, or in
 `allOf`, `anyOf` or `oneOf` counts for ties, even if the value can also be an object. If a schema in there states the requested scope, its list counts even if the field has another
-unit or type. A list beside a `$ref` in OpenAPI 3.0 is ignored.
+unit or type. A title in there also counts under that scope when it ties with an earlier label. A list beside a `$ref` in OpenAPI 3.0 is ignored.
 A current and an earlier label can tie, as can two earlier labels. A known ID can settle the tie, but the session
 then doesn't learn the label that they share.
 

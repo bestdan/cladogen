@@ -543,6 +543,46 @@ it.each(['allOf', 'anyOf', 'oneOf'])(
   },
 );
 
+it.each(['3.0.3', '3.1.0'])(
+  'a scope beside a nested reference does not hide a tie in %s',
+  openapi => {
+    const identity = { 'x-identity': { id: 'a14', version: '1' } };
+    const Rain = { ...field(earlier), 'x-scope': undefined };
+    const beside = { $ref: '#/components/schemas/Rain', 'x-scope': 'Forecast' };
+    const second = fixture({
+      depth: { ...listed(), ...identity },
+      other: { 'x-scope': 'Observed', allOf: [beside] },
+    });
+    Object.assign(second.written, { openapi, components: { schemas: { Rain } } });
+    expect(() => session().read('A', second.source, wanted)).toThrow(refusal('ambiguous_match'));
+    // A known ID settles it, and the shared label is not learned.
+    const first = fixture({ depth: { ...field(), ...identity } });
+    const asked = { ...wanted, outputs: [{ ...amount, label: current, aliases: [earlier] }] };
+    const remembered =
+      validate(asked, first.doc, new Map(), propose(asked, first.doc, new Map())).identities;
+    const found = validate(asked, second.doc, remembered, propose(asked, second.doc, remembered));
+    expect(found.proof.outputs).toEqual({ amount: 'id' });
+    expect(found.identities.get('["output","a14"]')?.labels).toEqual([current.toLowerCase()]);
+  },
+);
+
+it('asks for no scope, and compares what OpenAPI 3.0 or an object leaves without one', () => {
+  const unscoped = (schema: Written) => ({ ...schema, 'x-scope': undefined });
+  const Rain = unscoped(field(earlier));
+  const beside = { $ref: '#/components/schemas/Rain', 'x-scope': 'Forecast' };
+  const none = { ...wanted, outputs: [{ ...amount, scope: null }] };
+  const read = (openapi: string, other: Written) => {
+    const f = fixture({ depth: unscoped(listed()), other });
+    Object.assign(f.written, { openapi, components: { schemas: { Rain } } });
+    return () => session().read('A', f.source, none);
+  };
+  expect(read('3.0.3', { allOf: [beside] })).toThrow(refusal('ambiguous_match'));
+  // From 3.1 on, those words count, so the other field is a forecast.
+  expect(read('3.1.0', { allOf: [beside] })()).toEqual({ amount: 14 });
+  const mixed = { anyOf: [Rain, { ...report, 'x-scope': 'Forecast' }] };
+  expect(read('3.1.0', mixed)).toThrow(refusal('ambiguous_match'));
+});
+
 it('ignores the history of an object behind an OpenAPI 3.0 reference with words beside it', () => {
   const Report = { ...report, title: 'Report', 'x-scope': 'Observed', [history]: [earlier] };
   const other = { $ref: '#/components/schemas/Report', title: 'Totals' };
