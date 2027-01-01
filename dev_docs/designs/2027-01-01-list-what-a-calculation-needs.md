@@ -7,7 +7,8 @@ status: proposed
 
 An app can [list what a reply holds](../usage.md#list-what-a-reply-holds), but not what it has to send to get that reply. So when a
 gardening service adds a calculation, an installed app can't tell whether it already has what the calculation needs or has to ask a
-person. `describeInputs` lists every parameter and request body field of an operation, with what the publisher says about each. The
+person. `describeInputs` lists the parameters and request body fields that a call can send, with what the publisher says about each,
+and marks where something is missing. The
 publisher says what an input is, and the app decides whether it can supply it. Cladogen passes the facts on and judges neither.
 
 It lists inputs only. The app still makes the call, and [Cladogen's own reads stay GET-only](#what-stays-the-same).
