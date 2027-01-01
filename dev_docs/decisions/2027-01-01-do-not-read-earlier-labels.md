@@ -31,12 +31,15 @@ separate one-line change fixed the third. The second and fourth remained, and so
 
 ## Decision
 
-Cladogen doesn't read earlier labels. A renamed field is followed only by a session that has already learned its ID.
+Cladogen doesn't read earlier labels. A session read follows a renamed field only if the session has already learned its ID, or the
+caller accepts the new label as an alias. Outside session reads, a host can also use a
+[publisher's alias catalog](../usage.md#use-a-publishers-alias-catalog).
 
 ## Consequences
 
-- Good, because a field is never selected by a label that it no longer has.
-- Bad, because an app that restarts after a rename, or is first installed after it, is still refused.
+- Good, because a session read never selects a field by a label that it no longer has.
+- Bad, because an app that restarts after a rename, or is first installed after it, is still refused unless it already accepts
+  the new label.
 - Bad, because a field that takes over another field's old label, with the same unit and scope, is still read in its place.
 
 ## Revisit when
@@ -46,7 +49,7 @@ Cladogen doesn't read earlier labels. A renamed field is followed only by a sess
 
 ## Confirmation
 
-Nothing checks this. `x-earlier-labels` is ignored like any other unknown key.
+Nothing checks this. Reads ignore `x-earlier-labels`, as they do any other unknown key.
 
 ## Alternatives
 
