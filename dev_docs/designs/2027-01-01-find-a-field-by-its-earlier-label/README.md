@@ -78,17 +78,21 @@ the list through in [`extra`](../../publisher-contract.md#reply-extension-keys).
    `incompatible_definition`, because the ID has a new meaning version. Don't give the old labels to another field while apps that ask
    for them may still be in use. With a notice, such a read is refused as `invalid_publication`. Without one, the app reads the new field
    as the old measure, if the kind, unit and scope match. An input has no removal notice, so only this promise protects it.
-2. **Never use a listed label for something else** of the same kind, unit and scope. Apps that ask for it are then refused. An input has
-   no unit or scope, so for an input this covers every parameter of the operation, even an optional one or one of another type.
+2. **Never use a listed label for something else** of the same kind, unit and scope. An app whose version of Cladogen reads the list is
+   then refused. An app built with an earlier version ignores the list, and reads the other field as the old measure without an error.
+   An input has no unit or scope, so for an input this covers every parameter of the operation, even an optional one or one of another
+   type.
 3. **Keep a label in the list while apps that ask for it may still be in use,** unless the field's meaning changes. Cladogen can't tell
    when the last one is gone, so the publisher decides.
 4. **If a field is split, list the old label on at most one of the parts,** and only if that part is the same measure.
-5. **If the field is later removed,** put its current label and every earlier one into the removal notice. That includes a label that you
-   dropped from the list, unless something live now uses it. The contract no longer shows a dropped label, so keep your own record.
+5. **If the field is later removed,** put its current label and every earlier one into the removal notice, as
+   [the contract asks today](../../publisher-contract.md#removing-something-on-purpose). That includes a label that you dropped from the
+   list, so keep your own record. If something live uses one of those labels, give it a label of its own, or reads of it are refused.
 
-A check in the publisher's CI can find most mistakes by comparing two contracts. When a label disappears, a person either confirms the
-rename and the check adds the old label to the list, or confirms a new meaning and the check requires an empty list and, for an
-output or an operation, a removal notice.
+A check in the publisher's CI can find most mistakes by comparing two contracts. It looks for an operation, input or output that no
+longer has a label it had, even if something else has that label now. A person then either confirms the rename and the check adds the
+old label to the list, or confirms a new meaning and the check requires an empty list and, for an output or an operation, a removal
+notice. If something else took the label, the check also requires that to have a label of its own.
 [Issue #29](https://github.com/bestdan/cladogen/issues/29) already asks whether to recommend such a check.
 
 ## Evidence
