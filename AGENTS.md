@@ -17,5 +17,8 @@ merge. Put each question under "FOR THE OWNER" to them in your own message, word
 to the log is not enough, because [nothing else shows that they saw it](dev_docs/verification.md#promises-that-only-the-owner-can-drop).
 If `test-review` is off or did not finish, ask about each entry of [the promises](dev_docs/promises.md) that the pull request changes.
 
+While you build a design, stop at the second wrong value of the same kind and
+[go back to the design](dev_docs/designs/README.md#when-the-build-breaks-a-promise).
+
 Keep proposals in `dev_docs/designs` and dated evidence in `dev_docs/research`. Record
 limitations and distinguish exposed regression tests from independent evaluation.
