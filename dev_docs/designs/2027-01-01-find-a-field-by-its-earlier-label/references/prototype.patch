@@ -1,0 +1,116 @@
+--- a/src/document.ts
++++ b/src/document.ts
+@@ -28,6 +28,8 @@
+   label?: string;
+   // Labels that a nearer one replaces. The caller may mean this element by one, but cannot read it so.
+   replaced?: string[];
++  // Labels that the publisher says this element had before, beside its nearest label.
++  earlier?: string[];
+   identity?: Identity;
+   // Why this element cannot be selected. If a reference cannot be followed, its content is unknown.
+   skipped?: 'reference' | 'unsupported';
+@@ -46,12 +48,18 @@
+   );
+   return { nearest, conflicting };
+ }
++function earlierLabels(part: Json): string[] {
++  const listed = part['x-earlier-labels'];
++  return isTexts(listed) ? listed : [];
++}
+ // The nearest wording for one place, and any that it replaces.
+ export function wording(parts: Json[], key: 'title' | 'description') {
+   const [label, ...replaced] = new Set(
+     parts.map(part => text(part[key])).filter(words => words !== undefined),
+   );
+-  return { label, replaced };
++  const nearest = parts.find(part => text(part[key]) !== undefined);
++  const others = parts.filter(part => part !== nearest).flatMap(earlierLabels);
++  return { label, replaced: [...replaced, ...others], earlier: nearest ? earlierLabels(nearest) : [] };
+ }
+ 
+ export function documentInfo(stage: FailureStage, doc: OpenApiDocument): OpenApiDocument['info'] {
+@@ -129,6 +137,7 @@
+         route,
+         operationId: text(body.operationId),
+         label: text(body.summary),
++        earlier: earlierLabels(body),
+         identity: identity(body),
+         skipped: readable ? undefined : 'unsupported',
+         body,
+@@ -224,7 +233,7 @@
+     };
+     // Another ID can only be compared.
+     const others = conflicting.map((identity): ParameterElement => (
+-      { ...own, label: undefined, replaced: [], identity, skipped: 'unsupported', required: false }
++      { ...own, label: undefined, replaced: [], earlier: [], identity, skipped: 'unsupported', required: false }
+     ));
+     return [own, ...others];
+   });
+@@ -636,7 +645,7 @@
+   return {
+     facts: [
+       withCombined(own, parts),
+-      ...conflicting.map(identity => ({ ...own, label: undefined, replaced: [], identity })),
++      ...conflicting.map(identity => ({ ...own, label: undefined, replaced: [], earlier: [], identity })),
+       // What the definition says without the words beside the reference.
+       ...(overlooked
+         ? [withCombined({ ...own, ...say([last]), identity: identity(last) }, [last])]
+--- a/src/evidence.ts
++++ b/src/evidence.ts
+@@ -89,7 +89,9 @@
+     const { identity } = item;
+     // An element with no wording matches none. Its ID still counts.
+     const current = item.label === undefined ? undefined : normalize(item.label);
+-    const named = current !== undefined && labels.includes(current);
++    const claimed = [...current === undefined ? [] : [current], ...(item.earlier ?? []).map(normalize)]
++      .filter(name => labels.includes(name));
++    const named = claimed.length > 0;
+     // The caller may mean it by a label that a nearer one replaces, but it cannot be read that way.
+     const overridden = !named && accepts(wanted, item.replaced ?? []);
+     const key = identity && JSON.stringify([learned, identity.id]);
+@@ -106,7 +108,7 @@
+       if (inScope(item) && (supported || named)) {
+         // The caller claims this wording for two roles. Otherwise the
+         // publication has attached a known ID to another meaning.
+-        const claimedTwice = named && known.labels.includes(current);
++        const claimedTwice = claimed.some(name => known.labels.includes(name));
+         throw new ReadError(
+           claimedTwice ? 'invalid_request' : 'invalid_publication',
+           stage,
+@@ -140,18 +142,18 @@
+       && (!trusted
+         || !items.some(other =>
+           other !== item && inScope(other)
+-          && [other.label, ...other.replaced ?? []].some(label =>
+-            label !== undefined && normalize(label) === current
++          && [other.label, ...other.replaced ?? [], ...other.earlier ?? []].some(label =>
++            label !== undefined && claimed.includes(normalize(label))
+           )
+         ))
+-    ) evidence.add(current);
++    ) claimed.forEach(name => evidence.add(name));
+     return [{
+       item,
+       unreadable: item.skipped !== undefined || (overridden && !trusted && !supported),
+       // Compare every element, whatever its label. Learning an ID that two of them
+       // share would let a later contract version return the other one.
+       repeated: isRepeated(item, items, inScope),
+-      basis: trusted ? 'id' : named ? 'label' : 'catalog',
++      basis: trusted ? 'id' : current !== undefined && labels.includes(current) ? 'label' : named ? 'earlier' : 'catalog',
+       key,
+       identity,
+       role,
+@@ -231,10 +233,10 @@
+ 
+ // A unique declaration constrains the role even when its wire format is
+ // incompatible. Filtering by format first would hide a contradiction.
+-function declaredRole(c: MixedCapability, { label: published }: ParameterElement) {
+-  if (published === undefined) return undefined;
++function declaredRole(c: MixedCapability, { label, earlier = [] }: ParameterElement) {
++  const published = [...label === undefined ? [] : [label], ...earlier].map(normalize);
+   const matches = Object.entries(c.inputs).filter(([, input]) =>
+-    [input.label, ...input.aliases ?? []].some(label => normalize(label) === normalize(published))
++    [input.label, ...input.aliases ?? []].some(label => published.includes(normalize(label)))
+   );
+   return matches.length === 1 ? matches[0][0] : undefined;
+ }
