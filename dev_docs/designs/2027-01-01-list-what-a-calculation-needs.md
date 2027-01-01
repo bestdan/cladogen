@@ -133,7 +133,7 @@ Checked on `main` at `f84d89a`.
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `in`                           | `path`, `query`, `header`, `cookie` or `body`                                                                                                                                            |
 | `lists`, `path`                | Where it goes, as in a reply entry. For a parameter, `path` starts with its name. For the body itself, `path` is empty                                                                   |
-| `type`, `format`               | As in a reply entry, except that [an object with no listed fields](#what-the-list-leaves-out) is an `object`                                                                             |
+| `type`, `format`               | As in a reply entry, except that [an object that declares no fields](#what-the-list-leaves-out) is an `object`                                                                           |
 | `nullable`                     | True if null is allowed in this very place. Unlike in a reply entry, it never says that an object around it can be null. Otherwise absent                                                |
 | `required`                     | Whether the contract requires it when the object around it is sent. Absent for the items of a list                                                                                       |
 | `label`, `description`, `unit` | The nearest title, description and unit                                                                                                                                                  |
@@ -179,7 +179,7 @@ An app can therefore begin with the calculations whose required inputs it alread
 The walk follows each `$ref`, and stops where [the walk of a reply does](../usage.md#list-what-a-reply-holds), including after 10,000 places. It sets `partial` on the entry where something is left out, and `complete` is false if any
 entry is `partial`. Every parameter that isn't left out, and the body, get an entry before the walk opens any of them, even if there are more than 10,000. If the walk stops early, each entry whose contents it didn't reach is `partial`. Three cases differ from a reply, or don't arise in one:
 
-- **An object that lists no fields** has type `object`, not `unknown`, and is `partial` unless `additionalProperties` is false. The app has to check that an input marked as a garden takes an object.
+- **An object that declares no fields** has type `object`, not `unknown`, and is `partial` unless `additionalProperties` is false. A field left out as `readOnly` still counts as declared. The app has to check that an input marked as a garden takes an object.
 - **A rule that links inputs,** such as `dependentRequired`, `oneOf`, or a name in `required` that `properties` doesn't declare, makes the object `partial`.
 - **A parameter that isn't a single value, or that states `style`, `explode`, `allowReserved` or `content`,** is `partial`, because the entry doesn't say how to write it in the request.
 
@@ -212,7 +212,7 @@ The call sends nothing, learns nothing and needs no session. `read` still sends 
 - **Use `x-identity`:** it names one element, and can't appear twice in one scope. A kind is shared by many inputs, and one operation can take two of them.
 - **Have the publisher say that the app supplies it:** the service would have to know about its apps.
 
-The cost is that the publisher and the app must agree on the names. A wrong mark sends the wrong value: a planting date marked `calculation-day` would be filled with today. The publisher's tests should check which inputs have
+The cost is that the publisher and the app must agree on the names, and on the form of each kind. A wrong mark sends the wrong value: a planting date marked `calculation-day` would be filled with today. The publisher's tests should check which inputs have
 each mark, that similar inputs don't, and that each marked input accepts the agreed form. Cladogen can't check any of this.
 
 ### Cladogen doesn't interpret the mark
@@ -238,7 +238,7 @@ The cost is that Cladogen can't report a misspelled mark. The app then treats th
 
 - The example above gives exactly the entries shown.
 - For random contracts, every parameter except those three headers, and every body field that isn't `readOnly` or inside one that is, is either listed or under an entry that is `partial`. The expected list comes from the generator, not from Cladogen's walk.
-- An object with a required `readOnly` field isn't `partial` for that reason, and `complete` stays true.
+- An object with a required `readOnly` field isn't `partial` for that reason, even if it has no other field, and `complete` stays true.
 - An operation that requires those three headers, in any letter case, lists none of them, and `complete` stays true.
 - If the request body, its `application/json` entry and the schema state different marks, the body's entry has the nearest one.
 - If the first parameter's contents use up the limit, a later required parameter and the body are still listed.
