@@ -58,6 +58,13 @@ function read(client, doc) {
 }
 
 const listed = ({ depth }) => depth[list] = [old];
+const notRenamed = ({ depth }) => depth.title = old;
+const noticed = ({ operation }) => {
+  operation['x-removed'] = [{ labels: [old], scope: 'Observed', unit: 'mm' }];
+};
+const newMeaning = ({ depth }) => {
+  Object.assign(depth, { title: 'Snowfall', 'x-identity': { id: 'a14', version: '2' } });
+};
 const other = (title, more) => ({ fields, depth }) => {
   const { 'x-identity': _, [list]: __, ...rest } = depth;
   fields.other = { ...rest, title, ...more };
@@ -81,16 +88,14 @@ const cases = {
     all(listed, ({ depth }) => depth['x-scope'] = 'Forecast'),
   ),
   'The list is text, not a list': contract(({ depth }) => depth[list] = old),
-  'Listed, and a removal notice has the old label': contract(all(listed, ({ operation }) => {
-    operation['x-removed'] = [{ labels: [old], scope: 'Observed', unit: 'mm' }];
-  })),
-  'The meaning changed, and the list was left behind': contract(all(listed, ({ depth }) => {
-    Object.assign(depth, { title: 'Snowfall', 'x-identity': { id: 'a14', version: '2' } });
-  })),
-  'Operation renamed and listed': contract(all(listed, ({ operation }) => {
+  'Listed, and a removal notice has the old label': contract(all(listed, noticed)),
+  'The meaning changed, and the list was left behind': contract(all(listed, newMeaning)),
+  'The meaning changed, with a removal notice': contract(all(newMeaning, noticed)),
+  'The same, and another field takes the old label': contract(all(newMeaning, noticed, other(old))),
+  'Operation renamed and listed': contract(all(notRenamed, ({ operation }) => {
     Object.assign(operation, { summary: 'Hourly rain', [list]: ['Hourly precipitation'] });
   })),
-  'Input renamed and listed': contract(all(listed, ({ station }) => {
+  'Input renamed and listed': contract(all(notRenamed, ({ station }) => {
     Object.assign(station, { description: 'Site', [list]: ['Station'] });
   })),
   'Shared definition renamed and listed': contract(shared(renamed)),
@@ -121,3 +126,10 @@ const changed = contract(
 );
 print('  The meaning version then changes, and the list stays', [read(client, changed)]);
 print('  The same, read again', [read(client, changed)]);
+
+const second = prototype.session();
+read(second, contract(listed));
+const retired = contract(all(newMeaning, noticed), 'v3');
+print('Prototype, a session that learned the ID before the meaning changed', []);
+print('  The next contract has a removal notice', [read(second, retired)]);
+print('  The same, read again', [read(second, retired)]);

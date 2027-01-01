@@ -74,9 +74,10 @@ the list through in [`extra`](../../publisher-contract.md#reply-extension-keys).
 
 1. **List a label only if the field still means what it meant under that label.** When the meaning changes, give the field a new label,
    empty the list, and add a [removal notice](../../publisher-contract.md#removing-something-on-purpose) with the old labels, because the
-   old measure is gone. An old app is then told `removed`. Don't give the old labels to another field while apps that ask for them may
-   still be in use. With a notice, such a read is refused as `invalid_publication`. Without one, the app reads the new field as the old
-   measure, if the kind, unit and scope match. An input has no removal notice, so only this promise protects it.
+   old measure is gone. An old app is then told `removed` in a new session. A session that already knew the field's ID is refused as
+   `incompatible_definition`, because the ID has a new meaning version. Don't give the old labels to another field while apps that ask
+   for them may still be in use. With a notice, such a read is refused as `invalid_publication`. Without one, the app reads the new field
+   as the old measure, if the kind, unit and scope match. An input has no removal notice, so only this promise protects it.
 2. **Never use a listed label for something else** of the same kind, unit and scope. Apps that ask for it are then refused. An input has
    no unit or scope, so for an input this covers every parameter of the operation, even an optional one or one of another type.
 3. **Keep a label in the list while apps that ask for it may still be in use,** unless the field's meaning changes. Cladogen can't tell
@@ -86,7 +87,8 @@ the list through in [`extra`](../../publisher-contract.md#reply-extension-keys).
    dropped from the list, unless something live now uses it. The contract no longer shows a dropped label, so keep your own record.
 
 A check in the publisher's CI can find most mistakes by comparing two contracts. When a label disappears, a person either confirms the
-rename and the check adds the old label to the list, or confirms a new meaning and the check requires an empty list and a removal notice.
+rename and the check adds the old label to the list, or confirms a new meaning and the check requires an empty list and, for an
+output or an operation, a removal notice.
 [Issue #29](https://github.com/bestdan/cladogen/issues/29) already asks whether to recommend such a check.
 
 ## Evidence
