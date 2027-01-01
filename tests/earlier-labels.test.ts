@@ -445,35 +445,32 @@ it.each(['allOf', 'anyOf', 'oneOf'])(
   },
 );
 
-// What competes when it is written in full also competes as an alternative to something else.
+// The parts of a split description could hide a value that fits, so each of them competes.
 const number = { type: 'number', 'x-unit': 'mm' };
-const competing: [string, Written][] = [
+const kinds: [string, Written][] = [
   ['a number', number],
-  ['a number or null', { ...number, type: ['number', 'null'] }],
+  ['a number in another unit', { type: 'number', 'x-unit': 'in' }],
+  ['text', { type: 'string' }],
   ['a map', { type: 'object', additionalProperties: number }],
-  ['a map with a unit', { type: 'object', 'x-unit': 'mm', additionalProperties: true }],
   ['an object that lists no fields', { type: 'object' }],
   ['a value without a type', {}],
 ];
 
-it.each(competing)('%s competes in full and as an alternative', (_name, value) => {
-  const text = { type: 'string' };
-  const words = [{ title: 'Total', [history]: [earlier] }, { title: earlier }];
-  for (const [index, says] of words.entries()) {
+it.each(kinds)('%s competes with an earlier label in a split description', (_name, value) => {
+  const combinations = ['allOf', 'anyOf', 'oneOf'];
+  for (const says of [{ title: 'Total', [history]: [earlier] }, { title: earlier }]) {
     const named = { ...value, ...says };
-    const forms = [
-      named,
-      ...['allOf', 'anyOf', 'oneOf'].flatMap(keyword => [
-        { [keyword]: [named] },
-        { [keyword]: [named, report] },
-        { [keyword]: [{ allOf: [named] }, report] },
+    const forms = combinations.flatMap(keyword => [
+      { [keyword]: [named] },
+      ...[report, { type: 'string' }].flatMap(beside => [
+        { [keyword]: [named, beside] },
+        ...combinations.map(wrapper => ({ [keyword]: [{ [wrapper]: [named] }, beside] })),
+        { [keyword]: [{ ...says, allOf: [value] }, beside] },
       ]),
-      { anyOf: [named, text] },
-      { oneOf: [text, named] },
-    ];
-    for (const form of forms) {
+    ]);
+    for (const form of [...forms, { if: {}, then: named }, { allOf: [{ if: {}, else: named }] }]) {
       const other = { ...form, 'x-scope': 'Observed' };
-      for (const depth of index ? [listed()] : [listed(), field(earlier)]) {
+      for (const depth of says[history] ? [listed(), field(earlier)] : [listed()]) {
         const client = session();
         const f = fixture({ depth, other });
         expect(() => client.read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
@@ -483,18 +480,22 @@ it.each(competing)('%s competes in full and as an alternative', (_name, value) =
   }
 });
 
-it('what can only be text, a list or an object does not compete for a number', () => {
-  const says = { title: 'Total', [history]: [earlier] };
-  for (
-    const form of [
-      { allOf: [says, { type: 'string' }] },
-      { anyOf: [{ type: 'array', items: number, ...says }, report] },
-      { anyOf: [{ ...report, ...says }, { type: 'object', properties: {} }] },
-    ]
-  ) {
-    const f = fixture({ depth: listed(), other: { ...form, 'x-scope': 'Observed' } });
+it('a field written in full in another type or unit, or one that must be a list, does not compete', () => {
+  const full = { ...field('Total', [earlier]) };
+  const list = { type: 'array', items: number };
+  const others = [
+    { ...full, 'x-unit': 'in' },
+    { ...full, type: 'string' },
+    { ...full, ...list },
+    { 'x-scope': 'Observed', allOf: [{ ...full, ...list }] },
+  ];
+  for (const other of others) {
+    const f = fixture({ depth: listed(), other });
     expect(session().read('A', f.source, wanted)).toEqual({ amount: 14 });
   }
+  // It can be a list, but it can be something else too.
+  const f = fixture({ depth: listed(), other: { anyOf: [{ ...full, ...list }, report] } });
+  expect(() => session().read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
 });
 
 it('blames the caller who asks for one field by both of its labels', () => {
@@ -628,9 +629,12 @@ it('asks for no scope, and compares what OpenAPI 3.0 or an object leaves without
     Object.assign(f.written, { openapi, components: { schemas: { Rain } } });
     return () => session().read('A', f.source, none);
   };
-  expect(read('3.0.3', { allOf: [beside] })).toThrow(refusal('ambiguous_match'));
-  // From 3.1 on, those words count, so the other field is a forecast.
-  expect(read('3.1.0', { allOf: [beside] })()).toEqual({ amount: 14 });
+  // From 3.1 on, the scope beside the reference counts, but one of its parts still has none.
+  for (const version of ['3.0.3', '3.1.0']) {
+    expect(read(version, { allOf: [beside] })).toThrow(refusal('ambiguous_match'));
+  }
+  // Written in full, it is a forecast.
+  expect(read('3.1.0', { ...Rain, 'x-scope': 'Forecast' })()).toEqual({ amount: 14 });
   const mixed = { anyOf: [Rain, { ...report, 'x-scope': 'Forecast' }] };
   expect(read('3.1.0', mixed)).toThrow(refusal('ambiguous_match'));
 });
@@ -670,11 +674,11 @@ it.each(['allOf', 'anyOf', 'oneOf'])(
 );
 
 it('a list that OpenAPI 3.0 ignores does not make a tie', () => {
-  for (const list of [undefined, ['Snowfall']]) {
+  for (const list of [[earlier], ['Snowfall']]) {
     const beside = { $ref: '#/components/schemas/Any', [history]: list };
     const other = {
       'x-scope': 'Observed',
-      anyOf: [beside, report, { type: 'null', [history]: [earlier] }],
+      anyOf: [beside, report],
     };
     const f = fixture({ depth: listed(), other });
     Object.assign(f.written, { openapi: '3.0.3', components: { schemas: { Any: {} } } });

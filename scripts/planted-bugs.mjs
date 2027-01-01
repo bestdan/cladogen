@@ -58,36 +58,36 @@ export const plantedBugs = [
         'inner',
       ]],
       ['a list in a branch of the chosen field is left out of a tie', 'evidence.ts', [
-        'acceptedEarlier.has(choice.item.value)',
-        'choice.matchesEarlier',
+        'const historical = hasHistory(chosen.value);',
+        'const historical = chosen.earlier !== undefined;',
       ]],
       ['the history of an object behind a 3.0 reference competes', 'document.ts', [
         "(group ? {} : labelHistory([last], [last], 'title'))",
         "labelHistory([last], [last], 'title')",
       ]],
       ['a session learns a shared label that a definition lists', 'evidence.ts', [
-        'acceptedEarlier.has(item.value)',
-        'item.earlier !== undefined',
+        'says(said.titles) && hasHistory(item.value)',
+        'says(said.titles) && item.earlier !== undefined',
       ]],
-      ['a scope beside a nested reference hides a tie', 'evidence.ts', [
-        'combinedInScope(field, combined) || combined.scopes.includes(wanted.scope)',
-        'combinedInScope(field, combined)',
+      ['a session learns a listed label that a split description shares', 'evidence.ts', [
+        'says(said.history) || ',
+        '',
       ]],
-      ['a value of several types beside an object is left out of a tie', 'evidence.ts', [
-        '(field.unfit || byEarlier && combined.anyType)',
-        'field.unfit',
+      ['a scope that only a part states hides a tie', 'evidence.ts', [
+        'part.combined?.scopes.includes(wanted.scope)',
+        'false',
       ]],
-      ['a map beside an object is left out of a tie', 'document.ts', [
-        "type !== 'null' && type !== 'array'",
-        "type !== 'null' && scalars.includes(type)",
+      ['a label in a condition is left out of a tie', 'evidence.ts', [
+        '(parts.length > 1 || parts[0].combined !== undefined)',
+        'parts[0].combined !== undefined',
       ]],
-      ['an alternative without a type is left out of a tie', 'document.ts', [
-        '!ownTypes.length && values.some(',
-        'false && values.some(',
+      ['a title in a split description is left out of a tie with an earlier label', 'evidence.ts', [
+        '...historical ? said.titles : []',
+        '',
       ]],
       ['a map at the root of a reply is left out of a tie', 'evidence.ts', [
-        'if (field.value === fields[0].value || ',
-        'if (!field.path.length || ',
+        'value !== fields[0].value && parts[0].lists',
+        'parts[0].path.length > 0 && parts[0].lists',
       ]],
       ['a list beside an object is left out of a tie', 'document.ts', [
         'const inner = values.flatMap(',

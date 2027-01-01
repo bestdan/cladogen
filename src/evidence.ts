@@ -419,36 +419,64 @@ export function outputs(
   const inScope = (field: Field) => context(c, operation, field) === wanted.scope;
   const combinedInScope = (field: Field, combined: NonNullable<Field['combined']>) =>
     context(c, operation, { scopes: combined.scopes, holder: field.holder }) === wanted.scope;
-  // Beside an earlier label, a value competes under any scope that one of its schemas states.
-  const mayHaveScope = (field: Field, combined: NonNullable<Field['combined']>) =>
-    combinedInScope(field, combined) || combined.scopes.includes(wanted.scope);
   const lists = rows ? 1 : 0;
-  // Values with an earlier label that the caller accepts, wherever their schemas list it.
-  const acceptedEarlier = new Set<object>();
-  for (const { value, earlier, otherEarlier, branchEarlier, combined } of searched) {
-    const listed = [earlier, otherEarlier, branchEarlier, combined?.earlier];
-    if (listed.some(labels => accepts(wanted, [...labels ?? []]))) acceptedEarlier.add(value);
+  // Every description of each value. Schemas in a combination or a condition describe the same value.
+  const described = new Map<object, Field[]>();
+  for (const field of searched) {
+    const known = described.get(field.value);
+    if (known) known.push(field);
+    else described.set(field.value, [field]);
   }
+  const historyOf = (value: object) =>
+    new Set(described.get(value)!.flatMap(({ earlier, otherEarlier, branchEarlier, combined }) => [
+      ...earlier ?? [],
+      ...otherEarlier ?? [],
+      ...branchEarlier ?? [],
+      ...combined?.earlier ?? [],
+    ]));
+  const hasHistory = (value: object) => accepts(wanted, [...historyOf(value)]);
+  // What a split description says, if any part of it states the scope. With an earlier label on either
+  // side, this is enough to compete. The types and units of the parts could hide a value that fits.
+  const words = new Map<object, { history: Set<string>; titles: Set<string> } | undefined>();
+  const splitWords = (value: object) => {
+    if (words.has(value)) return words.get(value);
+    const parts = described.get(value)!;
+    const split = value !== fields[0].value && parts[0].lists === lists
+      && (parts.length > 1 || parts[0].combined !== undefined)
+      && parts.some(part =>
+        inScope(part) || part.scopes.includes(wanted.scope)
+        || part.combined?.scopes.includes(wanted.scope)
+      );
+    const found = split
+      ? {
+        history: historyOf(value),
+        titles: new Set(parts.flatMap(({ label, combined }) => [
+          ...label === undefined ? [] : [label],
+          ...combined?.titles ?? [],
+        ])),
+      }
+      : undefined;
+    words.set(value, found);
+    return found;
+  };
+  const splitRival = (chosen: Field) => {
+    const historical = hasHistory(chosen.value);
+    return searched.find(({ value }) => {
+      const said = value === chosen.value ? undefined : splitWords(value);
+      return said && accepts(wanted, [...said.history, ...historical ? said.titles : []]);
+    });
+  };
   // As for a field written in full, one that cannot be read competes whatever its unit or type. It
   // does not make a removed output live.
-  const combinedMatches = (tie = false, historical = false) =>
+  const combinedMatches = (tie = false) =>
     searched.filter(field => {
-      if (field.value === fields[0].value || field.lists !== lists || isReference(field)) {
+      const { combined } = field;
+      if (!field.path.length || field.lists !== lists || isReference(field) || !combined) {
         return false;
       }
-      if (tie && field.branchEarlier && inScope(field) && accepts(wanted, field.branchEarlier)) {
-        return true;
-      }
-      const { combined } = field;
-      if (!combined) return false;
-      const { labels, earlier, mixed } = combined;
-      const label = accepts(wanted, [...labels]);
-      const byEarlier = mayHaveScope(field, combined)
-        && (accepts(wanted, [...earlier ?? []])
-          || historical && (label || accepts(wanted, [...mixed ?? []])));
-      // What a map at the root holds has no path. It competes only with an earlier label.
-      return (byEarlier || label && field.path.length > 0 && combinedInScope(field, combined))
-        && ((tie && (field.unfit || byEarlier && combined.anyType))
+      return accepts(wanted, [...combined.labels, ...combined.earlier ?? []])
+        && combinedInScope(field, combined)
+        && ((tie && field.unfit)
           || (acceptedValues(wanted)
             ? combined.textual
             : combined.numeric && combined.units.has(wanted.unit)));
@@ -495,16 +523,11 @@ export function outputs(
     // matches in one list, which must not settle a tie between that list and another.
     !rows ? 'output' : list ? 'key' : 'column',
     (item, other, name) => {
-      const { combined } = other;
-      const named = (labels?: Set<string>) =>
-        [...labels ?? []].some(label => normalize(label) === name);
-      return item.value !== other.value && other.lists === lists
-        && (other.branchEarlier?.some(label => normalize(label) === name) && inScope(other)
-          || !!combined && mayHaveScope(other, combined)
-            && (named(combined.earlier)
-              // A contract without a list still learns beside a title that spans a combination.
-              || (named(combined.labels) || named(combined.mixed))
-                && acceptedEarlier.has(item.value)));
+      const said = item.value === other.value ? undefined : splitWords(other.value);
+      const says = (labels: Set<string>) => [...labels].some(label => normalize(label) === name);
+      return !!said
+        // A contract without a list still learns beside a title that spans a combination.
+        && (says(said.history) || says(said.titles) && hasHistory(item.value));
     },
   );
   const scoped = named.filter(({ item }) => context(c, operation, item) === wanted.scope);
@@ -526,8 +549,8 @@ export function outputs(
   const withCombinedRival = (found: typeof eligible): typeof eligible => {
     const [choice, ...others] = found;
     if (others.length || choice.basis === 'id' || choice.repeated) return found;
-    const rival = combinedMatches(true, acceptedEarlier.has(choice.item.value))
-      .find(field => field.value !== choice.item.value);
+    const rival = splitRival(choice.item)
+      ?? combinedMatches(true).find(field => field.value !== choice.item.value);
     return rival ? [...found, { ...choice, item: rival, unreadable: true }] : found;
   };
   const values = acceptedValues(wanted);

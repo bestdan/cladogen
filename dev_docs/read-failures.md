@@ -78,8 +78,8 @@ that can't be followed.
 ## Rules
 
 - **An earlier label can tie with a current label or with another earlier label.** Refuse as
-  `ambiguous_match` unless a known ID settles it. A list on a replaced label or inside a schema
-  combination can cause that refusal. A removal notice for a live earlier match is `invalid_publication`.
+  `ambiguous_match` unless a known ID settles it. A list on a replaced label can cause that refusal.
+  So can a field that more than one schema describes, whatever its type or unit. A removal notice for a live earlier match is `invalid_publication`.
 
 - **Add a code only for a new remedy.** A condition whose remedy already has a code reuses it and
   differs in the message.
