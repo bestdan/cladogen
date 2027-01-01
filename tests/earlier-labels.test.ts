@@ -395,6 +395,37 @@ it.each(['allOf', 'anyOf', 'oneOf'])(
   },
 );
 
+const report = { type: 'object', properties: { total: { type: 'number' } } };
+
+it.each(['allOf', 'anyOf', 'oneOf'])(
+  'a value competes by an earlier label beside an object in %s',
+  keyword => {
+    const mixed = (title: string, list?: string[]) => ({
+      'x-scope': 'Observed',
+      [keyword]: [{ ...field(title, list), 'x-scope': undefined }, report],
+    });
+    const other = mixed('Total', [earlier]);
+    for (const properties of [
+      { depth: listed(), other },
+      { depth: listed(), other: mixed(earlier) },
+      { depth: field(earlier), other },
+    ]) {
+      const f = fixture(properties);
+      const client = session();
+      expect(() => client.read('A', f.source, wanted)).toThrow(refusal('ambiguous_match'));
+      expect(client.counts.dispatches).toBe(0);
+    }
+    // The history of the object itself labels no value.
+    const [number] = mixed('Total')[keyword] as Written[];
+    const container = {
+      ...mixed('Total'),
+      [keyword]: [number, { ...report, [history]: [earlier] }],
+    };
+    const f = fixture({ depth: listed(), other: container });
+    expect(session().read('A', f.source, wanted)).toEqual({ amount: 14 });
+  },
+);
+
 it('blames the caller who asks for one field by both of its labels', () => {
   const f = fixture({ depth: { ...listed(), 'x-identity': { id: 'a14', version: '1' } } });
   const client = session();
@@ -447,11 +478,22 @@ it('refuses a repeated identity before a historical tie', () => {
   expect(() => session().read('A', f.source, wanted)).toThrow(refusal('invalid_publication'));
 });
 
-it('a known ID settles a tie without learning a listed label that another field has', () => {
+it.each([
+  ['a title', { ...field(earlier), 'x-scope': undefined, allOf: [{ 'x-scope': 'Observed' }] }],
+  ['a title beside an object', {
+    'x-scope': 'Observed',
+    anyOf: [{ ...field(earlier), 'x-scope': undefined }, report],
+  }],
+  ['a list beside an object', {
+    'x-scope': 'Observed',
+    anyOf: [{ ...field('Total', [earlier]), 'x-scope': undefined }, report],
+  }],
+])('a known ID settles a tie without learning a listed label that another field has as %s', (
+  _name,
+  other,
+) => {
   const identified = { ...field(), 'x-identity': { id: 'a14', version: '1' } };
   const first = fixture({ depth: identified });
-  // Only a branch states the scope of the other field.
-  const other = { ...field(earlier), 'x-scope': undefined, allOf: [{ 'x-scope': 'Observed' }] };
   const second = fixture({ depth: { ...identified, [history]: [earlier] }, other });
   const both = { ...wanted, outputs: [{ ...amount, aliases: [current] }] };
   const remembered =

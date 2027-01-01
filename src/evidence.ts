@@ -422,7 +422,7 @@ export function outputs(
   const lists = rows ? 1 : 0;
   // As for a field written in full, one that cannot be read competes whatever its unit or type. It
   // does not make a removed output live.
-  const combinedMatches = (tie = false) =>
+  const combinedMatches = (tie = false, historical = false) =>
     searched.filter(field => {
       if (!field.path.length || field.lists !== lists || isReference(field)) return false;
       if (tie && field.branchEarlier && inScope(field) && accepts(wanted, field.branchEarlier)) {
@@ -431,7 +431,8 @@ export function outputs(
       const { combined } = field;
       return combined && combinedInScope(field, combined)
         && (accepts(wanted, [...combined.labels])
-          || (combined.earlier && accepts(wanted, [...combined.earlier])))
+          || (combined.earlier && accepts(wanted, [...combined.earlier]))
+          || (historical && combined.mixed && accepts(wanted, [...combined.mixed])))
         && ((tie && field.unfit)
           || (acceptedValues(wanted)
             ? combined.textual
@@ -484,9 +485,10 @@ export function outputs(
         && (other.branchEarlier?.some(label => normalize(label) === name) && inScope(other)
           || !!combined && combinedInScope(other, combined)
             // A contract without a list still learns beside a title that spans a combination.
-            && [...combined.earlier ?? [], ...item.earlier ? combined.labels : []].some(label =>
-              normalize(label) === name
-            ));
+            && [
+              ...combined.earlier ?? [],
+              ...item.earlier ? [...combined.labels, ...combined.mixed ?? []] : [],
+            ].some(label => normalize(label) === name));
     },
   );
   const scoped = named.filter(({ item }) => context(c, operation, item) === wanted.scope);
@@ -508,7 +510,8 @@ export function outputs(
   const withCombinedRival = (found: typeof eligible): typeof eligible => {
     const [choice, ...others] = found;
     if (others.length || choice.basis === 'id' || choice.repeated) return found;
-    const rival = combinedMatches(true).find(field => field.value !== choice.item.value);
+    const rival = combinedMatches(true, choice.basis === 'earlier')
+      .find(field => field.value !== choice.item.value);
     return rival ? [...found, { ...choice, item: rival, unreadable: true }] : found;
   };
   const values = acceptedValues(wanted);

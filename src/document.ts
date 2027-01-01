@@ -281,6 +281,8 @@ export type Field = Element & {
   combined?: {
     labels: Set<string>;
     earlier?: Set<string>;
+    // Titles of a value that can also be an object. They only compete with an earlier label.
+    mixed?: Set<string>;
     scopes: unknown[];
     units: Set<unknown>;
     ids: Set<string>;
@@ -547,16 +549,19 @@ function combinedFacts(
   const inside = nested.flatMap(({ nested }) => nested.parts);
   const all = [...parts, ...inside];
   // An object that lists its fields is only their container, so no title of it labels a value.
-  const container = group
-    || inside.some(part => hasFields(part) || objectOrNull(part, undefined));
-  const labels = new Set(
-    all.map(part => container ? undefined : text(part.title)).filter(label => label !== undefined),
+  const isObject = (part: Json) => hasFields(part) || objectOrNull(part, undefined);
+  const container = group || inside.some(isObject);
+  const titles = new Set(
+    [...group ? [] : parts, ...inside].filter(part => !isObject(part))
+      .map(part => text(part.title)).filter(label => label !== undefined),
   );
-  const inner = container
-    ? []
-    : nested.flatMap(({ nested }) => nested.counted.flatMap(part => earlierLabels(part) ?? []));
+  const labels = container ? new Set<string>() : titles;
+  // An object beside a value does not hide the history of the value.
+  const inner = nested.flatMap(({ nested }) =>
+    nested.counted.filter(part => !isObject(part)).flatMap(part => earlierLabels(part) ?? [])
+  );
   // A branch can state the scope of a list that is outside it.
-  const history = container ? [] : [...own.earlier ?? [], ...own.otherEarlier ?? [], ...inner];
+  const history = [...own.earlier ?? [], ...own.otherEarlier ?? [], ...inner];
   const scopes = writtenScopes(all);
   const units = new Set([...own.units, ...inside.flatMap(declaredUnits)]);
   const ids = new Set(all.map(part => identity(part)?.id).filter(id => id !== undefined));
@@ -568,7 +573,7 @@ function combinedFacts(
   const open = !container && (others.length > 0 || !scalars.includes(type) || units.size > 1
     || identities(all).conflicting.length > 0 || unreadable(units));
   return inner.length > 0
-      || labels.size > Number(own.label !== undefined) + (own.replaced?.length ?? 0)
+      || titles.size > Number(own.label !== undefined) + (own.replaced?.length ?? 0)
       || scopes.some(scope => !own.scopes.includes(scope)) || units.size > own.units.size
       || inside.some(part => {
         const found = identity(part);
@@ -579,6 +584,7 @@ function combinedFacts(
     ? {
       labels,
       earlier: history.length ? new Set(history) : undefined,
+      mixed: container ? titles : undefined,
       scopes,
       units,
       ids,
