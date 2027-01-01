@@ -19,7 +19,7 @@ import {
 } from './document';
 import { ReadError } from './errors';
 import { type Prior, statedScope, type Wanted } from './evidence';
-import { type Follow, type Json, record } from './references';
+import type { Follow, Json } from './references';
 import { calledOperation, selectCalledOutputs } from './reply';
 
 export type ReplyEntry = {

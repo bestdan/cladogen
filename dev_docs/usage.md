@@ -469,7 +469,7 @@ headers named `Accept`, `Content-Type` or `Authorization` in any letter case are
 is beside a `$ref`, so there a `readOnly` beside one omits nothing, and a limit beside one makes the entry `partial`.
 
 Missing, duplicate or removed operations produce the same `ReadError` as `describeReply`.
-An unresolved parameter or request-body reference also causes a refusal. A required body
+An unresolved parameter or request-body reference also causes a refusal. So does one list that declares the same parameter twice. A required body
 without `application/json` is refused. An optional body without it has one `unknown`, `partial`
 entry. An operation with no inputs gives an empty, complete list.
 

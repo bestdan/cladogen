@@ -10,7 +10,7 @@ import {
   valueCopier,
   walkPlaces,
 } from './describe-schema';
-import { declaredUnits, documentInfo } from './document';
+import { declaredUnits, documentInfo, refinements } from './document';
 import { ReadError } from './errors';
 import {
   type Follow,
@@ -86,6 +86,8 @@ function inputRoots(found: ReturnType<typeof findCalledOperation>, follow: Follo
   for (const listed of [found.pathParameters, found.body.parameters]) {
     if (listed === undefined) continue;
     if (!Array.isArray(listed)) refuse('malformed parameters');
+    // Within one list, it is unclear which of the two counts.
+    const here = new Set<string>();
     for (const item of listed) {
       const written = record(item);
       if (!written) refuse('malformed parameter');
@@ -95,7 +97,10 @@ function inputRoots(found: ReturnType<typeof findCalledOperation>, follow: Follo
       if (typeof name !== 'string' || !parameterLocation(location)) refuse('malformed parameter');
       if (location === 'header' && ignoredHeaders.includes(name.toLowerCase())) continue;
       if (required !== undefined && typeof required !== 'boolean') refuse('malformed parameter');
-      parameters.set(JSON.stringify([location, name]), {
+      const key = JSON.stringify([location, name]);
+      if (here.has(key)) refuse('duplicate parameter');
+      here.add(key);
+      parameters.set(key, {
         written: last.schema,
         path: [name],
         lists: [],
@@ -164,8 +169,11 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 function sameValues(a: unknown[], b: unknown[]) {
-  const within = (some: unknown[], all: unknown[]) =>
-    some.every(value => all.some(other => sameValue(value, other)));
+  const within = (some: unknown[], all: unknown[]) => {
+    const known = new Set(all);
+    const nested = all.filter(other => typeof other === 'object' && other !== null);
+    return some.every(value => known.has(value) || nested.some(other => sameValue(value, other)));
+  };
   return within(a, b) && within(b, a);
 }
 
@@ -194,7 +202,12 @@ function conjuncts(parts: Json[], follow: Follow, rebased?: boolean) {
 }
 
 // Preserve the first spelling of an agreed declaration, including the order of its allowed values.
-function constraints(parts: Json[], additional: Json[], copy: ReturnType<typeof valueCopier>) {
+function constraints(
+  parts: Json[],
+  additional: Json[],
+  nulls: Json[],
+  copy: ReturnType<typeof valueCopier>,
+) {
   let partial = false;
   function agreed<T>(
     declarations: (parts: Json[]) => T[],
@@ -233,7 +246,10 @@ function constraints(parts: Json[], additional: Json[], copy: ReturnType<typeof 
   // No value is allowed here, which an entry without `values` would not say.
   if (values?.length === 0) partial = true;
   const fallback = agreed(
-    sources => sources.flatMap(part => part.default === undefined ? [] : [part.default]),
+    // A null alternative can state the default too, and says nothing else about the other values.
+    sources =>
+      (sources === parts ? [...parts, ...nulls] : sources)
+        .flatMap(part => part.default === undefined ? [] : [part.default]),
     sameValue,
   );
   return {
@@ -264,11 +280,16 @@ function permitsNull(part: Json) {
     && (part.const === undefined || part.const === null);
 }
 
-function inputNullable({ parts, alternatives, nullable }: ReturnType<typeof placeSchema>) {
-  return (nullable && parts.every(permitsNull))
+// Null is only claimed if no unlisted rule could exclude it. The `anyOf` that gave the alternatives is no such rule.
+function inputNullable({ parts, outer, alternatives, nullable }: ReturnType<typeof placeSchema>) {
+  const allows = (part: Json) =>
+    permitsNull(part)
+    && ![...refinements, 'not'].some(key =>
+      part[key] !== undefined && !(key === 'anyOf' && outer.includes(part))
+    );
+  return (nullable && parts.every(allows))
     || alternatives.some(({ through, nulls }) =>
-      parts.slice(0, through).every(permitsNull)
-      && nulls.some(chain => chain.parts.every(part => permitsNull(part) && !leavesOut(part)))
+      parts.slice(0, through).every(allows) && nulls.some(chain => chain.parts.every(allows))
     );
 }
 
@@ -338,6 +359,7 @@ export function describeInputs(contract: OpenApiDocument, operationId: string): 
     const { partial, ...declared } = constraints(
       parts,
       conjuncts(parts, follow, opened.rebased),
+      opened.alternatives.flatMap(({ nulls }) => nulls.flatMap(chain => chain.parts)),
       copy,
     );
     const entry: InputEntry = {

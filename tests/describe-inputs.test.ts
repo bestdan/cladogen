@@ -445,6 +445,33 @@ it('marks a place that allows no value, and leaves out a limit of the wrong type
   ]);
 });
 
+it.each([{ not: nil }, { allOf: [day] }])('does not claim null where %j can exclude it', rule => {
+  const schema = { type: ['string', 'null'], ...rule };
+  const { entries } = describeInputs(contract({ requestBody: body(schema) }), operationId);
+  expect(entries).toMatchObject([{ type: 'string', partial: true }]);
+  expect(entries[0].nullable).toBeUndefined();
+});
+
+it('compares the default of a null alternative with the other', () => {
+  const defaultOf = (beside: object) => {
+    const schema = { anyOf: [{ ...nil, default: null }, { ...day, ...beside }] };
+    const doc = contract({ requestBody: body(schema) });
+    const { default: fallback, partial, nullable } = describeInputs(doc, operationId).entries[0];
+    return [fallback, partial, nullable];
+  };
+  expect(defaultOf({ default: '2027-05-01' })).toEqual([undefined, true, true]);
+  expect(defaultOf({})).toEqual([null, undefined, true]);
+});
+
+it('refuses a parameter that one list declares twice', () => {
+  const twice = [query('on'), { ...query('on'), required: false }];
+  for (const [operation, path] of [[{ parameters: twice }, {}], [{}, { parameters: twice }]]) {
+    expect(() => describeInputs(contract(operation, {}, path), operationId)).toThrow(
+      expect.objectContaining({ code: 'invalid_publication', stage: 'validate' }),
+    );
+  }
+});
+
 it('marks an entry whose null alternative has a rule of its own', () => {
   const schema = { anyOf: [{ ...nil, not: {} }, day] };
   const { entries } = describeInputs(contract({ requestBody: body(schema) }), operationId);
